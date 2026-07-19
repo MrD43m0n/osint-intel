@@ -26,7 +26,7 @@ def _check_db() -> dict:
 def _check_redis() -> dict:
     try:
         import redis as redis_module
-        r = redis_module.from_url(settings.REDIS_URL, socket_connect_timeout=2)
+        r = redis_module.from_url(settings.REDIS_URL, socket_connect_timeout=2, socket_timeout=2)
         r.ping()
         r.close()
         return {"status": "ok"}
@@ -55,17 +55,36 @@ def _check_kafka() -> dict:
         return {"status": "error", "detail": str(e)}
 
 
+def _check_pool() -> dict:
+    try:
+        pool = engine.pool
+        return {
+            "status": "ok",
+            "size": pool.size(),
+            "checked_in": pool.checkedin(),
+            "checked_out": pool.checkedout(),
+            "overflow": pool.overflow(),
+        }
+    except Exception as e:
+        return {"status": "error", "detail": str(e)}
+
+
 @router.get("/health")
 def health():
     start = time()
-    checks = {"database": _check_db, "redis": _check_redis, "kafka": _check_kafka}
+    checks = {
+        "database": _check_db,
+        "redis": _check_redis,
+        "kafka": _check_kafka,
+        "connection_pool": _check_pool,
+    }
     results = {}
-    with ThreadPoolExecutor(max_workers=3) as ex:
+    with ThreadPoolExecutor(max_workers=4) as ex:
         fut_map = {ex.submit(fn): name for name, fn in checks.items()}
         for fut in as_completed(fut_map):
             name = fut_map[fut]
             try:
-                results[name] = fut.result()
+                results[name] = fut.result(timeout=5)
             except Exception as e:
                 results[name] = {"status": "error", "detail": str(e)}
 

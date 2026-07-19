@@ -1,4 +1,4 @@
-# Informe de Trabajo de la IA — Fase 0 + 0.5 + 1 + 2 + 3 + 4
+# Informe de Trabajo de la IA — Fase 0 + 0.5 + 1 + 2 + 3 + 4 + 5
 
 ## Fecha y hora
 
@@ -12,6 +12,7 @@ Fase 1: Estabilización — corrección de vulnerabilidades, actualización de d
 Fase 2: Seguridad básica — rate limiting, headers de seguridad, CI/CD security scanning.
 Fase 3: Integridad y trazabilidad — correlation ID, content hash, pipeline trace ID, audit logging.
 Fase 4: Escalabilidad y performance — límites en queries, eliminación de código muerto, índices compuestos.
+Fase 5: Resiliencia y fault tolerance — error handling, circuit breaker, health checks mejorados.
 
 ---
 
@@ -378,6 +379,88 @@ high_n = [n for n in all_n if (n.get("valor", 0) or 0) >= 25]
 | `idx_events_spike_risk` | events | is_spike, risk_score | Detección de spikes + filtrado por riesgo |
 | `idx_incidents_status_risk` | cop_incidents | status, risk_score | Hotzones: filtrar por estado + riesgo |
 | `idx_incidents_type_status` | cop_incidents | incident_type, status | Filtrado por tipo + estado |
+
+## Resultados
+
+```
+Pytest: 162 passed, 3 skipped, 30 warnings
+Ruff: 0 errors
+```
+
+---
+
+# FASE 5 — Resiliencia y fault tolerance
+
+## Cambios ejecutados
+
+| Cambio | Archivo(s) | Tipo | Estado |
+|--------|-----------|------|--------|
+| Redis: error handling completo | `redis_cache.py` | Resiliencia | ✅ |
+| Redis: connection timeout + retry | `redis_cache.py` | Resiliencia | ✅ |
+| Redis: graceful degradation (returns None/[]) | `redis_cache.py` | Resiliencia | ✅ |
+| CNAT: try/except en fetch_eventos | `cnat_service.py` | Resiliencia | ✅ |
+| CNAT: try/except en fetch_historial_tsunami | `cnat_service.py` | Resiliencia | ✅ |
+| CNAT: JSON parse error handling | `cnat_service.py` | Resiliencia | ✅ |
+| Noticias: error handling en _parse_feed | `noticias_service.py` | Resiliencia | ✅ |
+| Noticias: error handling en fetch_noticias | `noticias_service.py` | Resiliencia | ✅ |
+| Noticias: error handling en fetch_fuentes | `noticias_service.py` | Resiliencia | ✅ |
+| Kafka producer: thread safety (Lock) | `kafka_producer.py` | Resiliencia | ✅ |
+| Kafka producer: stale reference fix | `kafka_producer.py` | Resiliencia | ✅ |
+| Kafka producer: logging en flush | `kafka_producer.py` | Observabilidad | ✅ |
+| Health check: connection pool status | `health.py` | Observabilidad | ✅ |
+| Health check: timeout en futures | `health.py` | Resiliencia | ✅ |
+| Mapa: logging en excepciones | `mapa.py` | Observabilidad | ✅ |
+
+## Detalles técnicos
+
+### Redis Cache — De 0 a manejo de errores completo
+
+**Antes:** Cada operación Redis (get, set, lpush, etc.) podía crashear la aplicación completa si Redis estaba caído.
+
+**Después:** Cada operación está envuelta en try/except con logging y retorno de valor por defecto:
+
+| Método | Antes | Después |
+|--------|-------|---------|
+| `set_event_state` | Crash | `return` silencioso |
+| `get_event_state` | Crash | `return None` |
+| `push_alert` | Crash | `return` silencioso |
+| `pop_alerts` | Crash | `return []` |
+| `increment_metric` | Crash | `return` silencioso |
+| `track_recent_event` | Crash | `return` silencioso |
+| `get_entity_events` | Crash | `return set()` |
+
+Además: `socket_connect_timeout=5`, `socket_timeout=5`, `retry_on_timeout=True`.
+
+### Kafka Producer — Thread safety + stale reference fix
+
+**Antes:** Variable global `_producer` accedida sin lock, y si la conexión fallaba, el objeto stale se reutilizaba.
+
+**Después:**
+- `threading.Lock()` protege el acceso al producer
+- Si la conexión falla, `_producer = None` (no se reutiliza stale)
+- `flush_producer()` ahora loggea errores en vez de silenciarlos
+
+### Health Checks — Más comprehensivos
+
+**Antes:** 3 checks (DB, Redis, Kafka), sin timeout en futures.
+
+**Después:** 4 checks (+ connection pool), con `timeout=5` en cada future:
+
+```
+/health → database, redis, kafka, connection_pool
+/health/live → alive
+/health/ready → database + redis
+```
+
+El check de connection pool muestra: size, checked_in, checked_out, overflow.
+
+### External Services — Graceful degradation
+
+| Servicio | Antes | Después |
+|----------|-------|---------|
+| CNAT | Crash en HTTP error | `return []` + logging |
+| Noticias | Crash en HTTP error | `return []` + logging |
+| Mapa | Excepciones silenciadas | Excepciones loggeadas |
 
 ## Resultados
 

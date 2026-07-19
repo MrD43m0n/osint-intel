@@ -1,7 +1,10 @@
 from fastapi import APIRouter, Query
+import logging
 from app.services import bomberos_service, sismos_service, cnat_service, sutran_service
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 
 
 router = APIRouter(prefix="/mapa", tags=["Mapa"])
@@ -73,7 +76,8 @@ def get_marcadores(
                     "fecha": i.get("fecha", ""),
                 })
             return items
-        except Exception:
+        except Exception as e:
+            logger.debug("Mapa bomberos fetch failed: %s", e)
             return []
 
     def fetch_sismos():
@@ -99,7 +103,8 @@ def get_marcadores(
                     "fecha": r.get("fecha_local", ""),
                 })
             return items
-        except Exception:
+        except Exception as e:
+            logger.debug("Mapa sismos fetch failed: %s", e)
             return []
 
     def fetch_cnat():
@@ -125,7 +130,8 @@ def get_marcadores(
                     "fecha": e.get("fecha", ""),
                 })
             return items
-        except Exception:
+        except Exception as e:
+            logger.debug("Mapa cnat fetch failed: %s", e)
             return []
 
     def fetch_sutran():
@@ -157,7 +163,8 @@ def get_marcadores(
                         "fecha": a.get("fecha_evento", ""),
                     })
             return items
-        except Exception:
+        except Exception as e:
+            logger.debug("Mapa sutran fetch failed: %s", e)
             return []
 
     todos = []
@@ -169,10 +176,11 @@ def get_marcadores(
             ex.submit(fetch_sutran): "sutran",
         }
         for future in as_completed(futures):
+            source = futures[future]
             try:
                 todos.extend(future.result(timeout=30))
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning("Mapa source '%s' failed: %s", source, e)
 
     filtrados = []
     tipos_permitidos = set()

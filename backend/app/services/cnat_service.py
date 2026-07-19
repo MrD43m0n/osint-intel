@@ -1,14 +1,17 @@
 import re
 import json
+import logging
 import httpx
 from typing import Any, Optional
+
+logger = logging.getLogger(__name__)
 
 CNAT_URL = "https://www.dhn.mil.pe/cnat/"
 TIMEOUT = httpx.Timeout(15.0)
 
 
 def _fetch_html() -> str:
-    resp = httpx.get(CNAT_URL, timeout=TIMEOUT)
+    resp = httpx.get(CNAT_URL, timeout=TIMEOUT, verify=True)
     resp.raise_for_status()
     return resp.text
 
@@ -17,7 +20,11 @@ def _extract_data(html: str) -> list[dict[str, Any]]:
     match = re.search(r"var data\s*=\s*(\[.*?\]);", html, re.DOTALL)
     if not match:
         return []
-    return json.loads(match.group(1))
+    try:
+        return json.loads(match.group(1))
+    except json.JSONDecodeError as e:
+        logger.warning("CNAT JSON parse error: %s", e)
+        return []
 
 
 def _is_peru_relevant(event: dict) -> bool:
@@ -69,8 +76,12 @@ def fetch_eventos(
     magnitud_min: float = 0,
     source: Optional[str] = None,
 ) -> list[dict]:
-    html = _fetch_html()
-    raw = _extract_data(html)
+    try:
+        html = _fetch_html()
+        raw = _extract_data(html)
+    except Exception as e:
+        logger.warning("CNAT fetch_eventos failed: %s", e)
+        return []
 
     results = []
     for ev in raw:
@@ -98,8 +109,12 @@ def fetch_eventos(
 
 
 def fetch_historial_tsunami() -> list[dict]:
-    html = _fetch_html()
-    eventos = _extract_data(html)
+    try:
+        html = _fetch_html()
+        eventos = _extract_data(html)
+    except Exception as e:
+        logger.warning("CNAT fetch_historial_tsunami failed: %s", e)
+        return []
     tsunami = []
     for ev in eventos:
         eval_text = (ev.get("evaluation", "") or "").upper()

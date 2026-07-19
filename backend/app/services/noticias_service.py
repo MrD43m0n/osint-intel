@@ -1,7 +1,10 @@
+import logging
 import feedparser
 import requests
 from datetime import datetime
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 
 TIMEOUT = 20
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -68,9 +71,13 @@ def _extraer_titulo_limpio(entry) -> str:
 
 
 def _parse_feed(url: str):
-    resp = requests.get(url, timeout=TIMEOUT, headers={"User-Agent": USER_AGENT})
-    resp.raise_for_status()
-    return feedparser.parse(resp.text)
+    try:
+        resp = requests.get(url, timeout=TIMEOUT, headers={"User-Agent": USER_AGENT})
+        resp.raise_for_status()
+        return feedparser.parse(resp.text)
+    except Exception as e:
+        logger.warning("Feed parse failed for %s: %s", url, e)
+        return feedparser.parse("")
 
 
 def fetch_noticias(
@@ -80,7 +87,11 @@ def fetch_noticias(
     hasta: Optional[str] = None,
     busqueda: Optional[str] = None,
 ) -> list[dict]:
-    feed = _parse_feed(GOOGLE_NEWS_PERU_RSS)
+    try:
+        feed = _parse_feed(GOOGLE_NEWS_PERU_RSS)
+    except Exception as e:
+        logger.warning("fetch_noticias failed: %s", e)
+        return []
     results = []
 
     for entry in feed.entries:
@@ -151,7 +162,11 @@ def _extraer_etiquetas(titulo: str, descripcion: str) -> list[str]:
 
 
 def fetch_fuentes() -> list[str]:
-    feed = _parse_feed(GOOGLE_NEWS_PERU_RSS)
+    try:
+        feed = _parse_feed(GOOGLE_NEWS_PERU_RSS)
+    except Exception as e:
+        logger.warning("fetch_fuentes failed: %s", e)
+        return []
     fuentes = set()
     for entry in feed.entries:
         name = _extraer_fuente(entry)
