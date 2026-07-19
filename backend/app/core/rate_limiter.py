@@ -96,6 +96,7 @@ RATE_LIMITS: dict[str, tuple[int, int]] = {
     "public": (30, 60),
     "ingest": (5, 60),
     "scrape": (3, 60),
+    "external_data": (20, 60),
     "default": (60, 60),
 }
 
@@ -121,6 +122,12 @@ def rate_limit(limit_name: str = "default", key_func: Optional[callable] = None)
     return _rate_limit_dependency
 
 
+EXTERNAL_DATA_PREFIXES = (
+    "/datacrim/", "/bomberos/", "/sismos/", "/cnat/",
+    "/sutran/", "/noticias/", "/militares/",
+)
+
+
 def rate_limit_middleware(request: Request, call_next):
     path = request.url.path
 
@@ -132,6 +139,8 @@ def rate_limit_middleware(request: Request, call_next):
         limit = "ingest"
     elif path.startswith("/docs") or path.startswith("/openapi") or path.startswith("/redoc"):
         limit = "public"
+    elif any(path.startswith(p) for p in EXTERNAL_DATA_PREFIXES):
+        limit = "external_data"
     else:
         limit = "default"
 

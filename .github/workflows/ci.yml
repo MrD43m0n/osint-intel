@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   backend-lint:
-    name: Backend — Lint
+    name: Backend — Lint + Security
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -26,8 +26,25 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
 
-      - run: pip install --no-cache-dir -r requirements.txt flake8 mypy
-      - run: flake8 app/ --max-line-length=120 --exclude=venv,__pycache__,migrations
+      - run: pip install --no-cache-dir -r requirements.txt -r requirements-dev.txt
+
+      - name: Ruff lint
+        run: ruff check app/ --output-format=github
+
+      - name: Bandit security scan
+        run: bandit -r app/ -ll -f json -o bandit-report.json || true
+
+      - name: Bandit summary
+        run: bandit -r app/ -ll 2>&1 | tail -15
+
+      - name: Upload bandit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bandit-report
+          path: backend/bandit-report.json
+          retention-days: 30
+
       - run: mypy app/ --ignore-missing-imports 2>&1 || true
 
   backend-test:
@@ -70,6 +87,9 @@ jobs:
 
       - run: pip install --no-cache-dir -r requirements.txt
       - run: python -m spacy download es_core_news_sm
+
+      - name: Dependency audit
+        run: pip-audit 2>&1 || true
 
       - name: Run tests
         env:
