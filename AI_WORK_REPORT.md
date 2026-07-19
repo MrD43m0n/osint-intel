@@ -1,13 +1,14 @@
-# Informe de Trabajo de la IA — Fase 0 + 0.5
+# Informe de Trabajo de la IA — Fase 0 + 0.5 + 1
 
 ## Fecha y hora
 
-2026-07-19 — Sesión de diagnóstico e inicialización
+2026-07-19 — Sesión de diagnóstico, inicialización y estabilización
 
 ## Objetivo de la sesión
 
 Fase 0: Diagnóstico completo del proyecto OSINT Intel.
 Fase 0.5: Inicialización de Git, corrección de problemas P0, análisis de seguridad estático.
+Fase 1: Estabilización — corrección de vulnerabilidades, actualización de dependencias, limpieza de código.
 
 ---
 
@@ -91,8 +92,80 @@ Resultado: TODOS los unit tests pasan tras cambios
 ```
 Rama: improvement/security-scalability-audit
 Último commit: 2611aac
-Commits: 1
-Archivos trackeados: 293
+Commits: 2
+Archivos trackeados: 295
+```
+
+---
+
+# FASE 1 — Estabilización
+
+## Commit
+
+```
+6bae233 — security: fix all HIGH/MEDIUM bandit findings and update dependencies
+```
+
+## Cambios ejecutados
+
+| Cambio | Archivo(s) | Tipo | Estado |
+|--------|-----------|------|--------|
+| pickle → joblib + SHA-256 integrity | `classifier_trainer.py` | Seguridad | ✅ |
+| httpx verify=False → verify=True | `cnat_service.py` | Seguridad | ✅ |
+| hashlib.md5 → hashlib.sha256 | `signals.py`, `risk_engine_v2.py` | Seguridad | ✅ |
+| Import UploadedFile faltante | `routes/files.py` | Bug fix | ✅ |
+| Import CriticalAssetCreate/Update | `cop_service.py` | Bug fix | ✅ |
+| Duplicate cop import | `main.py` | Lint fix | ✅ |
+| Variable names l → label | `classifier_trainer.py` | Lint fix | ✅ |
+| noqa para model re-exports | `models/__init__.py`, `main.py` | Lint fix | ✅ |
+| Update fastapi 0.110→0.139 | `requirements.txt` | Seguridad | ✅ |
+| Update starlette 0.36→1.3 | `requirements.txt` | Seguridad | ✅ |
+| Update python-multipart 0.0.27→0.0.32 | `requirements.txt` | Seguridad | ✅ |
+| Update cryptography 48.0→49.0 | `requirements.txt` | Seguridad | ✅ |
+| Update idna 3.6→3.18 | `requirements.txt` | Seguridad | ✅ |
+| Update python-dotenv 1.0→1.2 | `requirements.txt` | Seguridad | ✅ |
+| Add joblib, httpx to requirements | `requirements.txt` | Dependencia | ✅ |
+| Create requirements-dev.txt | `requirements-dev.txt` | DevOps | ✅ |
+| Generate model SHA-256 hash | `classifier_model.sha256` | Integridad | ✅ |
+
+## Resultados de seguridad
+
+### Bandit
+```
+ANTES:  4 HIGH, 1 MEDIUM, 31 LOW
+DESPUÉS: 0 HIGH, 0 MEDIUM, 30 LOW
+```
+
+### Ruff
+```
+ANTES:  174 errores (131 auto-fix + 43 manual)
+DESPUÉS: 0 errores
+```
+
+### pip-audit
+```
+ANTES:  34 vulnerabilidades en 13 paquetes
+DESPUÉS: 12 vulnerabilidades en 6 paquetes
+```
+
+Vulnerabilidades residuales (no corregibles sin romper compatibilidad):
+- `ecdsa 0.19.2` — sin versión de fix disponible
+- `h11 0.14.0` — httpcore requiere <0.15
+- `pip 24.0` — herramienta, no dependencia runtime
+- `setuptools 81.0` — torch requiere <82
+- `torch 2.11.0` — upgrade grande (>2GB), pendiente
+
+### Pytest
+```
+ANTES:  162 passed, 3 skipped, 51 warnings
+DESPUÉS: 162 passed, 3 skipped, 30 warnings
+```
+
+## Estado de la rama
+
+```
+Rama: improvement/security-scalability-audit
+Commits: 3 (initial + report update + security fixes)
 ```
 
 ---
