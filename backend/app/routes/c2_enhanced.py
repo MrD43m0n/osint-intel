@@ -76,7 +76,7 @@ def get_hotzones(
         Incident.risk_score >= min_risk,
         Incident.lat.isnot(None),
         Incident.lng.isnot(None),
-    ).all()
+    ).limit(500).all()
 
     zones = {}
     for inc in incidents:
@@ -254,7 +254,7 @@ def get_nearby_resources(
     query = db.query(OwnUnit).filter(OwnUnit.status == "disponible")
     if unit_type:
         query = query.filter(OwnUnit.unit_type == unit_type)
-    units = query.all()
+    units = query.limit(200).all()
 
     nearby = []
     for u in units:
@@ -457,7 +457,7 @@ def get_incident_sources(
 ):
     sources = db.query(IncidentSource).filter(
         IncidentSource.incident_id == incident_id
-    ).order_by(IncidentSource.is_primary.desc(), IncidentSource.created_at.desc()).all()
+    ).order_by(IncidentSource.is_primary.desc(), IncidentSource.created_at.desc()).limit(100).all()
     return sources
 
 @router.get("/incidents/{incident_id}/evidence")
@@ -467,7 +467,7 @@ def get_incident_evidence(
 ):
     evidence = db.query(IncidentEvidence).filter(
         IncidentEvidence.incident_id == incident_id
-    ).order_by(IncidentEvidence.created_at.desc()).all()
+    ).order_by(IncidentEvidence.created_at.desc()).limit(100).all()
     return evidence
 
 @router.post("/incidents/{incident_id}/assign")

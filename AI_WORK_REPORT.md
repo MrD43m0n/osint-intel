@@ -1,8 +1,8 @@
-# Informe de Trabajo de la IA — Fase 0 + 0.5 + 1 + 2 + 3
+# Informe de Trabajo de la IA — Fase 0 + 0.5 + 1 + 2 + 3 + 4
 
 ## Fecha y hora
 
-2026-07-19 — Sesión de diagnóstico, inicialización, estabilización, seguridad básica e integridad
+2026-07-19 — Sesión completa de auditoría y mejoras
 
 ## Objetivo de la sesión
 
@@ -11,6 +11,7 @@ Fase 0.5: Inicialización de Git, corrección de problemas P0, análisis de segu
 Fase 1: Estabilización — corrección de vulnerabilidades, actualización de dependencias, limpieza de código.
 Fase 2: Seguridad básica — rate limiting, headers de seguridad, CI/CD security scanning.
 Fase 3: Integridad y trazabilidad — correlation ID, content hash, pipeline trace ID, audit logging.
+Fase 4: Escalabilidad y performance — límites en queries, eliminación de código muerto, índices compuestos.
 
 ---
 
@@ -299,6 +300,84 @@ El modelo `AuditLog` ahora incluye:
 - `outcome`: "success" | "failure" (resultado de la operación)
 
 Todos los 11 puntos de llamada a `log_audit` existentes heredan automáticamente el correlation_id sin cambios.
+
+## Resultados
+
+```
+Pytest: 162 passed, 3 skipped, 30 warnings
+Ruff: 0 errors
+```
+
+---
+
+# FASE 4 — Escalabilidad y performance
+
+## Cambios ejecutados
+
+| Cambio | Archivo(s) | Tipo | Estado |
+|--------|-----------|------|--------|
+| `.limit(500)` en hotzones query | `c2_enhanced.py` | Performance | ✅ |
+| `.limit(200)` en nearby resources | `c2_enhanced.py` | Performance | ✅ |
+| `.limit(100)` en incident sources | `c2_enhanced.py`, `cop.py` | Performance | ✅ |
+| `.limit(100)` en incident evidence | `c2_enhanced.py`, `cop.py` | Performance | ✅ |
+| `.limit(500)` en layer items | `cop_service.py` | Performance | ✅ |
+| `.limit(500)` en own units | `cop_service.py` | Performance | ✅ |
+| `.limit(500)` en critical assets | `cop_service.py` | Performance | ✅ |
+| `.limit(200)` en geofences | `cop_service.py` | Performance | ✅ |
+| `.limit(500)` en route impacts | `cop_service.py` | Performance | ✅ |
+| `.limit(50)` en recommendations | `cop_service.py` | Performance | ✅ |
+| `.limit(100)` en layers | `cop_service.py` | Performance | ✅ |
+| `.limit(200)` en sitrep sources | `sitrep.py` | Performance | ✅ |
+| `.limit(200)` en watchlists | `sitrep.py` | Performance | ✅ |
+| `.limit(200)` en alert rules | `sitrep.py` | Performance | ✅ |
+| Eliminar API call duplicado en dashboard | `dashboard.py` | Performance | ✅ |
+| Eliminar dead code en sitrep generate | `sitrep.py` | Limpieza | ✅ |
+| Índice compuesto `idx_events_spike_risk` | `models/event.py` | Performance | ✅ |
+| Índice compuesto `idx_incidents_status_risk` | `models/cop.py` | Performance | ✅ |
+| Índice compuesto `idx_incidents_type_status` | `models/cop.py` | Performance | ✅ |
+
+## Detalles técnicos
+
+### Queries sin límite → con límite
+
+**Antes:** 12+ queries con `.all()` sin `.limit()` que podían cargar millones de registros en memoria.
+
+**Después:** Todos los queries de listado ahora tienen `.limit()` apropiado:
+
+| Query | Límite | Justificación |
+|-------|--------|---------------|
+| Hotzones (Incident) | 500 | Máximo razonable para聚类 en Python |
+| Nearby resources (OwnUnit) | 200 | Suficiente para radio de 500km |
+| Incident sources/evidence | 100 | Máximo por incidente |
+| Layer items | 500 | Capas con muchos items |
+| Own units | 500 | Flota máxima esperada |
+| Critical assets | 500 | Infraestructura crítica |
+| Geofences | 200 | Geofences por región |
+| Route impacts | 500 | Impactos por incidente |
+| Recommendations | 50 | Recomendaciones por incidente |
+| Sitrep sources/watchlists/rules | 200 | Configuración |
+
+### Dashboard: API calls duplicados eliminados
+
+**Antes:** `fetch_noticias()` y `fetch_militares()` se llamaban 2 veces cada uno (una para filtrar por valor, otra para contar total).
+
+**Después:** Se llama 1 vez y se filtra en Python:
+```python
+all_n = noticias_service.fetch_noticias(...)
+high_n = [n for n in all_n if (n.get("valor", 0) or 0) >= 25]
+```
+
+### Dead code eliminado
+
+`sitrep.py` línea 80: `db.query(SituationReport)...all()` ejecutaba un query completo cuyo resultado nunca se usaba.
+
+### Índices compuestos añadidos
+
+| Índice | Tabla | Columnas | Uso |
+|--------|-------|----------|-----|
+| `idx_events_spike_risk` | events | is_spike, risk_score | Detección de spikes + filtrado por riesgo |
+| `idx_incidents_status_risk` | cop_incidents | status, risk_score | Hotzones: filtrar por estado + riesgo |
+| `idx_incidents_type_status` | cop_incidents | incident_type, status | Filtrado por tipo + estado |
 
 ## Resultados
 

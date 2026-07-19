@@ -326,10 +326,10 @@ def update_incident(incident_id: uuid.UUID, data: IncidentUpdateSchema, operator
     return incident
 
 def get_layers(db: Session) -> list:
-    layers = db.query(OperationalLayer).order_by(OperationalLayer.order).all()
+    layers = db.query(OperationalLayer).order_by(OperationalLayer.order).limit(100).all()
     if not layers:
         _seed_default_layers(db)
-        layers = db.query(OperationalLayer).order_by(OperationalLayer.order).all()
+        layers = db.query(OperationalLayer).order_by(OperationalLayer.order).limit(100).all()
     return layers
 
 def create_layer(data: OperationalLayerCreate, db: Session) -> OperationalLayer:
@@ -364,7 +364,7 @@ def delete_layer(layer_id: str, db: Session) -> bool:
     return True
 
 def list_layer_items(layer_id: str, db: Session) -> list:
-    return db.query(LayerItem).filter(LayerItem.layer_id == layer_id).order_by(LayerItem.order, LayerItem.name).all()
+    return db.query(LayerItem).filter(LayerItem.layer_id == layer_id).order_by(LayerItem.order, LayerItem.name).limit(500).all()
 
 def create_layer_item(layer_id: str, data: LayerItemCreate, db: Session) -> LayerItem:
     layer = db.query(OperationalLayer).filter(OperationalLayer.id == layer_id).first()
@@ -421,7 +421,7 @@ def list_own_units(db: Session, unit_type: Optional[str] = None, status: Optiona
         query = query.filter(OwnUnit.unit_type == unit_type)
     if status:
         query = query.filter(OwnUnit.status == status)
-    return query.order_by(OwnUnit.name).all()
+    return query.order_by(OwnUnit.name).limit(500).all()
 
 def create_own_unit(data: OwnUnitCreate, db: Session) -> OwnUnit:
     unit = OwnUnit(id=uuid.uuid4(), **data.model_dump())
@@ -447,7 +447,7 @@ def get_recommendations(incident_id: uuid.UUID, db: Session) -> list[DecisionRec
         DecisionRecommendation.incident_id == incident_id
     ).order_by(
         func.array_position(["alta", "media", "baja"], DecisionRecommendation.priority)
-    ).all()
+    ).limit(50).all()
 
 def list_critical_assets(db: Session, asset_type: Optional[str] = None, region: Optional[str] = None) -> list:
     query = db.query(CriticalAsset)
@@ -455,7 +455,7 @@ def list_critical_assets(db: Session, asset_type: Optional[str] = None, region: 
         query = query.filter(CriticalAsset.asset_type == asset_type)
     if region:
         query = query.filter(CriticalAsset.region == region)
-    return query.order_by(CriticalAsset.name).all()
+    return query.order_by(CriticalAsset.name).limit(500).all()
 
 def create_critical_asset(data: "CriticalAssetCreate", db: Session) -> CriticalAsset:
     asset = CriticalAsset(id=uuid.uuid4(), **data.model_dump())
@@ -488,7 +488,7 @@ def list_geofences(db: Session, geofence_type: Optional[str] = None, is_active: 
         query = query.filter(Geofence.geofence_type == geofence_type)
     if is_active is not None:
         query = query.filter(Geofence.is_active == is_active)
-    return query.order_by(Geofence.name).all()
+    return query.order_by(Geofence.name).limit(200).all()
 
 def create_geofence(data: GeofenceCreate, db: Session) -> Geofence:
     gf = Geofence(id=uuid.uuid4(), **data.model_dump())
@@ -530,7 +530,7 @@ def get_route_impacts(db: Session, impact_level: Optional[str] = None) -> list[R
         query = query.filter(RouteImpact.impact_level == impact_level)
     return query.order_by(
         func.array_position(["alto", "medio", "bajo", "sin_impacto"], RouteImpact.impact_level)
-    ).all()
+    ).limit(500).all()
 
 def take_snapshot(db: Session) -> CopSnapshot:
     kpis = get_cop_kpis(db)

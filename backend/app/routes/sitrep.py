@@ -1,7 +1,5 @@
 import logging
-from datetime import timedelta
 from typing import Optional
-from app.utils.time_utils import utcnow
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
@@ -76,8 +74,6 @@ def generate_sitrep_enhanced(
 ):
     from app.services.sitrep_enhanced import generate_sitrep_text
     if scope == "24h":
-        cutoff = utcnow() - timedelta(hours=24)
-        db.query(SituationReport).filter(SituationReport.created_at >= cutoff).all()
         scope_use = "general"
     else:
         scope_use = scope
@@ -93,7 +89,7 @@ def generate_sitrep_enhanced(
 # -- Sources --
 @router.get("/sources", response_model=list[SourceOut])
 def list_sources(db: Session = Depends(get_db)):
-    return db.query(Source).order_by(Source.name).all()
+    return db.query(Source).order_by(Source.name).limit(200).all()
 
 @router.post("/sources", response_model=SourceOut)
 def create_source(data: SourceCreate, db: Session = Depends(get_db)):
@@ -119,7 +115,7 @@ def create_reliability(data: SourceReliabilityCreate, db: Session = Depends(get_
 # -- Watchlists --
 @router.get("/watchlists", response_model=list[WatchlistOut])
 def list_watchlists(db: Session = Depends(get_db)):
-    return db.query(Watchlist).order_by(Watchlist.name).all()
+    return db.query(Watchlist).order_by(Watchlist.name).limit(200).all()
 
 @router.post("/watchlists", response_model=WatchlistOut)
 def create_watchlist(data: WatchlistCreate, db: Session = Depends(get_db)):
@@ -141,7 +137,7 @@ def delete_watchlist(watchlist_id: str, db: Session = Depends(get_db)):
 # -- Alert Rules --
 @router.get("/alert-rules", response_model=list[AlertRuleOut])
 def list_alert_rules(db: Session = Depends(get_db)):
-    return db.query(AlertRule).order_by(AlertRule.name).all()
+    return db.query(AlertRule).order_by(AlertRule.name).limit(200).all()
 
 @router.post("/alert-rules", response_model=AlertRuleOut)
 def create_alert_rule(data: AlertRuleCreate, db: Session = Depends(get_db)):

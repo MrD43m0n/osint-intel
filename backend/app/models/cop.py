@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, Float, DateTime, Boolean, ForeignKey, JSON
+from sqlalchemy import Column, Integer, String, Text, Float, DateTime, Boolean, ForeignKey, JSON, Index
 from sqlalchemy.dialects.postgresql import UUID
 
 from app.utils.time_utils import utcnow
@@ -48,6 +48,11 @@ class Incident(Base):
     confirmed_at = Column(DateTime, nullable=True)
     closed_at = Column(DateTime, nullable=True)
     created_by = Column(String, nullable=True)
+
+    __table_args__ = (
+        Index("idx_incidents_status_risk", "status", "risk_score"),
+        Index("idx_incidents_type_status", "incident_type", "status"),
+    )
 
 class IncidentUpdate(Base):
     __tablename__ = "cop_incident_updates"

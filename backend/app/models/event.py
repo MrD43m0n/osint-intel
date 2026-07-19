@@ -41,4 +41,5 @@ class Event(Base):
         Index("idx_events_type_risk", "type", "risk_level"),
         Index("idx_events_risk_updated", "risk_level", "last_updated_at"),
         Index("idx_events_location_type", "location", "type"),
+        Index("idx_events_spike_risk", "is_spike", "risk_score"),
     )

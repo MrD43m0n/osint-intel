@@ -66,11 +66,12 @@ def get_dashboard_resumen(
 
     def fetch_noticias():
         try:
-            n = noticias_service.fetch_noticias(valor_min=25, desde=fecha_desde, hasta=fecha_hasta)
+            all_n = noticias_service.fetch_noticias(desde=fecha_desde, hasta=fecha_hasta)
+            high_n = [n for n in all_n if (n.get("valor", 0) or 0) >= 25]
             return {
-                "total": len(noticias_service.fetch_noticias(desde=fecha_desde, hasta=fecha_hasta)),
-                "alto_valor": len(n),
-                "items": n[:5],
+                "total": len(all_n),
+                "alto_valor": len(high_n),
+                "items": high_n[:5],
                 "source": "noticias",
                 "label": "Noticias Perú",
                 "color": "#3b82f6",
@@ -80,11 +81,12 @@ def get_dashboard_resumen(
 
     def fetch_militares():
         try:
-            m = militares_service.fetch_noticias_militares(valor_min=25, desde=fecha_desde, hasta=fecha_hasta)
+            all_m = militares_service.fetch_noticias_militares(desde=fecha_desde, hasta=fecha_hasta)
+            high_m = [m for m in all_m if (m.get("valor", 0) or 0) >= 25]
             return {
-                "total": len(militares_service.fetch_noticias_militares(desde=fecha_desde, hasta=fecha_hasta)),
-                "alto_valor": len(m),
-                "items": m[:5],
+                "total": len(all_m),
+                "alto_valor": len(high_m),
+                "items": high_m[:5],
                 "source": "militares",
                 "label": "Noticias Militares",
                 "color": "#22c55e",

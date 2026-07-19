@@ -59,8 +59,8 @@ def get_incident(incident_id: uuid.UUID, db: Session = Depends(get_db)):
     sources = []
     evidence = []
     from app.models.cop import IncidentSource, IncidentEvidence
-    sources = db.query(IncidentSource).filter(IncidentSource.incident_id == incident_id).all()
-    evidence = db.query(IncidentEvidence).filter(IncidentEvidence.incident_id == incident_id).all()
+    sources = db.query(IncidentSource).filter(IncidentSource.incident_id == incident_id).limit(100).all()
+    evidence = db.query(IncidentEvidence).filter(IncidentEvidence.incident_id == incident_id).limit(100).all()
     return {
         **{c.name: getattr(incident, c.name) for c in incident.__table__.columns},
         "updates": updates,
