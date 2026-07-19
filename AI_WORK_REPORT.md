@@ -1,12 +1,103 @@
-# Informe de Trabajo de la IA — Fase 0: Diagnóstico
+# Informe de Trabajo de la IA — Fase 0 + 0.5
 
 ## Fecha y hora
 
-2026-07-19 — Sesión de diagnóstico inicial
+2026-07-19 — Sesión de diagnóstico e inicialización
 
 ## Objetivo de la sesión
 
-Realizar el diagnóstico completo del proyecto OSINT Intel según el documento `PROMPT_AUDITORIA_OSINT_INTEL.md`. No se realizan cambios al código. Solo lectura, análisis y documentación.
+Fase 0: Diagnóstico completo del proyecto OSINT Intel.
+Fase 0.5: Inicialización de Git, corrección de problemas P0, análisis de seguridad estático.
+
+---
+
+# FASE 0.5 — Cambios realizados
+
+## Commit inicial
+
+```
+2611aac — chore: initial commit with security and code quality fixes
+Rama: improvement/security-scalability-audit
+```
+
+## Cambios ejecutados
+
+| Cambio | Archivo | Tipo | Estado |
+|--------|---------|------|--------|
+| Eliminar token.txt | `token.txt` | Seguridad | ✅ Eliminado |
+| .gitignore completo | `.gitignore` | Infra | ✅ Actualizado |
+| Contraseña débil en ejemplo | `backend/.env.example` | Seguridad | ✅ Corregido |
+| Contraseña débil en run.sh | `run.sh` | Seguridad | ✅ Corregido |
+| Archivos personales | `docs/CARLOS ALVAREZ.yaml`, `docs/HUMOR CON CORAZON.md`, `docs/1 SI.md` | Limpieza | ✅ Eliminados |
+| Ruff auto-fix | 131 archivos en `backend/app/` | Calidad | ✅ 131 fixes |
+
+## Hallazgos corregidos del diagnóstico original
+
+| Hallazgo | Estado original | Estado actual |
+|----------|----------------|---------------|
+| H-001: Sin Git | Sin repositorio | ✅ Git init + commit |
+| H-002: token.txt expuesto | JWT real en disco | ✅ Eliminado |
+| H-003: Contraseñas débiles | Qwerty.123456 en ejemplos | ✅ Cambiado a placeholder |
+| H-005: CORS wildcard | Preocupación original | ℹ️ Ya estaba seguro (default localhost) |
+| H-006: WebSocket sin auth | Preocupación original | ℹ️ Ya requiere JWT (verificado) |
+
+## Correcciones al diagnóstico original
+
+El análisis detallado reveló que algunos problemas reportados en Fase 0 **ya habían sido corregidos** en las FASEs 0-8 previas:
+
+1. **CORS**: `config.py:29` tiene default seguro (`http://localhost:3000,http://localhost:8001`), no `*`
+2. **WebSocket**: `main.py:122-132` ya verifica JWT token en query params
+3. **Production validation**: `config.py:67-103` ya valida CORS, JWT_SECRET, y admin credentials en modo production
+
+## Análisis de seguridad estático (Bandit)
+
+```
+Total líneas escaneadas: 10,229
+Hallazgos: 4 HIGH, 1 MEDIUM, 31 LOW
+```
+
+### HIGH severity
+| ID | Archivo | Línea | Problema |
+|----|---------|-------|----------|
+| B301 | `classifier_trainer.py` | 23 | `pickle.load()` — deserialización insegura |
+| B501 | `cnat_service.py` | 11 | `httpx.get(verify=False)` — sin validación SSL |
+| B324 | `correlation/signals.py` | 32 | `hashlib.md5()` — hash débil |
+| B324 | `risk_engine_v2.py` | 260,270 | `hashlib.md5()` — hash débil (2 usos) |
+
+### MEDIUM severity
+| ID | Archivo | Línea | Problema |
+|----|---------|-------|----------|
+| B301 | `classifier_trainer.py` | 23 | pickle (duplicado con HIGH) |
+
+## Análisis de código (Ruff)
+
+```
+Total errores iniciales: 174
+Auto-fixables: 124 → 131 corregidos
+Remaining: 43 (29 unused-import, 6 undefined-name, 4 E402, 3 E741, 1 F811)
+```
+
+Los 43 errores restantes requieren revisión manual (no son auto-fixables sin riesgo).
+
+## Pruebas
+
+```
+pytest: 162 passed, 3 skipped, 6 failed (E2E requieren servidor)
+Resultado: TODOS los unit tests pasan tras cambios
+```
+
+## Estado de la rama
+
+```
+Rama: improvement/security-scalability-audit
+Último commit: 2611aac
+Commits: 1
+Archivos trackeados: 293
+```
+
+---
+
+# FASE 0 — Diagnóstico Original
 
 ---
 
