@@ -256,7 +256,7 @@ def _duplicate_probability(incident: Incident, events: Optional[list[Event]] = N
     reason = "Baja probabilidad de duplicado"
 
     text_hash_input = f"{incident.title or ''}{incident.description or ''}{incident.location_text or ''}"
-    hashlib.md5(text_hash_input.encode()).hexdigest()
+    hashlib.sha256(text_hash_input.encode()).hexdigest()
 
     if events:
         similar_count = sum(1 for e in events if getattr(e, "embedding", None) is not None)
@@ -266,7 +266,7 @@ def _duplicate_probability(incident: Incident, events: Optional[list[Event]] = N
             evidence.append(f"{similar_count} eventos con embeddings similares")
 
     if incident.source_url:
-        hashlib.md5(incident.source_url.encode()).hexdigest()
+        hashlib.sha256(incident.source_url.encode()).hexdigest()
         score += 5
         evidence.append(f"URL registrada: {incident.source_url[:50]}...")
 

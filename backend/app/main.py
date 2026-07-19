@@ -12,11 +12,11 @@ from app.core.logging_config import setup_logging, get_logger
 setup_logging(settings.ENV)
 logger = get_logger(__name__)
 
-from app.models import cop
+from app.models import raw_item, event, alert, user, audit_log, cop, sitrep  # noqa: F401, E402
 
-from app.routes import raw_items, health, nlp, events, alerts, kpis, activity, event_types, sources, entities, auth, users, audit, datacrim, bomberos, sutran, sismos, cnat, noticias, militares, dashboard, mapa, cop, sitrep as sitrep_router, c2_enhanced, ml, files
-from app.services.websocket_manager import ws_manager
-from app.core.auth import decode_token
+from app.routes import raw_items, health, nlp, events, alerts, kpis, activity, event_types, sources, entities, auth, users, audit, datacrim, bomberos, sutran, sismos, cnat, noticias, militares, dashboard, mapa, cop as cop_router, sitrep as sitrep_router, c2_enhanced, ml, files  # noqa: E402
+from app.services.websocket_manager import ws_manager  # noqa: E402
+from app.core.auth import decode_token  # noqa: E402
 
 
 @asynccontextmanager
@@ -159,7 +159,7 @@ app.include_router(noticias.router)
 app.include_router(militares.router)
 app.include_router(dashboard.router)
 app.include_router(mapa.router)
-app.include_router(cop.router)
+app.include_router(cop_router.router)
 app.include_router(sitrep_router.router)
 app.include_router(c2_enhanced.router)
 app.include_router(ml.router)

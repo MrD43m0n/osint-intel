@@ -27,7 +27,7 @@ def normalize_text(text: str) -> str:
     return text
 
 def text_hash(text: str) -> str:
-    return hashlib.md5(normalize_text(text).encode()).hexdigest()
+    return hashlib.sha256(normalize_text(text).encode()).hexdigest()
 
 def correlate_semantic(event_a, event_b) -> float:
     if not getattr(event_a, "embedding", None) or not getattr(event_b, "embedding", None):

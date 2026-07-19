@@ -8,7 +8,7 @@ TIMEOUT = httpx.Timeout(15.0)
 
 
 def _fetch_html() -> str:
-    resp = httpx.get(CNAT_URL, timeout=TIMEOUT, verify=False)
+    resp = httpx.get(CNAT_URL, timeout=TIMEOUT)
     resp.raise_for_status()
     return resp.text
 

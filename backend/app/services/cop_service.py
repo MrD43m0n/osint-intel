@@ -13,6 +13,7 @@ from app.schemas.cop import (
     IncidentCreate, IncidentUpdateSchema, OwnUnitCreate, OwnUnitUpdate, GeofenceCreate, GeofenceUpdate,
     OperationalLayerCreate, OperationalLayerUpdate,
     LayerItemCreate, LayerItemUpdate,
+    CriticalAssetCreate, CriticalAssetUpdate,
 )
 from app.services.websocket_manager import ws_manager
 

@@ -9,6 +9,7 @@ from typing import Optional
 from app.core.database import get_db
 from app.core.auth import get_current_user
 from app.models.user import User
+from app.models.file import UploadedFile
 from app.schemas.file import FileOut, FileListResponse
 from app.services import file_service
 
