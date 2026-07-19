@@ -1,0 +1,191 @@
+import os
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.staticfiles import StaticFiles
+from jose import JWTError
+from app.core.database import Base, engine
+from app.core.config import settings
+from app.core.logging_config import setup_logging, get_logger
+
+setup_logging(settings.ENV)
+logger = get_logger(__name__)
+
+from app.models import cop
+
+from app.routes import raw_items, health, nlp, events, alerts, kpis, activity, event_types, sources, entities, auth, users, audit, datacrim, bomberos, sutran, sismos, cnat, noticias, militares, dashboard, mapa, cop, sitrep as sitrep_router, c2_enhanced, ml, files
+from app.services.websocket_manager import ws_manager
+from app.core.auth import decode_token
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+
+    try:
+        from sqlalchemy import text
+        with engine.connect() as conn:
+            conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+            conn.commit()
+    except Exception:
+        pass
+
+    from sqlalchemy.orm import Session
+    from app.core.database import SessionLocal
+    from app.core.auth import hash_password
+    from app.models.user import User
+
+    if settings.ADMIN_USERNAME and settings.ADMIN_PASSWORD:
+        db: Session = SessionLocal()
+        try:
+            if not db.query(User).filter(User.username == settings.ADMIN_USERNAME).first():
+                admin = User(
+                    username=settings.ADMIN_USERNAME,
+                    email=f"{settings.ADMIN_USERNAME}@osint.local",
+                    hashed_password=hash_password(settings.ADMIN_PASSWORD),
+                    role="admin",
+                )
+                db.add(admin)
+                db.commit()
+                logger.info("Admin user '%s' created", settings.ADMIN_USERNAME)
+        except Exception as e:
+            logger.warning("Admin seed skipped: %s", e)
+        finally:
+            db.close()
+
+    try:
+        from app.services.streaming.pipeline import start_pipeline
+        start_pipeline()
+        logger.info("Streaming pipeline started")
+    except Exception as e:
+        logger.warning("Streaming pipeline not started: %s", e)
+
+    scheduler = None
+    try:
+        from apscheduler.schedulers.background import BackgroundScheduler
+        from app.services.ingestion_service import ingest_real_to_kafka
+
+        if settings.INGESTION_ENABLED:
+            scheduler = BackgroundScheduler()
+            scheduler.add_job(
+                ingest_real_to_kafka,
+                "interval",
+                minutes=settings.INGESTION_INTERVAL_MINUTES,
+                id="real_ingestion",
+                replace_existing=True,
+            )
+            scheduler.start()
+            logger.info("Auto-ingestion scheduled every %s minutes", settings.INGESTION_INTERVAL_MINUTES)
+        else:
+            logger.info("Auto-ingestion disabled via INGESTION_ENABLED=False")
+    except Exception as e:
+        logger.warning("Scheduler not started: %s", e)
+
+    yield
+
+    if scheduler:
+        scheduler.shutdown(wait=False)
+        logger.info("Scheduler shut down")
+
+    from app.core.kafka_producer import flush_producer
+    flush_producer()
+    logger.info("Producer flushed")
+
+
+app = FastAPI(title="OSINT INTEL API", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-XSS-Protection"] = "0"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if settings.ENV == "production":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
+
+
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    token = websocket.query_params.get("token")
+    if not token:
+        await websocket.close(code=4001, reason="Token requerido")
+        return
+    try:
+        decode_token(token)
+    except (JWTError, Exception):
+        await websocket.close(code=4001, reason="Token inválido o expirado")
+        return
+
+    await ws_manager.connect(websocket)
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        ws_manager.disconnect(websocket)
+
+
+app.include_router(auth.router)
+app.include_router(health.router)
+app.include_router(raw_items.router)
+app.include_router(nlp.router)
+app.include_router(events.router)
+app.include_router(alerts.router)
+app.include_router(kpis.router)
+app.include_router(activity.router)
+app.include_router(event_types.router)
+app.include_router(sources.router)
+app.include_router(entities.router)
+app.include_router(users.router)
+app.include_router(audit.router)
+app.include_router(datacrim.router)
+app.include_router(bomberos.router)
+app.include_router(sutran.router)
+app.include_router(sismos.router)
+app.include_router(cnat.router)
+app.include_router(noticias.router)
+app.include_router(militares.router)
+app.include_router(dashboard.router)
+app.include_router(mapa.router)
+app.include_router(cop.router)
+app.include_router(sitrep_router.router)
+app.include_router(c2_enhanced.router)
+app.include_router(ml.router)
+app.include_router(files.router)
+
+upload_dir = os.path.abspath(settings.UPLOAD_DIR)
+if os.path.isdir(upload_dir):
+    app.mount("/uploads", StaticFiles(directory=upload_dir), name="uploads")
+else:
+    logger.warning("Upload directory '%s' does not exist. Static file serving for uploads disabled.", upload_dir)
+
+
+@app.websocket("/c2/ws")
+async def cop_websocket_endpoint(websocket: WebSocket):
+    token = websocket.query_params.get("token")
+    if not token:
+        await websocket.close(code=4001, reason="Token requerido")
+        return
+    try:
+        decode_token(token)
+    except (JWTError, Exception):
+        await websocket.close(code=4001, reason="Token inválido o expirado")
+        return
+    await ws_manager.connect(websocket)
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        ws_manager.disconnect(websocket)

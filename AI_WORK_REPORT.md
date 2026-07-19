@@ -1,0 +1,682 @@
+# Informe de Trabajo de la IA — Fase 0: Diagnóstico
+
+## Fecha y hora
+
+2026-07-19 — Sesión de diagnóstico inicial
+
+## Objetivo de la sesión
+
+Realizar el diagnóstico completo del proyecto OSINT Intel según el documento `PROMPT_AUDITORIA_OSINT_INTEL.md`. No se realizan cambios al código. Solo lectura, análisis y documentación.
+
+---
+
+## Estado inicial del proyecto
+
+| Aspecto | Estado |
+|---------|--------|
+| Repositorio Git | **NO EXISTE** — No hay `.git` inicializado |
+| Fases ejecutadas | FASE 0-8 documentadas en `docs/` (13 archivos) |
+| Backend | 114 archivos Python, ~11,689 líneas |
+| Frontend | 85 archivos TypeScript/TSX |
+| Tests backend | 162 pasaron, 3 skipeados (pytest en venv) |
+| Tests frontend | **NINGUNO** (sin framework de testing) |
+| CI/CD | GitHub Actions configurado (`.github/workflows/ci.yml`) |
+| Docker | docker-compose.yml + override + Dockerfiles |
+| Documentación | Excelente (INFORME_TECNICO, ISO 25010, 13 FASEs) |
+
+---
+
+## Archivos revisados
+
+### Raíz
+- `.env.example`, `.gitignore`, `docker-compose.yml`, `docker-compose.override.yml`
+- `README.md`, `run.sh`, `token.txt`
+- `PROMPT_AUDITORIA_OSINT_INTEL.md`, `INFORME_TECNICO.md`, `EVALUACION_ISO25010.md`
+- `IDEAS_MEJORA.md`, `PRUEBAS.md`, `PRUEBAS_SOAPUI.md`, `soapui-project.xml`
+
+### Backend (114 archivos Python)
+- `app/core/`: config.py, auth.py, database.py, redis_config.py, redis_cache.py, cached.py, kafka_config.py, kafka_producer.py, kafka_consumer.py, rate_limit.py, rate_limiter.py, logging_config.py, status.py
+- `app/models/`: user.py, event.py, alert.py, raw_item.py, audit_log.py, cop.py, sitrep.py, file.py, c2_graph.py, external_event.py
+- `app/routes/`: 25 módulos de rutas (auth, users, events, alerts, raw_items, kpis, nlp, entities, c2_enhanced, cop, sitrep, datacrim, bomberos, sismos, cnat, sutran, noticias, militares, dashboard, mapa, ml, files, audit, activity, event_types, sources, health)
+- `app/services/`: embedding_service, nlp_service, event_classifier, risk_engine, correlation_engine, spike_detector, classifier_trainer, external_event_service, streaming pipeline
+- `app/schemas/`: 10 esquemas Pydantic
+- `app/db/`: init_db.py, seed_data.py
+- `tests/`: 25 archivos de prueba, 162 tests
+- `Dockerfile`, `requirements.txt`, `requirements-base.txt`, `requirements-ml.txt`
+- `alembic.ini`, `migrations/`
+
+### Frontend (85 archivos TS/TSX)
+- `package.json`, `vite.config.ts`, `tsconfig*.json`, `eslint.config.js`
+- `Dockerfile`, `Dockerfile.dev`, `nginx.conf`
+- `src/`: componentes, stores (Zustand), tipos, servicios, hooks, utils
+
+### Documentación (16 archivos)
+- `docs/`: FASE_0 a FASE_8, FASE_ACCESIBILIDAD, FASE_DEPRECACIONES_UTC, FASE_DOCKER_OPTIMIZADO
+- `.github/workflows/ci.yml`
+
+---
+
+## Hallazgos
+
+### H-001: CRÍTICO — No existe repositorio Git
+
+**Severidad**: CRÍTICA
+**Esfuerzo**: BAJO
+**Prioridad**: P0
+
+El proyecto no tiene un repositorio Git inicializado. No hay historia de cambios, no hay branches, no hay commits. Esto impide:
+- Control de versiones
+- Trabajo colaborativo
+- Rollback ante errores
+- Auditoría de cambios
+- CI/CD funcional (GitHub Actions requiere Git)
+
+**Acción**: Ejecutar `git init`, crear `.gitignore` completo, hacer commit inicial.
+
+---
+
+### H-002: CRÍTICO — Token JWT real expuesto en token.txt
+
+**Severidad**: CRÍTICA
+**Esfuerzo**: BAJO
+**Prioridad**: P0
+
+El archivo `token.txt` contiene un JWT real:
+- Usuario: `soaptest` (rol: analyst)
+- Expiración: ~junio 2026 (posiblemente expirado)
+- Aunque `.gitignore` lo excluye, el archivo existe en disco
+
+**Acción**: Eliminar `token.txt` y asegurar que nunca se commita.
+
+---
+
+### H-003: CRÍTICO — Contraseña admin débil y hardcoded
+
+**Severidad**: CRÍTICA
+**Esfuerzo**: BAJO
+**Prioridad**: P0
+
+- `backend/.env.example` contiene `ADMIN_PASSWORD=Qwerty.123456`
+- `run.sh` genera `.env` con `ADMIN_PASSWORD=admin/Qwerty.123`
+- `.env.example` del root deja `ADMIN_PASSWORD=` vacío
+- Contraseñas débiles en archivos de ejemplo son riesgo (copiadas directamente)
+
+**Acción**: Cambiar ejemplos a contraseñas obviamente inválidas (ej: `CHANGE_ME_IN_PRODUCTION`), documentar política de contraseñas.
+
+---
+
+### H-004: ALTO — Secretos en backend/.env en disco
+
+**Severidad**: ALTA
+**Esfuerzo**: BAJO
+**Prioridad**: P0
+
+El archivo `backend/.env` contiene:
+- JWT_SECRET con valor real (hex 64 chars)
+- ADMIN_PASSWORD en texto plano
+- DATABASE_URL con credenciales
+
+Aunque está en `.gitignore`, no hay Git y el archivo está en disco sin protección.
+
+**Acción**: Inicializar Git, asegurar .gitignore, considerar gestor de secretos.
+
+---
+
+### H-005: ALTO — CORS permite todos los orígenes
+
+**Severidad**: ALTA
+**Esfuerzo**: BAJO
+**Prioridad**: P1
+
+En `app/core/config.py`, el valor por defecto de `CORS_ORIGINS` es `"*"` cuando no se configura. Esto permite cualquier origen a hacer peticiones a la API.
+
+**Acción**: Cambiar default a origen específico, validar en startup que no sea `*` en producción.
+
+---
+
+### H-006: ALTO — WebSocket sin autenticación
+
+**Severidad**: ALTA
+**Esfuerzo**: MEDIO
+**Prioridad**: P1
+
+El endpoint `/ws` en `main.py` acepta conexiones WebSocket sin verificar identidad. Cualquier persona puede conectarse y recibir actualizaciones en tiempo real.
+
+**Acción**: Implementar autenticación JWT en el handshake del WebSocket.
+
+---
+
+### H-007: ALTO — Múltiples rutas externas sin autenticación
+
+**Severidad**: ALTA
+**Esfuerzo**: MEDIO
+**Prioridad**: P1
+
+Las siguientes rutas no requieren autenticación:
+- `/datacrim/*`, `/bomberos/*`, `/sismos/*`, `/cnat/*`, `/sutran/*`
+- `/noticias/*`, `/militares/*`
+- `/dashboard/*`, `/mapa/*`
+
+Exponen datos agregados sin control de acceso.
+
+**Acción**: Agregar `Depends(get_current_user)` o crear tier de acceso público vs autenticado.
+
+---
+
+### H-008: ALTO — Deserialización pickle en ML
+
+**Severidad**: ALTA
+**Esfuerzo**: MEDIO
+**Prioridad**: P1
+
+`classifier_trainer.py` usa `pickle.load()` para cargar modelos ML. Si los archivos de modelo son manipulados, podría ejecutarse código arbitrario.
+
+**Acción**: Usar `safetensors` o validar integridad con hash antes de cargar.
+
+---
+
+### H-009: ALTO — Sin HTTPS en toda la pila
+
+**Severidad**: ALTA
+**Esfuerzo**: MEDIO
+**Prioridad**: P1
+
+- `docker-compose.yml` expone puertos HTTP directos
+- `nginx.conf` no configura TLS
+- No hay certificados SSL/TLS configurados
+
+**Acción**: Agregar TLS en nginx, documentar uso de Let's Encrypt o certificados institucionales.
+
+---
+
+### H-010: MEDIO — Sin herramientas de seguridad instaladas
+
+**Severidad**: MEDIA
+**Esfuerzo**: BAJO
+**Prioridad**: P2
+
+No están instalados en el venv: `bandit`, `pip-audit`, `ruff`, `mypy`, `safety`. Solo `pytest` está disponible.
+
+**Acción**: Agregar a requirements-dev.txt, integrar en CI/CD.
+
+---
+
+### H-011: MEDIO — Sin tests de frontend
+
+**Severidad**: MEDIA
+**Esfuerzo**: MEDIO
+**Prioridad**: P2
+
+No hay framework de testing en el frontend (sin Vitest, Jest o React Testing Library). Los 85 archivos TS/TSX no tienen cobertura de pruebas.
+
+**Acción**: Instalar Vitest + React Testing Library, crear tests críticos.
+
+---
+
+### H-012: MEDIO — Archivos personales en docs/
+
+**Severidad**: MEDIA
+**Esfuerzo**: BAJO
+**Prioridad**: P2
+
+`docs/CARLOS ALVAREZ.yaml` y `docs/HUMOR CON CORAZON.md` contienen información personal de conciertos, no relacionada con el proyecto.
+
+**Acción**: Mover a carpeta personal o eliminar del repositorio.
+
+---
+
+### H-013: MEDIO — No hay health check de Kafka en backend
+
+**Severidad**: MEDIA
+**Esfuerzo**: MEDIO
+**Prioridad**: P2
+
+El health check del backend solo verifica PostgreSQL y Redis. Kafka no se verifica aunque es crítico para el pipeline.
+
+**Acción**: Agregar verificación de conectividad Kafka en `/health`.
+
+---
+
+### H-014: MEDIO — Redis sin persistencia
+
+**Severidad**: MEDIA
+**Esfuerzo**: BAJO
+**Prioridad**: P2
+
+Redis se ejecuta sin configuración de persistencia (sin RDB ni AOF). Un reinicio pierde todo el caché, rate limits y estado.
+
+**Acción**: Configurar `--appendonly yes` o al menos `--save 60 1000`.
+
+---
+
+### H-015: MEDIO — Kafka con un solo broker y replication-factor=1
+
+**Severidad**: MEDIA
+**Esfuerzo**: ALTO
+**Prioridad**: P2
+
+Kafka tiene un solo broker y los topics se crean con `replication-factor: 1`. Un fallo del broker pierde todos los mensajes.
+
+**Acción**: Documentar como limitación conocida, planificar multi-broker para piloto.
+
+---
+
+### H-016: MEDIO — Sin rate limiting en rutas externas
+
+**Severidad**: MEDIA
+**Esfuerzo**: BAJO
+**Prioridad**: P2
+
+Las rutas de datos externos (`/datacrim/`, `/sismos/`, etc.) no tienen rate limiting, permitiendo abuso.
+
+**Acción**: Aplicar rate limiter global o por ruta.
+
+---
+
+### H-017: BAJO — Sin API versionada
+
+**Severidad**: BAJA
+**Esfuerzo**: MEDIO
+**Prioridad**: P3
+
+No hay prefijo `/api/v1/` en las rutas. Cambios futuros romperían compatibilidad.
+
+**Acción**: Planificar migración a `/api/v1/` en Fase 2-3.
+
+---
+
+### H-018: BAJO — Archivos __pycache__ y .coverage en disco
+
+**Severidad**: BAJA
+**Esfuerzo**: BAJO
+**Prioridad**: P3
+
+Hay archivos `.pyc`, `__pycache__/`, `.coverage`, `htmlcov/` en el disco. Sin Git, no se pueden excluir correctamente.
+
+**Acción**: Inicializar Git + .gitignore completo.
+
+---
+
+### H-019: INFORMATIVO — Documentación parcialmente obsoleta
+
+**Severidad**: INFORMATIVA
+**Esfuerzo**: BAJO
+**Prioridad**: P3
+
+`INFORME_TECNICO.md` describe arquitectura pre-FASE 0 en algunas secciones (print() en main.py, routing en App.tsx).
+
+**Acción**: Actualizar después de implementar cambios.
+
+---
+
+### H-020: INFORMATIVO — Sin métricas de observabilidad
+
+**Severidad**: INFORMATIVA
+**Esfuerzo**: ALTO
+**Prioridad**: P3
+
+No hay Prometheus, Grafana, OpenTelemetry, Loki ni sistema de métricas. Los logs van a stdout.
+
+**Acción**: Planificar en Fase 5-6 (observabilidad).
+
+---
+
+## Arquitectura detectada (actual)
+
+```text
+┌─────────────────────────────────────────────────────────────────┐
+│                        FRONTEND                                 │
+│  React 19 + TypeScript + Vite + Tailwind + Leaflet + Recharts  │
+│  Puerto: 3000                                                   │
+└──────────────────────────┬──────────────────────────────────────┘
+                           │ HTTP (proxy nginx en producción)
+                           ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                     BACKEND FastAPI                              │
+│  Python 3.12 + SQLAlchemy + Pydantic + JWT Auth                 │
+│  Puerto: 8000 (interno) / 8001 (exposto)                       │
+│                                                                 │
+│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐          │
+│  │ 25 rutas │ │ 12 modelos│ │ Services │ │ Schemas  │          │
+│  └──────────┘ └──────────┘ └──────────┘ └──────────┘          │
+│                                                                 │
+│  Módulos especiales:                                            │
+│  • COP (Common Operating Picture) — 12 modelos                 │
+│  • SITREP (Situational Reports) — 6 modelos                    │
+│  • C2 Graph (Entidades y correlaciones) — 6 modelos            │
+│  • ML (Zero-shot + clasificación supervisada)                  │
+└────┬──────────────┬──────────────┬─────────────────────────────┘
+     │              │              │
+     ▼              ▼              ▼
+┌─────────┐  ┌──────────┐  ┌─────────────────────────────────────┐
+│PostgreSQL│  │  Redis 7  │  │         Apache Kafka               │
+│   15     │  │ (caché +  │  │                                     │
+│ (pgvector)│  │rate limit)│  │ raw-items → nlp-results →          │
+│ Puerto:  │  │ Puerto:   │  │ event-results → risk-results →     │
+│ 5432     │  │ 6379      │  │ alerts                             │
+└─────────┘  └──────────┘  │                                     │
+                            │ 5 topics, 1 broker, 1 zookeeper     │
+                            │ Puerto: 9092/9093                    │
+                            └─────────────────────────────────────┘
+```
+
+## Arquitectura detectada — Pipeline de procesamiento
+
+```text
+Fuentes públicas (Perú)
+  │
+  ▼
+API de ingesta (/raw-items/)
+  │
+  ▼
+Kafka: raw-items
+  │
+  ▼
+NLPConsumer (spaCy NER + sentence-transformers embeddings)
+  │
+  ▼
+Kafka: nlp-results
+  │
+  ▼
+EventConsumer (deduplicación + correlación de entidades)
+  │
+  ▼
+Kafka: event-results
+  │
+  ▼
+RiskConsumer (puntuación de riesgo + detección de picos)
+  │
+  ▼
+Kafka: risk-results
+  │
+  ▼
+AlertConsumer (generación de alertas + deduplicación)
+  │
+  ▼
+Kafka: alerts → PostgreSQL (tabla alerts)
+  │
+  ▼
+API FastAPI → Dashboard React (WebSocket para tiempo real)
+```
+
+---
+
+## Riesgos críticos
+
+| ID | Riesgo | Severidad | Impacto | Estado |
+|----|--------|-----------|---------|--------|
+| R-001 | Sin repositorio Git | CRÍTICA | Sin control de versiones, sin rollback, sin CI funcional | Abierto |
+| R-002 | JWT token real en token.txt | CRÍTICA | Credencial expuesta en disco | Abierto |
+| R-003 | Contraseñas débiles en ejemplos | CRÍTICA | Uso directo en producción | Abierto |
+| R-004 | Secretos en .env sin Git | ALTA | Sin protección de credenciales | Abierto |
+| R-005 | CORS wildcard | ALTA | Ataques CSRF desde cualquier origen | Abierto |
+| R-006 | WebSocket sin auth | ALTA | Fuga de información en tiempo real | Abierto |
+| R-007 | Rutas externas sin auth | ALTA | Acceso no controlado a datos | Abierto |
+| R-008 | Pickle deserialization | ALTA | Ejecución remota de código | Abierto |
+| R-009 | Sin HTTPS | ALTA | Tráfico en texto plano | Abierto |
+| R-010 | Kafka single broker | MEDIA | Pérdida de mensajes ante fallo | Abierto |
+
+---
+
+## Problemas por dominio de seguridad (CIA)
+
+### Confidencialidad
+- Secretos en archivos de texto plano
+- Sin HTTPS
+- CORS wildcard
+- WebSocket sin autenticación
+- Rutas API sin autenticación
+- Sin MFA
+- Contraseñas débiles en ejemplos
+
+### Integridad
+- Sin Git (sin verificación de integridad de código)
+- Pickle deserialization en ML
+- Sin validación de esquemas Kafka
+- Sin content_hash en registros
+- Sin idempotencia verificable en pipeline
+
+### Disponibilidad
+- Kafka single broker (punto único de fallo)
+- PostgreSQL single node (sin réplica)
+- Redis sin persistencia
+- Sin health check de Kafka en backend
+- Sin circuit breakers
+- Sin Dead Letter Queue explícita
+- Sin métricas de disponibilidad
+
+---
+
+## Problemas de escalabilidad
+
+| Problema | Nivel actual | Nivel necesario |
+|----------|-------------|-----------------|
+| Backend | 1 instancia | Múltiples workers |
+| PostgreSQL | Single node | Réplicas de lectura |
+| Kafka | 1 broker, RF=1 | 3 brokers, RF=3 |
+| Redis | Standalone | Redis Cluster o Sentinel |
+| Frontend | Sin CDN | CDN + cache headers |
+| Pipeline | 1 consumer por topic | Consumer groups escalables |
+
+---
+
+## Archivos que deben revisarse primero (por prioridad)
+
+### P0 — Inmediato
+1. `git init` + `.gitignore` completo
+2. `token.txt` → eliminar
+3. `backend/.env.example` → cambiar contraseñas de ejemplo
+4. `run.sh` → cambiar contraseñas por defecto
+5. `backend/.env` → asegurar que no se exponga
+
+### P1 — Siguiente iteración
+6. `backend/app/core/config.py` → CORS default seguro
+7. `backend/app/main.py` → auth en WebSocket
+8. `docker-compose.yml` → health checks mejorados
+9. Rutas externas → agregar autenticación
+10. `classifier_trainer.py` → eliminar pickle
+
+### P2 — Mejora importante
+11. `requirements-dev.txt` → herramientas de seguridad
+12. Frontend testing framework
+13. Redis persistencia
+14. Rate limiting global
+15. Health check de Kafka
+
+---
+
+## Herramientas de auditoría disponibles
+
+| Herramienta | Estado | Uso |
+|-------------|--------|-----|
+| pytest | Instalado (venv) | Pruebas unitarias |
+| bandit | **NO INSTALADO** | Análisis de seguridad estático |
+| pip-audit | **NO INSTALADO** | Auditoría de dependencias |
+| ruff | **NO INSTALADO** | Linting Python |
+| mypy | **NO INSTALADO** | Type checking |
+| npm/npx | Disponible | Frontend tools |
+| docker | Disponible | Contenedores |
+| trivy/grype | **NO INSTALADO** | Escaneo de contenedores |
+
+---
+
+## Plan de trabajo por fases
+
+### Fase 0 — Diagnóstico ✅ (esta sesión)
+- Inventario técnico completo
+- Identificación de riesgos
+- Línea base de estado actual
+- Documentación de hallazgos
+
+### Fase 0.5 — Inicialización del repositorio (PRÓXIMO)
+- `git init` + primer commit
+- `.gitignore` completo
+- Eliminar archivos sensibles (token.txt)
+- Instalar herramientas de desarrollo (bandit, ruff, etc.)
+- Crear rama `improvement/security-scalability-audit`
+
+### Fase 1 — Estabilización
+- Corregir contraseñas débiles en ejemplos
+- Validación estricta de configuración
+- CORS seguro por defecto
+- Health checks mejorados
+- Logs estructurados
+- Pruebas básicas pasando
+
+### Fase 2 — Seguridad básica
+- Auth en WebSocket
+- Auth en rutas externas (o tier público)
+- Eliminar pickle deserialization
+- Rate limiting global
+- Headers de seguridad (HSTS, X-Frame-Options, etc.)
+
+### Fase 3 — Integridad y trazabilidad
+- Content hash en registros
+- Correlation ID en requests
+- Pipeline trace ID
+- Versionado de modelos de riesgo
+- Auditoría de cambios completa
+
+### Fase 4 — Datos reales y calidad
+- Validación de esquemas Kafka
+- Detección de duplicados
+- Normalización de fuentes
+- Idempotencia en pipeline
+- Dead Letter Queue
+
+### Fase 5 — Escalabilidad
+- PostgreSQL índices y pool tuning
+- Redis persistencia + clustering
+- Kafka multi-broker (documentar)
+- Backend multi-worker
+- CDN para frontend
+
+### Fase 6 — Alta disponibilidad
+- Réplicas PostgreSQL
+- Redis Sentinel
+- Circuit breakers
+- Backups automatizados
+- Métricas de disponibilidad
+
+### Fase 7 — Observabilidad
+- Prometheus + Grafana
+- Structured logging → Loki
+- Distributed tracing (OpenTelemetry)
+- Alertas técnicas
+- Dashboards operacionales
+
+### Fase 8 — Puesto de comando
+- Gestión de incidentes
+- Sala situacional
+- Reportes institucionales
+- Integraciones externas
+
+---
+
+## Comandos ejecutados
+
+```bash
+# Verificación de estado del proyecto
+pwd
+git status  # → No es un repositorio Git
+
+# Verificación de herramientas
+which bandit pip-audit ruff mypy pytest npm npx docker
+# → Solo pytest (venv), npm, npx, docker disponibles
+
+# Conteo de archivos
+find backend/app -name "*.py" | wc -l  # → 114
+find frontend/src -name "*.tsx" -o -name "*.ts" | wc -l  # → 85
+```
+
+---
+
+## Pruebas realizadas
+
+- No se ejecutaron pruebas (solo diagnóstico de lectura)
+- Se verificó que pytest está en el venv
+- Se documentó que 162 tests existen (previamente ejecutados según docs)
+
+---
+
+## Resultados
+
+| Área | Calificación | Observación |
+|------|-------------|-------------|
+| Arquitectura | 8/10 | Bien diseñada, modular, COP completo |
+| Seguridad | 3/10 | Múltiples vulnerabilidades críticas |
+| Testing | 5/10 | Backend razonable, frontend sin tests |
+| Documentación | 9/10 | Excepcional, fases documentadas |
+| DevOps | 6/10 | Docker + CI configurado, falta seguridad |
+| Observabilidad | 2/10 | Solo logs básicos |
+| Disponibilidad | 3/10 | Sin HA, sin backups, sin monitoreo |
+| Escalabilidad | 4/10 | Funcional para dev, no para producción |
+| Integridad | 4/10 | Sin Git, sin hashes, sin versionado |
+| Confidencialidad | 3/10 | Secretos expuestos, sin HTTPS, sin MFA |
+
+---
+
+## Errores pendientes
+
+- Ninguno (solo lectura en esta fase)
+
+---
+
+## Riesgos encontrados
+
+Ver sección "Riesgos críticos" y "Problemas por dominio de seguridad" arriba.
+
+---
+
+## Recomendaciones
+
+1. **URGENTE**: Inicializar Git y hacer commit del estado actual
+2. **URGENTE**: Eliminar token.txt
+3. **URGENTE**: Cambiar todas las contraseñas de ejemplo
+4. **IMPORTANTE**: Instalar herramientas de seguridad (bandit, pip-audit, ruff)
+5. **IMPORTANTE**: Agregar autenticación a todas las rutas sensibles
+6. **IMPORTANTE**: Configurar HTTPS
+7. **PLANIFICAR**: Observabilidad (Prometheus/Grafana)
+8. **PLANIFICAR**: Tests de frontend
+9. **PLANIFICAR**: Multi-broker Kafka para piloto
+10. **PLANIFICAR**: Gestión de secretos (Vault, SSM, etc.)
+
+---
+
+## Próximos pasos
+
+1. Crear repositorio Git
+2. Crear rama de mejora
+3. Instalar herramientas de seguridad
+4. Ejecutar bandit y ruff para análisis estático
+5. Corregir problemas P0
+6. Ejecutar pruebas existentes
+7. Avanzar a Fase 1 (Estabilización)
+
+---
+
+## Comandos para continuar
+
+```bash
+# 1. Inicializar Git
+cd /home/area51/osint-intel
+git init
+git add .
+git commit -m "chore: initial commit — current project state"
+
+# 2. Crear rama de mejora
+git checkout -b improvement/security-scalability-audit
+
+# 3. Instalar herramientas de seguridad
+cd backend
+source venv/bin/activate
+pip install bandit pip-audit ruff safety
+
+# 4. Ejecutar análisis de seguridad
+bandit -r app/ -f json -o bandit_report.json
+ruff check app/
+pip-audit
+
+# 5. Ejecutar pruebas
+pytest -v --tb=short
+```

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<con:soapui-project id="osint-tests" name="OSINT Intel REST Tests" activeEnvironment="Default" xmlns:con="http://eviware.com/soapui/config">
+  <con:description>Pruebas REST para la API OSINT Intel</con:description>
+
+  <con:testSuite id="ts-health" name="Health Check Suite">
+    <con:description>Suite de pruebas para Health Check</con:description>
+    <con:testCase id="tc-health" name="Health Check Test" failOnError="true">
+      <con:testStep type="restrequest" name="GET Health">
+        <con:restRequest method="GET" name="Health Request" mediaType="application/json">
+          <con:endpoint>http://192.168.101.86:8000</con:endpoint>
+          <con:resource>/health</con:resource>
+          <con:assertion type="Simple Contains" name="Assert Status OK">
+            <con:configuration>
+              <token>ok</token>
+              <ignoreCase>false</ignoreCase>
+              <useRegEx>false</useRegEx>
+            </con:configuration>
+          </con:assertion>
+          <con:assertion type="Valid HTTP Status Codes" name="Assert HTTP 200">
+            <con:configuration>
+              <codes>200</codes>
+            </con:configuration>
+          </con:assertion>
+        </con:restRequest>
+      </con:testStep>
+    </con:testCase>
+  </con:testSuite>
+
+  <con:testSuite id="ts-nlp" name="NLP Analyze Suite">
+    <con:description>Suite de pruebas para NLP Analyze</con:description>
+    <con:testCase id="tc-nlp" name="NLP Analyze Test" failOnError="true">
+      <con:testStep type="restrequest" name="POST NLP Analyze">
+        <con:restRequest method="POST" name="NLP Request" mediaType="application/json">
+          <con:endpoint>http://192.168.101.86:8000</con:endpoint>
+          <con:resource>/nlp/analyze</con:resource>
+          <con:request><![CDATA[{"text":"Sismo de magnitud 6.5 sacudió la costa central de Perú esta madrugada"}]]></con:request>
+          <con:assertion type="Simple Contains" name="Assert Contains Keywords">
+            <con:configuration>
+              <token>keywords</token>
+              <ignoreCase>false</ignoreCase>
+              <useRegEx>false</useRegEx>
+            </con:configuration>
+          </con:assertion>
+          <con:assertion type="Valid HTTP Status Codes" name="Assert HTTP 200">
+            <con:configuration>
+              <codes>200,201</codes>
+            </con:configuration>
+          </con:assertion>
+        </con:restRequest>
+      </con:testStep>
+    </con:testCase>
+  </con:testSuite>
+
+  <con:testSuite id="ts-events" name="Events Suite">
+    <con:description>Suite de pruebas para Events</con:description>
+    <con:testCase id="tc-events" name="List Events Test" failOnError="true">
+      <con:testStep type="restrequest" name="GET Events">
+        <con:restRequest method="GET" name="Events Request" mediaType="application/json">
+          <con:endpoint>http://192.168.101.86:8000</con:endpoint>
+          <con:resource>/events</con:resource>
+          <con:assertion type="Simple Contains" name="Assert Contains Events">
+            <con:configuration>
+              <token>events</token>
+              <ignoreCase>false</ignoreCase>
+              <useRegEx>false</useRegEx>
+            </con:configuration>
+          </con:assertion>
+        </con:restRequest>
+      </con:testStep>
+    </con:testCase>
+  </con:testSuite>
+
+</con:soapui-project>

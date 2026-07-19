@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg-primary: #0B1220;
+  --color-bg-secondary: #0F172A;
+  --color-card-primary: #111827;
+  --color-card-secondary: #1F2937;
+  --color-border: #1E293B;
+  --color-text-primary: #E5E7EB;
+  --color-text-secondary: #9CA3AF;
+  --color-risk-critical: #EF4444;
+  --color-risk-high: #F97316;
+  --color-risk-moderate: #F59E0B;
+  --color-risk-low: #22C55E;
+  --color-risk-info: #3B82F6;
+}
+
+[data-theme="light"] {
+  --color-bg-primary: #F3F4F6;
+  --color-bg-secondary: #FFFFFF;
+  --color-card-primary: #FFFFFF;
+  --color-card-secondary: #F9FAFB;
+  --color-border: #E5E7EB;
+  --color-text-primary: #111827;
+  --color-text-secondary: #6B7280;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+[data-theme="light"] * {
+  scrollbar-color: #D1D5DB #F3F4F6;
+}
+
+[data-theme="dark"] * {
+  scrollbar-color: #1E293B #0B1220;
+}
+
+[data-theme="dark"] ::-webkit-scrollbar-track {
+  background: #0B1220;
+}
+
+[data-theme="light"] ::-webkit-scrollbar-track {
+  background: #F3F4F6;
+}
+
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: #1E293B;
+}
+
+[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: #D1D5DB;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+.leaflet-container {
+  background: inherit !important;
+}
+
+[data-theme="dark"] .leaflet-control-zoom a {
+  background: #111827 !important;
+  color: #E5E7EB !important;
+  border-color: #1E293B !important;
+}
+
+[data-theme="light"] .leaflet-control-zoom a {
+  background: #FFFFFF !important;
+  color: #111827 !important;
+  border-color: #E5E7EB !important;
+}
+
+[data-theme="dark"] .leaflet-control-attribution {
+  background: rgba(11, 18, 32, 0.8) !important;
+  color: #6B7280 !important;
+}
+
+[data-theme="light"] .leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.8) !important;
+  color: #6B7280 !important;
+}

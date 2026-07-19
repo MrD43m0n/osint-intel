@@ -1,0 +1,426 @@
+import requests
+import time
+import unicodedata
+from typing import Optional
+
+ARCGIS_BASE = "https://arcgis3.inei.gob.pe:6443/arcgis/rest/services/Datacrim/DATACRIM005_AGS_PUNTOSDELITOS_CIUDADANO/MapServer"
+
+CRIME_TYPES = [
+    "robo_agravado",
+    "robo_agravado_mano_armada",
+    "robo",
+    "hurto",
+    "hurto_agravado",
+    "hurto_vehiculo",
+    "asalto_robo_vehiculos",
+    "homicidio_calificado",
+    "homicidio_arma_fuego",
+    "hurto_agravado_casa_habitada",
+    "robo_frustrado",
+    "robo_agravado_noche_lugar_desolado",
+    "microcomercializacion_drogas",
+    "hurto_frustrado",
+    "estafa_defraudaciones",
+]
+
+CRIME_TYPE_NAMES = {
+    "robo_agravado": "Robo agravado",
+    "robo_agravado_mano_armada": "Robo agravado a mano armada",
+    "robo": "Robo",
+    "hurto": "Hurto",
+    "hurto_agravado": "Hurto agravado",
+    "hurto_vehiculo": "Hurto de vehículo",
+    "asalto_robo_vehiculos": "Asalto y robo de vehículos",
+    "homicidio_calificado": "Homicidio calificado - Asesinato",
+    "homicidio_arma_fuego": "Homicidio por arma de fuego",
+    "hurto_agravado_casa_habitada": "Hurto agravado en casa habitada",
+    "robo_frustrado": "Robo frustrado",
+    "robo_agravado_noche_lugar_desolado": "Robo agravado noche/lugar desolado",
+    "microcomercializacion_drogas": "Microcomercialización de drogas",
+    "hurto_frustrado": "Hurto frustrado",
+    "estafa_defraudaciones": "Estafa y otras defraudaciones",
+}
+
+CRIME_TYPE_INDEX = {name: i for i, name in enumerate(CRIME_TYPES)}
+
+# Full list of years supported (dynamically filtered at query time)
+YEARS = list(range(2016, 2027))
+
+# First sublayer ID for each year group
+YEAR_GROUP_START = {year: (year - 2016) * 16 + 11 for year in YEARS}
+
+# Known data boundaries from SIDPOL (MININTER open data)
+SIDPOL_START = "2018-01"
+SIDPOL_END = "2026-04"
+MININTER_PAGE_LAST_UPDATE = "2025-12-30"
+
+# Max layer ID that exists in the service (determined empirically)
+MAX_EXISTING_LAYER_ID = 159
+
+DEPARTMENT_MAP = {
+    "AMAZONAS": "Amazonas",
+    "ANCASH": "Áncash",
+    "ÁNCASH": "Áncash",
+    "APURIMAC": "Apurímac",
+    "APURÍMAC": "Apurímac",
+    "AREQUIPA": "Arequipa",
+    "AYACUCHO": "Ayacucho",
+    "CAJAMARCA": "Cajamarca",
+    "CALLAO": "Callao",
+    "PROVINCIA CONSTITUCIONAL DEL CALLAO": "Callao",
+    "CUSCO": "Cusco",
+    "HUANCAVELICA": "Huancavelica",
+    "HUANUCO": "Huánuco",
+    "HUÁNUCO": "Huánuco",
+    "ICA": "Ica",
+    "JUNIN": "Junín",
+    "JUNÍN": "Junín",
+    "LA LIBERTAD": "La Libertad",
+    "LAMBAYEQUE": "Lambayeque",
+    "LIMA": "Lima (todo)",
+    "LIMA METROPOLITANA 1/": "Lima Metropolitana",
+    "DEPARTAMENTO DE LIMA 2/": "Lima Provincias",
+    "LORETO": "Loreto",
+    "MADRE DE DIOS": "Madre de Dios",
+    "MOQUEGUA": "Moquegua",
+    "PASCO": "Pasco",
+    "PIURA": "Piura",
+    "PUNO": "Puno",
+    "SAN MARTIN": "San Martín",
+    "SAN MARTÍN": "San Martín",
+    "TACNA": "Tacna",
+    "TUMBES": "Tumbes",
+    "UCAYALI": "Ucayali",
+}
+
+# Actual department names that appear in the data (for dropdown)
+REAL_DEPARTMENTS = sorted(set(
+    v for k, v in DEPARTMENT_MAP.items()
+    if k.strip().upper() not in ("LIMA",)  # exclude synthetic alias keys
+))
+
+# Alias groups: parent name maps to list of data-level department names
+DEPARTMENT_GROUPS = {
+    "Lima Metropolitana": ["Lima Metropolitana"],
+    "Lima Provincias": ["Lima Provincias"],
+    "Lima (todo)": ["Lima Metropolitana", "Lima Provincias"],
+}
+
+TIMEOUT = 30
+MAX_RECORDS_PER_QUERY = 1000
+REQUEST_DELAY = 0.3
+
+
+def _get_layer_id(year: int, crime_index: int) -> int:
+    return YEAR_GROUP_START[year] + crime_index
+
+
+def _fetch_layer_count(layer_id: int) -> int:
+    if layer_id > MAX_EXISTING_LAYER_ID:
+        return 0
+    url = f"{ARCGIS_BASE}/{layer_id}/query"
+    params = {"where": "1=1", "returnCountOnly": "true", "f": "json"}
+    try:
+        r = requests.get(url, params=params, timeout=TIMEOUT)
+        data = r.json()
+        error = data.get("error")
+        if error:
+            return 0
+        return data.get("count", 0)
+    except Exception:
+        return 0
+
+
+def _fetch_layer_page(layer_id: int, offset: int, limit: int, out_fields: str = "NOMBDEP,NOMBPROV,NOMBDIST,x,y,GENERICO,ESPECIFICO,MODALIDAD", where: str = "1=1"):
+    url = f"{ARCGIS_BASE}/{layer_id}/query"
+    params = {
+        "where": where,
+        "outFields": out_fields,
+        "returnGeometry": "true",
+        "f": "json",
+        "resultOffset": offset,
+        "resultRecordCount": limit,
+    }
+    r = requests.get(url, params=params, timeout=TIMEOUT)
+    data = r.json()
+    return data.get("features", [])
+
+
+def _fetch_unique_values(layer_id: int, field: str, where: str = "1=1") -> list[str]:
+    """Fetch unique values for a given field from the ArcGIS layer."""
+    url = f"{ARCGIS_BASE}/{layer_id}/query"
+    params = {
+        "where": where,
+        "returnGeometry": "false",
+        "f": "json",
+        "returnDistinctValues": "true",
+        "outFields": field,
+    }
+    try:
+        r = requests.get(url, params=params, timeout=TIMEOUT)
+        data = r.json()
+        features = data.get("features", [])
+        values = set()
+        for f in features:
+            val = (f.get("attributes", {}) or {}).get(field, "")
+            if val and str(val).strip():
+                values.add(str(val).strip())
+        return sorted(values)
+    except Exception:
+        return []
+
+
+def _normalize(text: str) -> str:
+    """Remove accents and normalize for comparison."""
+    nfkd = unicodedata.normalize('NFKD', text)
+    return nfkd.encode('ascii', 'ignore').decode().upper().strip()
+
+
+def _canonical_dept(raw_dept: str) -> str:
+    """Map raw department name from API to canonical display name."""
+    key = raw_dept.strip().upper()
+    return DEPARTMENT_MAP.get(key, raw_dept.strip().title())
+
+
+def _dept_matches_filter(canonical: str, norm_filter: str) -> bool:
+    """Check if a canonical department matches a filter (including groups)."""
+    if _normalize(canonical) == norm_filter:
+        return True
+    for group_name, members in DEPARTMENT_GROUPS.items():
+        if canonical in members and _normalize(group_name) == norm_filter:
+            return True
+    return False
+
+
+def _extract_point(feature):
+    attrs = feature.get("attributes", {})
+    geo = feature.get("geometry", {})
+    raw_dept = (attrs.get("NOMBDEP") or "").strip()
+    return {
+        "lat": geo.get("y"),
+        "lng": geo.get("x"),
+        "department": _canonical_dept(raw_dept),
+        "raw_department": raw_dept,
+        "province": (attrs.get("NOMBPROV") or "").strip(),
+        "district": (attrs.get("NOMBDIST") or "").strip(),
+        "generic": (attrs.get("GENERICO") or "").strip(),
+        "specific": (attrs.get("ESPECIFICO") or "").strip(),
+        "modality": (attrs.get("MODALIDAD") or "").strip(),
+    }
+
+
+def fetch_crime_data(
+    year: int,
+    crime_type: str,
+    department: Optional[str] = None,
+    province: Optional[str] = None,
+    district: Optional[str] = None,
+    max_points: int = 2000,
+) -> dict:
+    crime_index = CRIME_TYPE_INDEX.get(crime_type)
+    if crime_index is None or year not in YEAR_GROUP_START:
+        return {"error": "Invalid year or crime type", "points": [], "aggregation": {}}
+
+    layer_id = _get_layer_id(year, crime_index)
+    total = _fetch_layer_count(layer_id)
+    if total == 0:
+        return {"points": [], "aggregation": {}, "total": 0}
+
+    norm_filter = _normalize(department) if department else None
+
+    points = []
+    dept_counts = {}
+    offset = 0
+
+    while len(points) < max_points and offset < total:
+        features = _fetch_layer_page(layer_id, offset, MAX_RECORDS_PER_QUERY)
+        if not features:
+            break
+
+        for f in features:
+            pt = _extract_point(f)
+            if norm_filter and not _dept_matches_filter(pt["department"], norm_filter):
+                continue
+            if province and _normalize(pt["province"]) != _normalize(province):
+                continue
+            if district and _normalize(pt["district"]) != _normalize(district):
+                continue
+            dept_counts[pt["department"]] = dept_counts.get(pt["department"], 0) + 1
+            points.append(pt)
+            if len(points) >= max_points:
+                break
+
+        offset += MAX_RECORDS_PER_QUERY
+        time.sleep(REQUEST_DELAY)
+
+    return {
+        "points": points,
+        "aggregation": dict(sorted(dept_counts.items())),
+        "total": total,
+        "year": year,
+        "crime_type": crime_type,
+        "crime_type_name": CRIME_TYPE_NAMES.get(crime_type, crime_type),
+    }
+
+
+def fetch_aggregated_by_dept(
+    year: int,
+    crime_type: str,
+) -> dict:
+    crime_index = CRIME_TYPE_INDEX.get(crime_type)
+    if crime_index is None or year not in YEAR_GROUP_START:
+        return {"error": "Invalid year or crime type", "departments": []}
+
+    layer_id = _get_layer_id(year, crime_index)
+    total = _fetch_layer_count(layer_id)
+    if total == 0:
+        return {"departments": [], "total": 0}
+
+    dept_counts = {}
+    offset = 0
+
+    while offset < total:
+        features = _fetch_layer_page(layer_id, offset, MAX_RECORDS_PER_QUERY,
+                                      out_fields="NOMBDEP")
+        if not features:
+            break
+
+        for f in features:
+            attrs = f.get("attributes", {})
+            raw = (attrs.get("NOMBDEP") or "").strip() or "DESCONOCIDO"
+            dept = _canonical_dept(raw)
+            dept_counts[dept] = dept_counts.get(dept, 0) + 1
+
+        offset += MAX_RECORDS_PER_QUERY
+        time.sleep(REQUEST_DELAY)
+
+    departments = [
+        {"name": k, "count": v}
+        for k, v in sorted(dept_counts.items(), key=lambda x: -x[1])
+    ]
+
+    return {
+        "departments": departments,
+        "total": total,
+        "year": year,
+        "crime_type": crime_type,
+        "crime_type_name": CRIME_TYPE_NAMES.get(crime_type, crime_type),
+    }
+
+
+def fetch_provinces(department: str | None, year: int = 2024, crime_type: str = "robo_agravado") -> list[str]:
+    """Fetch unique provinces for a given department."""
+    crime_index = CRIME_TYPE_INDEX.get(crime_type)
+    if crime_index is None or year not in YEAR_GROUP_START:
+        return []
+    layer_id = _get_layer_id(year, crime_index)
+    where = "1=1"
+    if department:
+        norm_dept = _normalize(department)
+        dept_conditions = []
+        for raw_name, canonical in DEPARTMENT_MAP.items():
+            if _normalize(canonical) == norm_dept:
+                dept_conditions.append(f"NOMBDEP = '{raw_name}'")
+        if dept_conditions:
+            where = "(" + " OR ".join(dept_conditions) + ")"
+    return _fetch_unique_values(layer_id, "NOMBPROV", where)
+
+
+def fetch_districts(department: str | None, province: str | None, year: int = 2024, crime_type: str = "robo_agravado") -> list[str]:
+    """Fetch unique districts for a given department and province."""
+    crime_index = CRIME_TYPE_INDEX.get(crime_type)
+    if crime_index is None or year not in YEAR_GROUP_START:
+        return []
+    layer_id = _get_layer_id(year, crime_index)
+    conditions = []
+    if department:
+        norm_dept = _normalize(department)
+        dept_conditions = []
+        for raw_name, canonical in DEPARTMENT_MAP.items():
+            if _normalize(canonical) == norm_dept:
+                dept_conditions.append(f"NOMBDEP = '{raw_name}'")
+        if dept_conditions:
+            conditions.append("(" + " OR ".join(dept_conditions) + ")")
+    if province:
+        safe_prov = province.replace("'", "''")
+        conditions.append(f"NOMBPROV = '{safe_prov}'")
+    where = " AND ".join(conditions) if conditions else "1=1"
+    return _fetch_unique_values(layer_id, "NOMBDIST", where)
+
+
+def get_available_years() -> list[int]:
+    """Dynamically detect which years have data by probing layer counts."""
+    available = []
+    for year in YEARS:
+        # probe the first crime type (robo_agravado)
+        first_crime = CRIME_TYPES[0]
+        crime_index = CRIME_TYPE_INDEX.get(first_crime)
+        layer_id = _get_layer_id(year, crime_index)
+        if layer_id > MAX_EXISTING_LAYER_ID:
+            break
+        count = _fetch_layer_count(layer_id)
+        if count > 0:
+            available.append(year)
+        else:
+            # Año no disponible aún en el servidor ArcGIS
+            pass
+    return available
+
+
+def get_last_update_info() -> dict:
+    """Return metadata about data freshness."""
+    arcgis_years = get_available_years()
+    last_arcgis_year = max(arcgis_years) if arcgis_years else None
+    return {
+        "arcgis": {
+            "available_years": arcgis_years,
+            "latest_year": last_arcgis_year,
+            "source": "INEI DataCrim - ArcGIS Server",
+            "url": ARCGIS_BASE,
+        },
+        "sidpol": {
+            "start": SIDPOL_START,
+            "end": SIDPOL_END,
+            "source": "MININTER - SIDPOL Open Data",
+            "url": "https://www.datosabiertos.gob.pe/dataset/denuncias-policiales-1",
+        },
+        "mininter_page": {
+            "last_update": MININTER_PAGE_LAST_UPDATE,
+            "source": "Mapa del Delito Georreferenciado - MININTER",
+        },
+    }
+
+
+def fetch_crime_types_info() -> list:
+    result = []
+    for ct in CRIME_TYPES:
+        result.append({
+            "id": ct,
+            "name": CRIME_TYPE_NAMES.get(ct, ct),
+        })
+    return result
+
+
+def fetch_year_totals(year: int) -> dict:
+    result = {}
+    for ct in CRIME_TYPES:
+        crime_index = CRIME_TYPE_INDEX[ct]
+        layer_id = _get_layer_id(year, crime_index)
+        count = _fetch_layer_count(layer_id)
+        result[ct] = count
+    return result
+
+
+def fetch_multi_year_totals(years: Optional[list] = None) -> list:
+    if years is None:
+        years = YEARS
+    data = []
+    for year in years:
+        totals = fetch_year_totals(year)
+        grand_total = sum(totals.values())
+        data.append({
+            "year": year,
+            "total": grand_total,
+            "crime_types": totals,
+        })
+    return data

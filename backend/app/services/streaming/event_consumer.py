@@ -1,0 +1,71 @@
+import time
+import logging
+from sqlalchemy.orm import Session
+from app.core.database import SessionLocal
+from app.core.kafka_producer import produce
+from app.core.kafka_consumer import get_consumer
+from app.core.kafka_config import TOPICS
+from app.core.redis_cache import cache
+from app.services.event_engine import process_event
+
+from app.utils.time_utils import utcnow
+
+logger = logging.getLogger(__name__)
+
+def run_event_consumer():
+    while True:
+        consumer = get_consumer(TOPICS["nlp_results"])
+        if consumer is None:
+            time.sleep(10)
+            continue
+
+        try:
+            for message in consumer:
+                nlp_data = message.value
+
+                db: Session = SessionLocal()
+                try:
+                    event = process_event(
+                        db=db,
+                        title=nlp_data["title"],
+                        event_type=nlp_data["event_type"],
+                        summary=nlp_data["summary"],
+                        location=nlp_data.get("location"),
+                        region=nlp_data.get("region"),
+                        district=nlp_data.get("district"),
+                        source=nlp_data.get("source"),
+                    )
+
+                    if event is None:
+                        logger.warning(f"Skipping nlp result, process_event failed: {nlp_data.get('title', '')[:60]}")
+                        continue
+
+                    event_payload = {
+                        "event_id": event.id,
+                        "title": nlp_data["title"],
+                        "type": event.type,
+                        "summary": event.summary,
+                        "location": event.location,
+                        "mentions_count": event.mentions_count,
+                        "source_diversity": event.source_diversity,
+                        "source": nlp_data.get("source", "unknown"),
+                        "nlp_data": nlp_data,
+                    }
+
+                    produce("event_results", event_payload)
+
+                    cache.set_event_state(event.id, {
+                        "title": event.title,
+                        "type": event.type,
+                        "mentions": event.mentions_count,
+                        "updated_at": utcnow().isoformat(),
+                    })
+                    cache.track_recent_event(event.id, event.type, event.location)
+
+                except Exception as inner_e:
+                    logger.error(f"[Event Consumer] Processing error: {inner_e}")
+                finally:
+                    db.close()
+        except Exception as e:
+            logger.error(f"[Event Consumer] Error: {e}, reconnecting in 10s...")
+            time.sleep(10)

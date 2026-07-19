@@ -1,0 +1,110 @@
+# =============================================================================
+# OSINT Intel — .gitignore completo
+# =============================================================================
+
+# ─── Dependencias ───────────────────────────────────────────────────────────
+node_modules/
+venv/
+.venv/
+env/
+__pypackages__/
+
+# ─── Build artifacts ────────────────────────────────────────────────────────
+dist/
+build/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+*.egg
+eggs/
+*.whl
+
+# ─── Variables de entorno y secretos ───────────────────────────────────────
+.env
+.env.local
+.env.production
+.env.staging
+.env.*.local
+*.pem
+*.key
+*.cert
+secrets/
+*.p12
+*.pfx
+
+# ─── Tokens y credenciales ─────────────────────────────────────────────────
+token.txt
+tokens/
+credentials.json
+service-account*.json
+
+# ─── Logs ───────────────────────────────────────────────────────────────────
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ─── IDE ────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.settings/
+
+# ─── Testing ────────────────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage/
+coverage.xml
+*.cover
+.tox/
+.nox/
+
+# ─── Type checking ──────────────────────────────────────────────────────────
+.mypy_cache/
+.pytype/
+.pyre/
+
+# ─── Linting ────────────────────────────────────────────────────────────────
+.ruff_cache/
+
+# ─── Docker ─────────────────────────────────────────────────────────────────
+# No ignorar Dockerfile ni docker-compose
+
+# ─── OS ─────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+Desktop.ini
+._*
+
+# ─── Security scan results ─────────────────────────────────────────────────
+bandit_report.json
+safety_report.json
+pip_audit_report.json
+trivy_report.json
+
+# ─── Temporal ───────────────────────────────────────────────────────────────
+/tmp/
+*.tmp
+*.bak
+*.swp
+
+# ─── Archivos personales (no relacionados con el proyecto) ──────────────────
+# Si se copian archivos personales al repo, ignorarlos aquí
+
+# ─── Jupyter ────────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+
+# ─── Alembic ────────────────────────────────────────────────────────────────
+# No ignorar migrations/ — son parte del proyecto
+
+# ─── Frontend ───────────────────────────────────────────────────────────────
+frontend/.vite/
+frontend/dist-ssr/

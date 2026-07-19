@@ -1,0 +1,36 @@
+[run]
+source = app
+omit =
+    app/services/streaming/*
+    app/services/correlation_engine_v2.py
+    app/services/risk_engine_v2.py
+    app/services/bomberos_service.py
+    app/services/cnat_service.py
+    app/services/datacrim_service.py
+    app/services/ingestion_service.py
+    app/services/militares_service.py
+    app/services/noticias_service.py
+    app/services/sismos_service.py
+    app/services/sutran_service.py
+    app/services/scrapers.py
+    app/services/cop_service.py
+    app/services/graph_service.py
+    app/services/sitrep_service.py
+    app/services/sitrep_enhanced.py
+    app/routes/bomberos.py
+    app/routes/cnat.py
+    app/routes/datacrim.py
+    app/routes/mapa.py
+    app/routes/militares.py
+    app/routes/noticias.py
+    app/routes/sismos.py
+    app/routes/sutran.py
+    app/routes/dashboard.py
+    app/routes/c2_enhanced.py
+    app/migrate.py
+    app/core/status.py
+    app/core/kafka_consumer.py
+    app/core/rate_limit.py
+
+[html]
+directory = htmlcov
