@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
 from app.utils.time_utils import utcnow
 import random
+import uuid
 import feedparser
 import requests
 from bs4 import BeautifulSoup
@@ -11,6 +12,7 @@ from app.models.raw_item import RawItem
 from app.core.kafka_producer import produce
 from app.core.config import settings
 from app.services import scrapers
+from app.utils.content_hash import compute_content_hash
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +84,13 @@ def generate_demo_items(n: int = 10):
 def save_items(db: Session, items: list[dict]):
     objs = []
     for item in items:
-        obj = RawItem(**item)
+        trace_id = str(uuid.uuid4())
+        content_hash = compute_content_hash(item, "title", "content", "source")
+        obj = RawItem(
+            **item,
+            content_hash=content_hash,
+            pipeline_trace_id=trace_id,
+        )
         db.add(obj)
         objs.append(obj)
     db.commit()
@@ -282,5 +290,7 @@ def ingest_real_to_kafka():
     items = enrich_with_full_content(items)
     filtered = filter_peru(items)
     for item in filtered:
+        item["pipeline_trace_id"] = str(uuid.uuid4())
+        item["content_hash"] = compute_content_hash(item, "title", "content", "source")
         produce("raw_items", item)
     return {"status": "ok", "total_collected": len(items), "sent_to_kafka": len(filtered)}

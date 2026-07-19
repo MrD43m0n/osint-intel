@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from app.models.cop import Incident, RouteImpact, CriticalAsset, OwnUnit
 from app.models.event import Event
 
+RISK_ENGINE_VERSION = "2.3.0"
+
 SIGNAL_WEIGHTS = {
     "signal_population_exposure": 0.14,
     "signal_critical_infrastructure": 0.13,
@@ -97,6 +99,7 @@ def compute_risk_score(incident: Incident, db: Session, events: Optional[list[Ev
         "risk_summary": risk_summary,
         "recommendation": recommendation,
         "signals": signals,
+        "risk_engine_version": RISK_ENGINE_VERSION,
     }
 
 def _population_exposure(incident: Incident, db: Session) -> tuple:

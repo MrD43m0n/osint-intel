@@ -1,8 +1,8 @@
-# Informe de Trabajo de la IA — Fase 0 + 0.5 + 1 + 2
+# Informe de Trabajo de la IA — Fase 0 + 0.5 + 1 + 2 + 3
 
 ## Fecha y hora
 
-2026-07-19 — Sesión de diagnóstico, inicialización, estabilización y seguridad básica
+2026-07-19 — Sesión de diagnóstico, inicialización, estabilización, seguridad básica e integridad
 
 ## Objetivo de la sesión
 
@@ -10,6 +10,7 @@ Fase 0: Diagnóstico completo del proyecto OSINT Intel.
 Fase 0.5: Inicialización de Git, corrección de problemas P0, análisis de seguridad estático.
 Fase 1: Estabilización — corrección de vulnerabilidades, actualización de dependencias, limpieza de código.
 Fase 2: Seguridad básica — rate limiting, headers de seguridad, CI/CD security scanning.
+Fase 3: Integridad y trazabilidad — correlation ID, content hash, pipeline trace ID, audit logging.
 
 ---
 
@@ -220,6 +221,84 @@ DESPUÉS: + Permissions-Policy, CSP (production), HSTS con preload
 ANTES:  flake8 + mypy (sin bandit/ruff)
 DESPUÉS: ruff + bandit (con artifact upload) + pip-audit + mypy
 ```
+
+## Resultados
+
+```
+Pytest: 162 passed, 3 skipped, 30 warnings
+Ruff: 0 errors
+```
+
+---
+
+# FASE 3 — Integridad y trazabilidad
+
+## Cambios ejecutados
+
+| Cambio | Archivo(s) | Tipo | Estado |
+|--------|-----------|------|--------|
+| Correlation ID middleware | `main.py` | Trazabilidad | ✅ |
+| X-Request-ID response header | `main.py` | Trazabilidad | ✅ |
+| Content hash en Event | `models/event.py` | Integridad | ✅ |
+| Content hash en RawItem | `models/raw_item.py` | Integridad | ✅ |
+| Content hash utility | `utils/content_hash.py` | Integridad | ✅ |
+| Pipeline trace ID en Event | `models/event.py` | Trazabilidad | ✅ |
+| Pipeline trace ID en RawItem | `models/raw_item.py` | Trazabilidad | ✅ |
+| Pipeline trace ID en Kafka pipeline | `nlp_consumer.py`, `event_consumer.py`, `risk_consumer.py` | Trazabilidad | ✅ |
+| Pipeline trace ID en ingesta | `ingestion_service.py`, `routes/raw_items.py` | Trazabilidad | ✅ |
+| Risk engine version en respuesta | `risk_engine_v2.py` | Trazabilidad | ✅ |
+| AuditLog: correlation_id + outcome | `models/audit_log.py` | Auditoría | ✅ |
+| log_audit: auto correlation_id | `core/auth.py` | Auditoría | ✅ |
+
+## Detalles técnicos
+
+### Correlation ID (Request Tracing)
+
+Cada request HTTP recibe un UUID único (`X-Request-ID`) que se propaga a través de todos los logs y audit entries:
+
+```
+Middleware → request_id_var (ContextVar) → logging filter → response header
+```
+
+- Si el cliente envía `X-Request-ID`, se reutiliza (propagación upstream)
+- Si no, se genera un UUID v4 automáticamente
+- Se incluye en el header de respuesta para debugging
+
+### Content Hash (Integridad de datos)
+
+Cada registro de Event y RawItem tiene un `content_hash` (SHA-256) calculado sobre sus campos principales:
+
+```
+RawItem: SHA-256(title | content | source)
+Event: SHA-256(title | type | summary)
+```
+
+Permite detectar alteraciones no autorizadas en los datos almacenados.
+
+### Pipeline Trace ID (Rastreo end-to-end)
+
+Cada item ingenerado recibe un `pipeline_trace_id` (UUID) que lo sigue a través de toda la cadena Kafka:
+
+```
+Ingesta → raw_items topic → NLP consumer → nlp_results topic → Event consumer → event_results topic → Risk consumer → risk_results topic
+```
+
+Permite rastrear un item desde su ingesta hasta su evaluación de riesgo final.
+
+### Risk Engine Versioning
+
+El motor de riesgo ahora incluye `risk_engine_version: "2.3.0"` en cada respuesta, permitiendo:
+- Auditar qué versión del algoritmo evaluó cada incidente
+- Detectar inconsistencias entre evaluaciones de diferentes versiones
+- Facilitar rollback de modelos
+
+### Audit Logging Mejorado
+
+El modelo `AuditLog` ahora incluye:
+- `correlation_id`: UUID de la request HTTP (auto-asignado desde ContextVar)
+- `outcome`: "success" | "failure" (resultado de la operación)
+
+Todos los 11 puntos de llamada a `log_audit` existentes heredan automáticamente el correlation_id sin cambios.
 
 ## Resultados
 

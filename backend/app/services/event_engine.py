@@ -18,6 +18,7 @@ from app.utils.vector_utils import (
 from app.services.risk_engine.engine import generate_alert_if_needed, calculate_risk, classify_risk
 from app.services.spike_detector import detect_spike
 from app.services.nlp_service import resolve_coordinates
+from app.utils.content_hash import compute_content_hash
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +57,7 @@ def process_event(
     region: str = None,
     district: str = None,
     source: str = None,
+    pipeline_trace_id: str = None,
 ):
 
     now = utcnow()
@@ -114,7 +116,9 @@ def process_event(
             source_diversity=1,
             created_at=now,
             last_updated_at=now,
-            embedding=vector_to_json(embedding)
+            embedding=vector_to_json(embedding),
+            pipeline_trace_id=pipeline_trace_id,
+            content_hash=compute_content_hash({"title": title, "type": event_type, "summary": summary, "location": location}, "title", "type", "summary"),
         )
 
         db.add(new_event)

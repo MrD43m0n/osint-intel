@@ -13,3 +13,6 @@ class RawItem(Base):
     source = Column(String, index=True)
     published_at = Column(DateTime, nullable=True)
     collected_at = Column(DateTime, default=utcnow, index=True)
+
+    content_hash = Column(String, nullable=True, index=True)
+    pipeline_trace_id = Column(String, nullable=True, index=True)

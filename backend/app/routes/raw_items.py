@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+import uuid
 
 from app.core.database import get_db
 from app.core.auth import get_current_user
@@ -9,6 +10,7 @@ from app.core.redis_cache import cache
 from app.services.ingestion_service import generate_demo_items, save_items, ingest_real_to_kafka
 from app.services.nlp_service import analyze
 from app.services.event_engine import process_event
+from app.utils.content_hash import compute_content_hash
 
 router = APIRouter(prefix="/raw-items", tags=["Raw Items"], dependencies=[Depends(get_current_user)])
 
@@ -38,6 +40,7 @@ def ingest_demo(db: Session = Depends(get_db)):
             location=nlp_result.get("location"),
             region=nlp_result.get("region"),
             district=nlp_result.get("district"),
+            pipeline_trace_id=item.pipeline_trace_id,
         )
 
         events_created.append({
@@ -63,6 +66,8 @@ def ingest_stream():
 
     sent = 0
     for item in items:
+        item["pipeline_trace_id"] = str(uuid.uuid4())
+        item["content_hash"] = compute_content_hash(item, "title", "content", "source")
         if produce("raw_items", item):
             sent += 1
 

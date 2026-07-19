@@ -13,4 +13,6 @@ class AuditLog(Base):
     resource = Column(String, nullable=True)
     detail = Column(Text, nullable=True)
     ip_address = Column(String, nullable=True)
+    correlation_id = Column(String, nullable=True, index=True)
+    outcome = Column(String, nullable=True, default="success")
     created_at = Column(DateTime, default=utcnow)

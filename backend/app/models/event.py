@@ -34,6 +34,9 @@ class Event(Base):
     lat = Column(Float, nullable=True)
     lng = Column(Float, nullable=True)
 
+    content_hash = Column(String, nullable=True, index=True)
+    pipeline_trace_id = Column(String, nullable=True, index=True)
+
     __table_args__ = (
         Index("idx_events_type_risk", "type", "risk_level"),
         Index("idx_events_risk_updated", "risk_level", "last_updated_at"),

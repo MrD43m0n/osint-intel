@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.logging_config import request_id_var
 from app.models.user import User
 from app.models.audit_log import AuditLog
 
@@ -108,7 +109,18 @@ def require_role(*roles: str):
         return current_user
     return role_checker
 
-def log_audit(db: Session, user: Optional[User], action: str, resource: str = None, detail: str = None, ip: str = None):
+def log_audit(
+    db: Session,
+    user: Optional[User],
+    action: str,
+    resource: str = None,
+    detail: str = None,
+    ip: str = None,
+    correlation_id: str = None,
+    outcome: str = "success",
+):
+    if correlation_id is None:
+        correlation_id = request_id_var.get() or None
     log = AuditLog(
         user_id=user.id if user else None,
         username=user.username if user else None,
@@ -116,6 +128,8 @@ def log_audit(db: Session, user: Optional[User], action: str, resource: str = No
         resource=resource,
         detail=detail,
         ip_address=ip,
+        correlation_id=correlation_id,
+        outcome=outcome,
     )
     db.add(log)
     db.commit()

@@ -48,6 +48,7 @@ def run_risk_consumer():
                         "title": db_event.title,
                         "risk_score": db_event.risk_score,
                         "risk_level": db_event.risk_level,
+                        "pipeline_trace_id": event_payload.get("pipeline_trace_id"),
                         "signals": {
                             "mentions": db_event.mentions_count,
                             "type": db_event.type,

@@ -34,6 +34,7 @@ def run_event_consumer():
                         region=nlp_data.get("region"),
                         district=nlp_data.get("district"),
                         source=nlp_data.get("source"),
+                        pipeline_trace_id=nlp_data.get("pipeline_trace_id"),
                     )
 
                     if event is None:
@@ -50,6 +51,7 @@ def run_event_consumer():
                         "source_diversity": event.source_diversity,
                         "source": nlp_data.get("source", "unknown"),
                         "nlp_data": nlp_data,
+                        "pipeline_trace_id": nlp_data.get("pipeline_trace_id"),
                     }
 
                     produce("event_results", event_payload)

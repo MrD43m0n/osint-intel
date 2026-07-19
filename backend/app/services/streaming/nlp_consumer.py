@@ -36,6 +36,7 @@ def run_nlp_consumer():
                         "location": nlp_result.get("location"),
                         "region": nlp_result.get("region"),
                         "district": nlp_result.get("district"),
+                        "pipeline_trace_id": raw_item.get("pipeline_trace_id"),
                     }
 
                     produce("nlp_results", enriched)

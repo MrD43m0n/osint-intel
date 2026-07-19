@@ -1,13 +1,14 @@
 import os
+import uuid
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from jose import JWTError
 from app.core.database import Base, engine
 from app.core.config import settings
-from app.core.logging_config import setup_logging, get_logger
+from app.core.logging_config import setup_logging, get_logger, request_id_var
 
 setup_logging(settings.ENV)
 logger = get_logger(__name__)
@@ -106,6 +107,18 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 from app.core.rate_limiter import rate_limit_middleware  # noqa: E402
 app.middleware("http")(rate_limit_middleware)
+
+
+@app.middleware("http")
+async def correlation_id_middleware(request: Request, call_next):
+    correlation_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    token = request_id_var.set(correlation_id)
+    try:
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = correlation_id
+        return response
+    finally:
+        request_id_var.reset(token)
 
 
 @app.middleware("http")
