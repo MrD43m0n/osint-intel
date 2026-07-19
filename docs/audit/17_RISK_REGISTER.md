@@ -1,0 +1,323 @@
+# 17. Registro de Riesgos
+
+| Campo | Valor |
+|-------|-------|
+| **Proyecto** | OSINT Intel |
+| **Fecha de creación** | Julio 2026 |
+| **Última actualización** | Julio 2026 |
+| **Propietario** | Equipo técnico / Equipo de operaciones |
+| **Ciclo de revisión** | Mensual |
+
+---
+
+## 1. Matriz de Calificación
+
+### Severidad
+
+| Nivel | Valor | Descripción |
+|-------|-------|-------------|
+| Crítica | 5 | Pérdida total de datos o servicio prolongada |
+| Alta | 4 | Degradación significativa del servicio o exposición de datos sensibles |
+| Media | 3 | Impacto moderado, mitigable con controles existentes |
+| Baja | 2 | Inconveniente menor, resolvible con esfuerzo bajo |
+| Informativa | 1 | Riesgo identificado sin impacto actual significativo |
+
+### Probabilidad
+
+| Nivel | Valor | Descripción |
+|-------|-------|-------------|
+| Alta | 5 | Probable que ocurra en los próximos 6 meses |
+| Media-Alta | 4 | Posible que ocurra en el próximo año |
+| Media | 3 | Podría ocurrir bajo circunstancias adversas |
+| Baja | 2 | Poco probable pero posible |
+| Muy Baja | 1 | Extremadamente improbable |
+
+### Cálculo de Prioridad
+
+```
+Prioridad = Severidad × Probabilidad
+
+Crítica:  20–25    → Acción inmediata
+Alta:     12–19    → Acción en 1-2 semanas
+Media:     8–11    → Planificar en 1-2 meses
+Baja:      4–7     → Monitorear
+```
+
+---
+
+## 2. Registro de Riesgos
+
+### RSK-001: Fallo de Nodo Único
+
+| Campo | Valor |
+|-------|-------|
+| **ID** | RSK-001 |
+| **Título** | Fallo de servidor único deja la plataforma fuera de servicio |
+| **Descripción** | La plataforma se ejecuta en un solo nodo Docker Compose. Un fallo de hardware, kernel panic, o saturación de recursos deja la plataforma fuera de servicio para todos los usuarios sin alternativa. |
+| **Componente** | Infraestructura (FastAPI + PostgreSQL + Redis + Kafka) |
+| **Impacto** | Plataforma inaccesible, pérdida de datos en tránsito (Kafka buffer), analistas sin herramientas |
+| **Severidad** | 5 (Crítica) |
+| **Probabilidad** | 4 (Media-Alta) — Servidor físico/virtual con MTBF finito |
+| **Prioridad** | 20 — Crítica |
+| **Esfuerzo de mitigación** | Alto (2-4 semanas: multi-node + LB) |
+| **Estado** | Abierto |
+| **Mitigación actual** | Ninguna |
+| **Mitigación propuesta** | Load balancer nginx + segundo nodo warm standby + health check automation |
+| **Propietario** | Equipo de infraestructura |
+
+---
+
+### RSK-002: Pérdida de Datos por Fallo de Almacenamiento
+
+| Campo | Valor |
+|-------|-------|
+| **ID** | RSK-002 |
+| **Título** | Pérdida de datos por fallo de disco sin backup verificado |
+| **Descripción** | Scripts de backup existen (pg_dump diario) pero no se ha verificado la recuperación. Un fallo de disco podría resultar en pérdida de todos los datos si el backup no es recuperable. |
+| **Componente** | PostgreSQL, almacenamiento |
+| **Impacto** | Pérdida histórica de inteligencia, eventos, alertas, y configuraciones |
+| **Severidad** | 5 (Crítica) |
+| **Probabilidad** | 3 (Media) — Disco con RAID reduce probabilidad pero no la elimina |
+| **Prioridad** | 15 — Alta |
+| **Esfuerzo de mitigación** | Medio (1-2 semanas: exercise formal + DR site) |
+| **Estado** | Abierto |
+| **Mitigación actual** | Scripts de backup/restore con verificación SHA-256 |
+| **Mitigación propuesta** | Exercise formal de DR documentado + backup off-site + WAL archiving |
+| **Propietario** | Equipo de operaciones |
+
+---
+
+### RSK-003: Acceso No Autorizado a Datos Sensibles
+
+| Campo | Valor |
+|-------|-------|
+| **ID** | RSK-003 |
+| **Título** | Compromiso de autenticación permite acceso a datos de inteligencia |
+| **Descripción** | Sin pentest formal, vulnerabilidades en JWT implementation, weak secrets, o bypass de autorización podrían permitir acceso no autorizado a eventos, alertas, y datos de fuentes OSINT. |
+| **Componente** | Backend (auth, API, database) |
+| **Impacto** | Exposición de información clasificada, compromiso de fuentes, daño reputacional |
+| **Severidad** | 5 (Crítica) |
+| **Probabilidad** | 3 (Media) — Autenticación JWT implementada pero no auditada externamente |
+| **Prioridad** | 15 — Alta |
+| **Esfuerzo de mitigación** | Alto (2-4 semanas: pentest + fix + re-audit) |
+| **Estado** | Abierto |
+| **Mitigación actual** | JWT con expiración, rate limiting, CORS seguro, headers OWASP |
+| **Mitigación propuesta** | Pentest por tercero independiente + corrección de hallazgos + MFA |
+| **Propietario** | Equipo de seguridad |
+
+---
+
+### RSK-004: Fallo de Kafka por Broker Único
+
+| Campo | Valor |
+|-------|-------|
+| **ID** | RSK-004 |
+| **Título** | Pérdida de mensajes del pipeline por fallo del broker Kafka |
+| **Descripción** | Kafka opera con un solo broker y replication-factor=1. Si el broker falla, los mensajes en cola (raw-items, nlp-results, event-results, risk-results, alerts) se pierden permanentemente. |
+| **Componente** | Apache Kafka (pipeline de procesamiento) |
+| **Impacto** | Pérdida de items ingeridos, gap en cadena de inteligencia, datos incompletos |
+| **Severidad** | 4 (Alta) |
+| **Probabilidad** | 3 (Media) — Single broker sin redundancia |
+| **Prioridad** | 12 — Alta |
+| **Esfuerzo de mitigación** | Alto (2-3 semanas: cluster de 3 brokers) |
+| **Estado** | Abierto |
+| **Mitigación actual** | Ninguna |
+| **Mitigación propuesta** | Kafka cluster con 3 brokers, replication-factor=3, idempotent producer |
+| **Propietario** | Equipo de infraestructura |
+
+---
+
+### RSK-005: Fallo de Redis sin Persistencia
+
+| Campo | Valor |
+|-------|-------|
+| **ID** | RSK-005 |
+| **Título** | Pérdida de estado de rate limiting y caché por fallo de Redis |
+| **Descripción** | Redis se ejecuta sin configuración de persistencia (sin RDB ni AOF). Un reinicio o fallo pierde todo: rate limits, cache de eventos, estado de entidades, y métricas en memoria. |
+| **Componente** | Redis 7 |
+| **Impacto** | Rate limiting se reinicia (posible abuso temporal), caché perdida (degradación de performance), pérdida de métricas en memoria |
+| **Severidad** | 3 (Media) |
+| **Probabilidad** | 3 (Media) — Fallo de contenedor o reinicio del host |
+| **Prioridad** | 9 — Media |
+| **Esfuerzo de mitigación** | Bajo (2-3 días: AOF + Sentinel) |
+| **Estado** | Abierto |
+| **Mitigación actual** | Graceful degradation (fallback in-memory si Redis cae) |
+| **Mitigación propuesta** | Redis AOF persistence + Redis Sentinel para failover |
+| **Propietario** | Equipo de infraestructura |
+
+---
+
+### RSK-006: Corrupción de Base de Datos
+
+| Campo | Valor |
+|-------|-------|
+| **ID** | RSK-006 |
+| **Título** | Corrupción de datos en PostgreSQL por queries defectuosos o migraciones fallidas |
+| **Descripción** | Sin test de migraciones en CI, sin point-in-time recovery (PITR), y sin WAL archiving. Una migración fallida o query malformado podría corromper datos sin posibilidad de recuperación puntual. |
+| **Componente** | PostgreSQL 15 |
+| **Impacto** | Pérdida de integridad de datos, reconstructión manual, downtime prolongado |
+| **Severidad** | 4 (Alta) |
+| **Probabilidad** | 2 (Baja) — Migraciones con Alembic, pero sin testing automatizado |
+| **Prioridad** | 8 — Media |
+| **Esfuerzo de mitigación** | Medio (1 semana: PITR + WAL archiving + migration testing) |
+| **Estado** | Abierto |
+| **Mitigación actual** | Backups diarios con pg_dump |
+| **Mitigación propuesta** | WAL archiving + PITR + migration testing en CI + read replicas |
+| **Propietario** | Equipo de base de datos |
+
+---
+
+### RSK-007: Degradación del Modelo NLP
+
+| Campo | Valor |
+|-------|-------|
+| **ID** | RSK-007 |
+| **Título** | Degradación del rendimiento del pipeline NLP por cambios en datos o modelos |
+| **Descripción** | El pipeline NLP (spaCy NER + sentence-transformers embeddings) depende de modelos estáticos. Sin monitoreo de calidad NLP, la degradación silenciosa (menor accuracy en NER, embeddings desalineados) pasaría desapercibida. |
+| **Componente** | NLP Pipeline (nlp_consumer.py, embedding_service, nlp_service) |
+| **Impacto** | Clasificación incorrecta de eventos, reducción en calidad de alertas, falsos positivos/negativos |
+| **Severidad** | 3 (Media) |
+| **Probabilidad** | 3 (Media) — Modelos estáticos con drift de datos |
+| **Prioridad** | 9 — Media |
+| **Esfuerzo de mitigación** | Medio (1-2 semanas: NLP quality metrics + monitoring) |
+| **Estado** | Abierto |
+| **Mitigación actual** | Risk engine versioning (v2.3.0) permite rastrear qué versión evaluó |
+| **Mitigación propuesta** | NLP quality dashboard + drift detection + retraining schedule |
+| **Propietario** | Equipo de ML |
+
+---
+
+### RSK-008: Incumplimiento de Ley de Protección de Datos
+
+| Campo | Valor |
+|-------|-------|
+| **ID** | RSK-008 |
+| **Título** | Violación de la Ley 29733 por manejo inadecuado de datos personales |
+| **Descripción** | La plataforma procesa datos que pueden incluir información personal (eventos, personas mencionadas en OSINT). Sin revisión de compliance con la Ley de Protección de Datos Personales del Perú, podrían existir violaciones en: consentimiento, retención, acceso, y rectificación. |
+| **Componente** | Legal / Compliance / Todos los componentes que almacenan datos personales |
+| **Impacto** | Sanciones legales, daño reputacional institucional, responsabilidad personal de funcionarios |
+| **Severidad** | 4 (Alta) |
+| **Probabilidad** | 4 (Media-Alta) — Sin revisión de compliance, procesamiento activo de datos |
+| **Prioridad** | 16 — Alta |
+| **Esfuerzo de mitigación** | Alto (2-3 meses: revisión legal + implementación de controles) |
+| **Estado** | Abierto |
+| **Mitigación actual** | Política de retención configurable (30 días backup, no especificado para datos) |
+| **Mitigación propuesta** | Revisión legal formal + privacy impact assessment + controles de consentimiento + right to erasure |
+| **Propietario** | Equipo legal + Equipo técnico |
+
+---
+
+### RSK-009: Dependencia de Persona Clave
+
+| Campo | Valor |
+|-------|-------|
+| **ID** | RSK-009 |
+| **Título** | Conocimiento concentrado en un solo desarrollador |
+| **Descripción** | El proyecto fue desarrollado principalmente por un equipo reducido. El conocimiento sobre decisiones de arquitectura, configuraciones específicas, y operaciones del pipeline no está documentado formalmente. |
+| **Componente** | Equipo / Operaciones / Documentación |
+| **Impacto** | Incapacidad de mantener, escalar, o recuperar el sistema si la persona clave no está disponible |
+| **Severidad** | 3 (Media) |
+| **Probabilidad** | 3 (Media) — Riesgo humano inherente a equipos pequeños |
+| **Prioridad** | 9 — Media |
+| **Esfuerzo de mitigación** | Medio (2-4 semanas: documentación + knowledge transfer) |
+| **Estado** | Abierto |
+| **Mitigación actual** | Documentación técnica extensa (INFORME_TECNICO, ISO 25010, fases documentadas) |
+| **Mitigación propuesta** | Architecture Decision Records + runbooks operacionales + pair programming + documentación de incidentes |
+| **Propietario** | Líder técnico |
+
+---
+
+### RSK-010: Ataque a Cadena de Suministro
+
+| Campo | Valor |
+|-------|-------|
+| **ID** | RSK-010 |
+| **Título** | Compromiso de dependencias de terceros (supply chain attack) |
+| **Descripción** | El proyecto depende de ~50+ paquetes Python y ~100+ paquetes npm. Un paquete comprometido (tipo event-stream, ua-parser-js) podría inyectar código malicioso. PyTorch y spaCy son dependencias de alto riesgo por su tamaño y complejidad. |
+| **Componente** | Todas las dependencias (Python + npm) |
+| **Impacto** | Backdoor en la plataforma, robo de credenciales, acceso no autorizado, exfiltración de datos |
+| **Severidad** | 4 (Alta) |
+| **Probabilidad** | 2 (Baja) — Riesgo bajo pero impacto catastrófico |
+| **Prioridad** | 8 — Media |
+| **Esfuerzo de mitigación** | Medio (1-2 semanas: lock files + scanning + SBOM) |
+| **Estado** | Abierto |
+| **Mitigación actual** | pip-audit en CI/CD (detecta vulnerabilidades conocidas) |
+| **Mitigación propuesta** | Dependabot/Renovate + SBOM generation + Trivy image scanning + npm audit en CI + hash pinning |
+| **Propietario** | Equipo de seguridad |
+
+---
+
+## 3. Resumen de Prioridades
+
+```
+RSK-008 (Compliance)    ████████████████████  16  🔴 Alta — Acción en 2 semanas
+RSK-001 (Single Node)   ████████████████████  20  🔴 Crítica — Acción inmediata
+RSK-003 (Acceso)        ███████████████       15  🔴 Alta — Acción en 2 semanas
+RSK-002 (Data Loss)     ███████████████       15  🔴 Alta — Acción en 2 semanas
+RSK-004 (Kafka)         ████████████          12  ⚠️  Alta — Planificar en 1 mes
+RSK-005 (Redis)         █████████             9   ⚠️  Media — Planificar en 1 mes
+RSK-007 (NLP Drift)     █████████             9   ⚠️  Media — Planificar en 2 meses
+RSK-009 (Key Person)    █████████             9   ⚠️  Media — Planificar en 2 meses
+RSK-006 (DB Corrupt)    ████████              8   ⚠️  Media — Planificar en 2 meses
+RSK-010 (Supply Chain)  ████████              8   ⚠️  Media — Planificar en 2 meses
+```
+
+---
+
+## 4. Matriz de Riesgos (Impacto vs. Probabilidad)
+
+```
+Probabilidad
+    5 │
+    4 │                    RSK-008
+    3 │          RSK-005   RSK-004   RSK-007   RSK-009
+    2 │                    RSK-006   RSK-010
+    1 │
+      └────────────────────────────────────────────
+         1         2         3         4         5
+                     Severidad
+    │ RSK-001 (5,4) = 20  │  RSK-002 (5,3) = 15  │  RSK-003 (5,3) = 15  │
+```
+
+---
+
+## 5. Plan de Mitigación por Prioridad
+
+### Acción Inmediata (esta semana)
+
+| Riesgo | Mitigación | Esfuerzo |
+|--------|------------|----------|
+| RSK-001 | Documentar como limitación conocida, planificar segundo nodo | Bajo |
+| RSK-002 | Ejecutar exercise de backup/restore, documentar resultados | Bajo |
+| RSK-003 | Iniciar proceso de pentest con tercero | Bajo (booking) |
+
+### Corto plazo (1-4 semanas)
+
+| Riesgo | Mitigación | Esfuerzo |
+|--------|------------|----------|
+| RSK-001 | Despliegue multi-node con load balancer | Alto |
+| RSK-002 | WAL archiving + backup off-site | Medio |
+| RSK-004 | Kafka cluster 3 brokers | Alto |
+| RSK-005 | Redis AOF + Sentinel | Bajo |
+
+### Mediano plazo (1-3 meses)
+
+| Riesgo | Mitigación | Esfuerzo |
+|--------|------------|----------|
+| RSK-003 | Pentest + correcciones + MFA | Alto |
+| RSK-006 | PITR + migration testing en CI | Medio |
+| RSK-007 | NLP quality metrics + drift detection | Medio |
+| RSK-008 | Revisión legal + privacy impact assessment | Alto |
+| RSK-009 | ADRs + runbooks + knowledge transfer | Medio |
+| RSK-010 | SBOM + hash pinning + Trivy + Dependabot | Medio |
+
+---
+
+## 6. Revisión de Riesgos
+
+| Fecha | Acción | Responsable |
+|-------|--------|-------------|
+| Mensual | Revisar registro y actualizar calificaciones | Líder técnico |
+| Post-incidente | Actualizar riesgos relevantes | Equipo de operaciones |
+| Trimestral | Revisar mitigaciones y cerrar riesgos mitigados | Equipo completo |
+| Anual | Revisión completa + auditoría externa | Dirección + externos |

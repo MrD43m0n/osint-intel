@@ -1,4 +1,4 @@
-# Informe de Trabajo de la IA — Fase 0 + 0.5 + 1 + 2 + 3 + 4 + 5 + 6 + 7
+# Informe de Trabajo de la IA — Fase 0 + 0.5 + 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8
 
 ## Fecha y hora
 
@@ -15,6 +15,7 @@ Fase 4: Escalabilidad y performance — límites en queries, eliminación de có
 Fase 5: Resiliencia y fault tolerance — error handling, circuit breaker, health checks mejorados.
 Fase 6: Observabilidad y monitoreo — structured logging, métricas, admin endpoints.
 Fase 7: Backup y recovery — scripts de backup/restore, exportación de datos, retención.
+Fase 8: Documentación de auditoría — 21 documentos en docs/audit/, roadmap operacional de piloto institucional.
 
 ---
 
