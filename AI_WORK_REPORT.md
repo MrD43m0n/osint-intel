@@ -1,14 +1,15 @@
-# Informe de Trabajo de la IA — Fase 0 + 0.5 + 1
+# Informe de Trabajo de la IA — Fase 0 + 0.5 + 1 + 2
 
 ## Fecha y hora
 
-2026-07-19 — Sesión de diagnóstico, inicialización y estabilización
+2026-07-19 — Sesión de diagnóstico, inicialización, estabilización y seguridad básica
 
 ## Objetivo de la sesión
 
 Fase 0: Diagnóstico completo del proyecto OSINT Intel.
 Fase 0.5: Inicialización de Git, corrección de problemas P0, análisis de seguridad estático.
 Fase 1: Estabilización — corrección de vulnerabilidades, actualización de dependencias, limpieza de código.
+Fase 2: Seguridad básica — rate limiting, headers de seguridad, CI/CD security scanning.
 
 ---
 
@@ -165,7 +166,66 @@ DESPUÉS: 162 passed, 3 skipped, 30 warnings
 
 ```
 Rama: improvement/security-scalability-audit
-Commits: 3 (initial + report update + security fixes)
+Commits: 5
+```
+
+---
+
+# FASE 2 — Seguridad básica
+
+## Commit
+
+```
+452dd5c — security: enable rate limiting, enhance security headers, integrate security scanning in CI
+```
+
+## Cambios ejecutados
+
+| Cambio | Archivo | Tipo | Estado |
+|--------|---------|------|--------|
+| Registrar rate_limit_middleware | `main.py` | Seguridad | ✅ |
+| Rate limit para rutas externas (20/min) | `rate_limiter.py` | Seguridad | ✅ |
+| Headers Permissions-Policy | `main.py` | Seguridad | ✅ |
+| CSP header en producción | `main.py` | Seguridad | ✅ |
+| HSTS con preload | `main.py` | Seguridad | ✅ |
+| Reemplazar flake8 por ruff en CI | `ci.yml` | DevOps | ✅ |
+| Agregar bandit scan al CI | `ci.yml` | DevOps | ✅ |
+| Agregar pip-audit al CI | `ci.yml` | DevOps | ✅ |
+
+## Detalles técnicos
+
+### Rate Limiting Global
+
+El middleware `rate_limit_middleware` ya existía en `rate_limiter.py` pero **no estaba registrado** en `main.py`. Ahora aplica a todas las rutas:
+
+| Ruta | Límite | Ventana |
+|------|--------|---------|
+| `/auth/login` | 10 req | 60s |
+| `/auth/register` | 3 req | 300s |
+| `/raw-items/ingest*` | 5 req | 60s |
+| `/datacrim/*`, `/sismos/*`, etc. | 20 req | 60s |
+| `/docs`, `/openapi`, `/redoc` | 30 req | 60s |
+| Todas las demás | 60 req | 60s |
+
+### Security Headers
+
+```
+ANTES: X-Content-Type-Options, X-Frame-Options, X-XSS-Protection, Referrer-Policy, HSTS (solo production)
+DESPUÉS: + Permissions-Policy, CSP (production), HSTS con preload
+```
+
+### CI/CD Pipeline
+
+```
+ANTES:  flake8 + mypy (sin bandit/ruff)
+DESPUÉS: ruff + bandit (con artifact upload) + pip-audit + mypy
+```
+
+## Resultados
+
+```
+Pytest: 162 passed, 3 skipped, 30 warnings
+Ruff: 0 errors
 ```
 
 ---
