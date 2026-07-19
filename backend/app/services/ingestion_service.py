@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup
 from app.models.raw_item import RawItem
 from app.core.kafka_producer import produce
 from app.core.config import settings
+from app.core.metrics import metrics
 from app.services import scrapers
 from app.utils.content_hash import compute_content_hash
 
@@ -292,5 +293,6 @@ def ingest_real_to_kafka():
     for item in filtered:
         item["pipeline_trace_id"] = str(uuid.uuid4())
         item["content_hash"] = compute_content_hash(item, "title", "content", "source")
-        produce("raw_items", item)
+        success = produce("raw_items", item)
+        metrics.record_pipeline("ingestion", success=success)
     return {"status": "ok", "total_collected": len(items), "sent_to_kafka": len(filtered)}

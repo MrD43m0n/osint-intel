@@ -1,4 +1,4 @@
-# Informe de Trabajo de la IA — Fase 0 + 0.5 + 1 + 2 + 3 + 4 + 5
+# Informe de Trabajo de la IA — Fase 0 + 0.5 + 1 + 2 + 3 + 4 + 5 + 6
 
 ## Fecha y hora
 
@@ -13,6 +13,7 @@ Fase 2: Seguridad básica — rate limiting, headers de seguridad, CI/CD securit
 Fase 3: Integridad y trazabilidad — correlation ID, content hash, pipeline trace ID, audit logging.
 Fase 4: Escalabilidad y performance — límites en queries, eliminación de código muerto, índices compuestos.
 Fase 5: Resiliencia y fault tolerance — error handling, circuit breaker, health checks mejorados.
+Fase 6: Observabilidad y monitoreo — structured logging, métricas, admin endpoints.
 
 ---
 
@@ -461,6 +462,94 @@ El check de connection pool muestra: size, checked_in, checked_out, overflow.
 | CNAT | Crash en HTTP error | `return []` + logging |
 | Noticias | Crash en HTTP error | `return []` + logging |
 | Mapa | Excepciones silenciadas | Excepciones loggeadas |
+
+## Resultados
+
+```
+Pytest: 162 passed, 3 skipped, 30 warnings
+Ruff: 0 errors
+```
+
+---
+
+# FASE 6 — Observabilidad y monitoreo
+
+## Cambios ejecutados
+
+| Cambio | Archivo(s) | Tipo | Estado |
+|--------|-----------|------|--------|
+| JSON structured logging (producción) | `logging_config.py` | Observabilidad | ✅ |
+| Request ID en logs (mejorado) | `logging_config.py` | Observabilidad | ✅ |
+| Metrics collector (thread-safe) | `core/metrics.py` (nuevo) | Observabilidad | ✅ |
+| Request metrics middleware | `main.py` | Observabilidad | ✅ |
+| Pipeline metrics (Kafka) | `nlp_consumer.py`, `event_consumer.py`, `risk_consumer.py` | Observabilidad | ✅ |
+| Ingestion metrics | `ingestion_service.py` | Observabilidad | ✅ |
+| Admin stats endpoint | `routes/admin.py` (nuevo) | Monitoreo | ✅ |
+| Admin pipeline status | `routes/admin.py` | Monitoreo | ✅ |
+| Admin audit recent | `routes/admin.py` | Monitoreo | ✅ |
+| Admin stats reset | `routes/admin.py` | Monitoreo | ✅ |
+
+## Detalles técnicos
+
+### Structured Logging JSON
+
+**Antes (development):**
+```
+2026-07-19 10:30:45 [INFO] app.main: Request processed
+```
+
+**Después (production):**
+```json
+{"timestamp": "2026-07-19 10:30:45", "level": "INFO", "logger": "app.main", "message": "Request processed", "request_id": "abc-123"}
+```
+
+En desarrollo se mantiene el formato plain text para legibilidad.
+
+### MetricsCollector (Thread-safe)
+
+```python
+from app.core.metrics import metrics
+
+# Request tracking
+metrics.record_request("GET", "/events", 200, 45.2)
+
+# Pipeline tracking
+metrics.record_pipeline("nlp", success=True)
+metrics.record_pipeline("risk", success=False)
+
+# Get stats
+stats = metrics.get_stats()
+# → {"requests": {...}, "pipeline": {...}, "uptime_since": "..."}
+```
+
+- Thread-safe con `threading.Lock()`
+- Latency tracking con avg y p95
+- Últimas 1000 latencias por endpoint (ring buffer)
+
+### Request Metrics Middleware
+
+Automático para todas las rutas excepto `/health` y `/metrics`:
+- Method + path como key
+- Status code tracking
+- Error counting (4xx + 5xx)
+- Latency en ms (avg + p95)
+
+### Pipeline Metrics
+
+Cada stage del pipeline Kafka registra éxitos y errores:
+
+```
+ingestion → nlp → event → risk
+```
+
+### Admin Endpoints (requiere rol admin)
+
+| Endpoint | Método | Descripción |
+|----------|--------|-------------|
+| `/admin/stats` | GET | Métricas completas + tamaños de tablas DB |
+| `/admin/stats/reset` | POST | Resetear contadores de métricas |
+| `/admin/pipeline-status` | GET | Estado de Kafka + Redis + métricas |
+| `/admin/audit/recent` | GET | Últimas 50 entradas de auditoría |
 
 ## Resultados
 

@@ -1,4 +1,5 @@
 import os
+import time
 import uuid
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
@@ -15,7 +16,7 @@ logger = get_logger(__name__)
 
 from app.models import raw_item, event, alert, user, audit_log, cop, sitrep  # noqa: F401, E402
 
-from app.routes import raw_items, health, nlp, events, alerts, kpis, activity, event_types, sources, entities, auth, users, audit, datacrim, bomberos, sutran, sismos, cnat, noticias, militares, dashboard, mapa, cop as cop_router, sitrep as sitrep_router, c2_enhanced, ml, files  # noqa: E402
+from app.routes import raw_items, health, nlp, events, alerts, kpis, activity, event_types, sources, entities, auth, users, audit, datacrim, bomberos, sutran, sismos, cnat, noticias, militares, dashboard, mapa, cop as cop_router, sitrep as sitrep_router, c2_enhanced, ml, files, admin  # noqa: E402
 from app.services.websocket_manager import ws_manager  # noqa: E402
 from app.core.auth import decode_token  # noqa: E402
 
@@ -122,6 +123,18 @@ async def correlation_id_middleware(request: Request, call_next):
 
 
 @app.middleware("http")
+async def metrics_middleware(request: Request, call_next):
+    if request.url.path.startswith(("/health", "/metrics")):
+        return await call_next(request)
+    start = time.time()
+    response = await call_next(request)
+    duration_ms = (time.time() - start) * 1000
+    from app.core.metrics import metrics
+    metrics.record_request(request.method, request.url.path, response.status_code, duration_ms)
+    return response
+
+
+@app.middleware("http")
 async def add_security_headers(request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -182,6 +195,7 @@ app.include_router(sitrep_router.router)
 app.include_router(c2_enhanced.router)
 app.include_router(ml.router)
 app.include_router(files.router)
+app.include_router(admin.router)
 
 upload_dir = os.path.abspath(settings.UPLOAD_DIR)
 if os.path.isdir(upload_dir):

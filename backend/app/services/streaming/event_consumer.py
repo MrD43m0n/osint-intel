@@ -6,6 +6,7 @@ from app.core.kafka_producer import produce
 from app.core.kafka_consumer import get_consumer
 from app.core.kafka_config import TOPICS
 from app.core.redis_cache import cache
+from app.core.metrics import metrics
 from app.services.event_engine import process_event
 
 from app.utils.time_utils import utcnow
@@ -39,6 +40,7 @@ def run_event_consumer():
 
                     if event is None:
                         logger.warning(f"Skipping nlp result, process_event failed: {nlp_data.get('title', '')[:60]}")
+                        metrics.record_pipeline("event", success=False)
                         continue
 
                     event_payload = {
@@ -55,6 +57,7 @@ def run_event_consumer():
                     }
 
                     produce("event_results", event_payload)
+                    metrics.record_pipeline("event", success=True)
 
                     cache.set_event_state(event.id, {
                         "title": event.title,
@@ -66,6 +69,7 @@ def run_event_consumer():
 
                 except Exception as inner_e:
                     logger.error(f"[Event Consumer] Processing error: {inner_e}")
+                    metrics.record_pipeline("event", success=False)
                 finally:
                     db.close()
         except Exception as e:

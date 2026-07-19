@@ -4,6 +4,7 @@ from app.services.nlp_service import analyze
 from app.core.kafka_producer import produce
 from app.core.kafka_consumer import get_consumer
 from app.core.kafka_config import TOPICS
+from app.core.metrics import metrics
 
 logger = logging.getLogger(__name__)
 
@@ -40,8 +41,10 @@ def run_nlp_consumer():
                     }
 
                     produce("nlp_results", enriched)
+                    metrics.record_pipeline("nlp", success=True)
                 except Exception as inner_e:
                     logger.error("NLP processing error: %s", inner_e)
+                    metrics.record_pipeline("nlp", success=False)
         except Exception as e:
             logger.error("NLP Consumer error: %s, reconnecting in 10s...", e)
             time.sleep(10)

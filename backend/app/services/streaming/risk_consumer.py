@@ -6,6 +6,7 @@ from app.core.kafka_producer import produce
 from app.core.kafka_consumer import get_consumer
 from app.core.kafka_config import TOPICS
 from app.core.redis_cache import cache
+from app.core.metrics import metrics
 from app.services.risk_engine.engine import calculate_risk, classify_risk, generate_alert_if_needed
 from app.models.event import Event
 
@@ -58,6 +59,7 @@ def run_risk_consumer():
                     }
 
                     produce("risk_results", risk_result)
+                    metrics.record_pipeline("risk", success=True)
 
                     cache.set_risk_score(
                         db_event.id,
@@ -80,6 +82,7 @@ def run_risk_consumer():
                 except Exception as inner_e:
                     db.rollback()
                     logger.error(f"[Risk Consumer] Processing error for event_id={event_payload.get('event_id')}: {inner_e}")
+                    metrics.record_pipeline("risk", success=False)
                 finally:
                     db.close()
         except Exception as e:
