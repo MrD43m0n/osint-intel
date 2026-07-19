@@ -51,6 +51,10 @@ class Settings(BaseSettings):
 
     RATE_LIMIT_ENABLED: bool = True
 
+    BACKUP_DIR: str = "/backups/postgres"
+    BACKUP_RETENTION_DAYS: int = 30
+    METRICS_RETENTION_REQUESTS: int = 1000
+
     UPLOAD_DIR: str = "/app/uploads"
     MAX_UPLOAD_SIZE_MB: int = 20
     ALLOWED_EXTENSIONS: str = "jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,mp4,mp3"

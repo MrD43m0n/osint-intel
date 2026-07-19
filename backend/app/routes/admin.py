@@ -1,5 +1,7 @@
 import logging
+from io import StringIO
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
@@ -14,6 +16,7 @@ router = APIRouter(prefix="/admin", tags=["Admin"], dependencies=[Depends(requir
 
 @router.get("/stats")
 def get_stats(db: Session = Depends(get_db)):
+    from app.core.database import engine
     db_stats = {}
     try:
         with engine.connect() as conn:
@@ -82,4 +85,89 @@ def get_recent_audit(
     }
 
 
-from app.core.database import engine  # noqa: E402
+@router.get("/export/events")
+def export_events(
+    limit: int = 1000,
+    format: str = "json",
+    db: Session = Depends(get_db),
+):
+    from app.models.event import Event
+    events = db.query(Event).order_by(Event.created_at.desc()).limit(limit).all()
+
+    if format == "csv":
+        output = StringIO()
+        output.write("id,title,type,summary,location,region,risk_score,risk_level,created_at\n")
+        for e in events:
+            output.write(f'"{e.id}","{e.title or ""}","{e.type or ""}","{(e.summary or "")[:200]}","{e.location or ""}","{e.region or ""}",{e.risk_score or 0},"{e.risk_level or ""}","{e.created_at or ""}"\n')
+        output.seek(0)
+        return StreamingResponse(
+            iter([output.getvalue()]),
+            media_type="text/csv",
+            headers={"Content-Disposition": "attachment; filename=events_export.csv"},
+        )
+
+    return {
+        "events": [
+            {
+                "id": e.id,
+                "title": e.title,
+                "type": e.type,
+                "summary": e.summary,
+                "location": e.location,
+                "region": e.region,
+                "risk_score": e.risk_score,
+                "risk_level": e.risk_level,
+                "mentions_count": e.mentions_count,
+                "created_at": e.created_at.isoformat() if e.created_at else None,
+            }
+            for e in events
+        ],
+        "count": len(events),
+    }
+
+
+@router.get("/export/alerts")
+def export_alerts(
+    limit: int = 1000,
+    db: Session = Depends(get_db),
+):
+    from app.models.alert import Alert
+    alerts = db.query(Alert).order_by(Alert.created_at.desc()).limit(limit).all()
+    return {
+        "alerts": [
+            {
+                "id": a.id,
+                "event_id": a.event_id,
+                "severity": a.severity,
+                "message": a.message,
+                "risk_score": a.risk_score,
+                "status": a.status,
+                "created_at": a.created_at.isoformat() if a.created_at else None,
+            }
+            for a in alerts
+        ],
+        "count": len(alerts),
+    }
+
+
+@router.get("/backup/status")
+def get_backup_status():
+    import os
+    from datetime import datetime
+    backup_dir = os.environ.get("BACKUP_DIR", "/backups/postgres")
+    backups = []
+    if os.path.isdir(backup_dir):
+        for f in sorted(os.listdir(backup_dir), reverse=True):
+            if f.endswith(".sql.gz"):
+                path = os.path.join(backup_dir, f)
+                stat = os.stat(path)
+                backups.append({
+                    "filename": f,
+                    "size_bytes": stat.st_size,
+                    "created_at": datetime.fromtimestamp(stat.st_mtime).isoformat(),
+                })
+    return {
+        "backup_dir": backup_dir,
+        "total_backups": len(backups),
+        "backups": backups[:20],
+    }

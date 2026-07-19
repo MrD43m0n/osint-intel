@@ -1,4 +1,4 @@
-# Informe de Trabajo de la IA — Fase 0 + 0.5 + 1 + 2 + 3 + 4 + 5 + 6
+# Informe de Trabajo de la IA — Fase 0 + 0.5 + 1 + 2 + 3 + 4 + 5 + 6 + 7
 
 ## Fecha y hora
 
@@ -14,6 +14,7 @@ Fase 3: Integridad y trazabilidad — correlation ID, content hash, pipeline tra
 Fase 4: Escalabilidad y performance — límites en queries, eliminación de código muerto, índices compuestos.
 Fase 5: Resiliencia y fault tolerance — error handling, circuit breaker, health checks mejorados.
 Fase 6: Observabilidad y monitoreo — structured logging, métricas, admin endpoints.
+Fase 7: Backup y recovery — scripts de backup/restore, exportación de datos, retención.
 
 ---
 
@@ -550,6 +551,57 @@ ingestion → nlp → event → risk
 | `/admin/stats/reset` | POST | Resetear contadores de métricas |
 | `/admin/pipeline-status` | GET | Estado de Kafka + Redis + métricas |
 | `/admin/audit/recent` | GET | Últimas 50 entradas de auditoría |
+
+## Resultados
+
+```
+Pytest: 162 passed, 3 skipped, 30 warnings
+Ruff: 0 errors
+```
+
+---
+
+# FASE 7 — Backup y recovery
+
+## Cambios ejecutados
+
+| Cambio | Archivo(s) | Tipo | Estado |
+|--------|-----------|------|--------|
+| Script de backup PostgreSQL | `scripts/backup.sh` | Recovery | ✅ |
+| Script de restore PostgreSQL | `scripts/restore.sh` | Recovery | ✅ |
+| Endpoint exportación events (JSON/CSV) | `routes/admin.py` | Data export | ✅ |
+| Endpoint exportación alerts | `routes/admin.py` | Data export | ✅ |
+| Endpoint estado de backups | `routes/admin.py` | Monitoring | ✅ |
+| Config backup dir + retención | `core/config.py` | Config | ✅ |
+
+## Detalles técnicos
+
+### Scripts de backup (`scripts/`)
+
+- `backup.sh`: Backup con pg_dump, compresión gzip, verificación de integridad, retención automática (30 días). Soporta daily/weekly/manual.
+- `restore.sh`: Restauración desde .sql.gz con confirmación interactiva.
+
+Uso:
+```bash
+./scripts/backup.sh daily    # backup cron diario
+./scripts/restore.sh /backups/postgres/osint_db_daily_20260719_020000.sql.gz
+```
+
+### Endpoints de exportación (admin-only)
+
+| Endpoint | Método | Descripción |
+|----------|--------|-------------|
+| `/admin/export/events?format=json&limit=1000` | GET | Exportar eventos (JSON o CSV) |
+| `/admin/export/alerts?limit=1000` | GET | Exportar alertas |
+| `/admin/backup/status` | GET | Listar backups existentes + tamaños |
+
+### Configuración de retención
+
+```python
+BACKUP_DIR: str = "/backups/postgres"
+BACKUP_RETENTION_DAYS: int = 30
+METRICS_RETENTION_REQUESTS: int = 1000
+```
 
 ## Resultados
 
