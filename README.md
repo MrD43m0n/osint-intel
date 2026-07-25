@@ -1,6 +1,6 @@
 # OSINT Intel
 
-Plataforma de inteligencia de fuentes abiertas (OSINT) enfocada en monitoreo y análisis de eventos en Perú. Procesa datos públicos en tiempo real usando NLP, embeddings de machine learning, correlación de eventos y puntuación de riesgo.
+Plataforma de inteligencia de fuentes abiertas (OSINT) enfocada en monitoreo y análisis de eventos en Perú. Procesa datos públicos en tiempo real usando NLP, embeddings de machine learning, correlación de eventos, puntuación de riesgo y consultas en lenguaje natural con IA.
 
 ## Características
 
@@ -10,6 +10,9 @@ Plataforma de inteligencia de fuentes abiertas (OSINT) enfocada en monitoreo y a
 - **Pipeline de streaming**: Kafka para procesamiento asíncrono de eventos
 - **Dashboard interactivo**: Mapas, gráficos y KPIs en tiempo real
 - **Detección de picos**: Algoritmo para identificar anomalías en menciones
+- **RAG Agent**: Consultas en lenguaje natural sobre los datos OSINT
+- **COP (Common Operating Picture)**: Centro de comando con incidentes, activos críticos, geocercas y unidades
+- **SITREP**: Generación automatizada de informes de situación
 
 ## Stack Tecnológico
 
@@ -48,7 +51,7 @@ Plataforma de inteligencia de fuentes abiertas (OSINT) enfocada en monitoreo y a
 
 ### 1. Clonar el repositorio
 ```bash
-git clone <repo-url>
+git clone https://github.com/MrD43m0n/osint-intel.git
 cd osint-intel
 ```
 
@@ -98,22 +101,38 @@ curl http://localhost:8000/ai/suggestions \
 
 ```
 osint-intel/
+├── .github/workflows/ci.yml  # CI/CD pipeline
 ├── docker-compose.yml          # Orquestación de infraestructura
 ├── README.md                   # Documentación del proyecto
-├── PROJECT_DOCUMENTATION.txt   # Documentación técnica detallada
+├── INFORME_TECNICO.md          # Informe técnico detallado
+├── IDEAS_MEJORA.md             # Roadmap de mejoras
 ├── backend/                    # Backend Python FastAPI
 │   ├── app/
 │   │   ├── main.py             # Punto de entrada de la API
 │   │   ├── core/               # Módulos de infraestructura
+│   │   │   ├── config.py       # Configuración central
+│   │   │   ├── database.py     # Conexión PostgreSQL
+│   │   │   ├── auth.py         # JWT + roles + auditoría
+│   │   │   ├── ws_auth.py      # Autenticación WebSocket
+│   │   │   ├── cached.py       # Cache Redis (async-aware)
+│   │   │   ├── rate_limiter.py # Rate limiting con brute-force protection
+│   │   │   └── ...
 │   │   ├── models/             # Modelos ORM (SQLAlchemy)
 │   │   ├── routes/             # Endpoints de FastAPI
+│   │   │   ├── ai.py           # RAG Agent endpoints
+│   │   │   └── ...
 │   │   ├── schemas/            # Esquemas Pydantic
 │   │   ├── services/           # Lógica de negocio
+│   │   │   ├── rag_service.py  # RAG Agent service
+│   │   │   └── ...
 │   │   ├── utils/              # Funciones de utilidad
 │   │   └── db/                 # Inicialización de base de datos
 │   ├── tests/
-│   ├── requirements.txt
-│   └── .env
+│   │   ├── test_integration.py # Tests con DB real
+│   │   ├── test_rag_service.py # Tests del RAG
+│   │   └── ...
+│   ├── requirements.txt        # Dependencias consolidadas
+│   └── Dockerfile
 └── frontend/                   # Frontend React TypeScript
     ├── src/
     │   ├── components/         # Componentes de UI
@@ -121,6 +140,7 @@ osint-intel/
     │   ├── store/              # Gestión de estado (Zustand)
     │   └── data/               # Datos mock (solo para desarrollo)
     ├── package.json
+    ├── Dockerfile
     └── vite.config.ts
 ```
 
@@ -128,6 +148,16 @@ osint-intel/
 
 ### Health Check
 - `GET /health` - Verificar estado de la API
+- `GET /health/detailed` - Health check detallado (DB, Redis, Kafka)
+- `GET /health/ready` - Readiness probe
+
+### Autenticación
+- `POST /auth/register` - Registrar usuario
+- `POST /auth/login` - Iniciar sesión (con brute-force protection)
+- `POST /auth/refresh` - Refrescar token
+- `GET /auth/me` - Obtener perfil actual
+- `PUT /auth/me` - Actualizar perfil
+- `PUT /auth/me/password` - Cambiar contraseña
 
 ### Raw Items (Datos Crudos)
 - `POST /raw-items/ingest-demo` - Ingestar datos de demostración
@@ -142,7 +172,36 @@ osint-intel/
 - `POST /ai/query` - Consulta OSINT en lenguaje natural
 - `GET /ai/suggestions` - Obtener sugerencias de preguntas
 
+### Eventos
+- `GET /events` - Listar eventos (con filtros)
+- `GET /events/search` - Búsqueda de eventos
+- `GET /events/{id}` - Detalle de evento
+
+### COP (Common Operating Picture)
+- CRUD `/cop/incidents` - Gestión de incidentes
+- `/cop/layers` - Capas operacionales
+- `/cop/units` - Unidades propias
+- `/cop/assets` - Activos críticos
+- `/cop/geofences` - Geocercas
+- `/cop/kpis` - KPIs en tiempo real
+- `/cop/snapshots` - Instantáneas de estado
+
+### SITREP
+- CRUD `/sitrep/reports` - Informes de situación
+- `/sitrep/sources` - Fuentes de información
+- `/sitrep/watchlists` - Listas de vigilancia
+
+### WebSocket
+- `ws://host/ws` - Eventos en tiempo real (requiere token)
+- `ws://host/c2/ws` - Actualizaciones COP (requiere token)
+
 ## Pipeline de Procesamiento
+
+```
+Ingesta → Kafka (raw-items) → NLP Consumer → Kafka (nlp-results)
+  → Event Consumer → Kafka (event-results) → Risk Consumer → Kafka (risk-results + alerts)
+  → WebSocket → Frontend
+```
 
 1. **Ingesta**: Acepta datos vía API → envía a topic `raw-items` de Kafka
 2. **Análisis NLP**: Consumidor NLP procesa texto → envía a `nlp-results`
@@ -164,6 +223,11 @@ osint-intel/
 - risk_score, status (active/reviewed)
 - created_at, reviewed_at
 
+### Incident (COP)
+- id (UUID), title, status, priority, severity
+- risk_score, location_name
+- created_at, updated_at
+
 ## Configuración
 
 El archivo `backend/.env` contiene las variables de entorno:
@@ -171,27 +235,52 @@ El archivo `backend/.env` contiene las variables de entorno:
 DATABASE_URL=postgresql://osint:osint@localhost:5433/osint_db
 KAFKA_BOOTSTRAP_SERVERS=localhost:9092
 REDIS_URL=redis://localhost:6379/0
+JWT_SECRET=tu-secreto-aqui
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=tu-password
 ```
 
-## Escalabilidad
+## CI/CD
 
-Para escalar el proyecto:
-- Añadir más fuentes de datos reales (RSS, APIs de noticias)
-- Escalar Kafka con más brokers y particiones
-- Implementar autenticación (JWT/OAuth2)
-- Añadir pruebas unitarias e integración
-- Usar Redis para caché de consultas frecuentes
+Pipeline automatizado con GitHub Actions (`.github/workflows/ci.yml`):
 
-## Mejoras Recientes
+| Job | Descripción |
+|-----|-------------|
+| Backend Lint | ruff check + ruff format + mypy |
+| Backend Tests | pytest con PostgreSQL + Redis (services) |
+| Frontend Lint | eslint + TypeScript check + build |
+| Docker Build | Build de imágenes backend + frontend |
+| Integration Test | Docker Compose completo + health checks |
+
+Ejecutar localmente:
+```bash
+# Backend
+cd backend && ruff check app/ && pytest tests/ -v
+
+# Frontend
+cd frontend && npm run lint && npm run build
+```
+
+## Seguridad
+
+- **JWT** (HS256) con expiración configurable (24h access, 7d refresh)
+- **Roles**: admin > analyst > viewer con jerarquía numérica
+- **Rate limiting**: 5 login/60s, 2 register/600s, 3 password_change/300s
+- **Brute-force protection**: Tracking por username+IP (3 fallos → bloqueo 15min)
+- **WebSocket auth**: Verificación de roles con código 4003
+- **Security headers**: X-Content-Type-Options, X-Frame-Options, HSTS (production)
+- **Audit logging**: Todas las acciones autenticadas registradas
+
+## Mejoras Recientes (v1.1)
 
 ### Bug Fixes
 - Corregido typo `undero_review` → `under_review` en `status.py`
 - Decorador `@cached` ahora soporta funciones async
-- Dockerfile ahora instala todas las dependencias (consolidado a un solo `requirements.txt`)
+- Dockerfile consolidado a un solo `requirements.txt` con versiones pinned
 
 ### Seguridad
-- WebSocket endpoints ahora verifican roles de usuario
-- Rate limiting reforzado en auth (5 login/60s, 2 register/600s)
+- WebSocket endpoints verifican roles de usuario (`ws_auth.py`)
+- Rate limiting reforzado en auth
 - Protección contra fuerza bruta con tracking por username+IP
 - Audit logging en intentos de login fallidos
 
@@ -199,18 +288,28 @@ Para escalar el proyecto:
 - Pipeline GitHub Actions con lint, test, build Docker e integration tests
 - Backend: ruff lint + mypy + pytest con coverage
 - Frontend: eslint + TypeScript check + build
-- Docker build con cache de capas
 
 ### AI / RAG Agent
 - Consultas en lenguaje natural sobre los datos OSINT
 - Búsqueda semántica con pgvector + sentence-transformers
-- Soporte para filtros por ubicación y nivel de riesgo
+- Filtros por ubicación y nivel de riesgo
 - Endpoint de sugerencias basado en datos disponibles
 
 ### Testing
 - Tests de integración con PostgreSQL real
 - Tests del servicio RAG con mocks
-- Coverage config actualizada (eliminados archivos inexistentes)
+- Coverage config actualizada
+
+## Roadmap
+
+Ver `IDEAS_MEJORA.md` para el roadmap completo de mejoras:
+- RAG Agent con LLM (OpenAI/Mistral/Llama)
+- Análisis de imágenes (YOLOv8 + OCR)
+- MFA (TOTP + WebAuthn)
+- PWA móvil
+- Kubernetes deployment
+- Multi-idioma (i18n)
+- Integración COEN/INDECI
 
 ## Licencia
 

@@ -2,7 +2,7 @@
 
 > **Plataforma de Inteligencia de Fuentes Abiertas (OSINT)**  
 > Monitoreo, análisis y gestión de incidentes en Perú  
-> **Versión:** 1.0.0 | **Última actualización:** Junio 2026
+> **Versión:** 1.1.0 | **Última actualización:** Julio 2026
 
 ---
 
@@ -23,7 +23,8 @@
    - 4.9 Sistema COP (Common Operating Picture)
    - 4.10 Sistema SITREP
    - 4.11 Scrapers y Fuentes Externas
-   - 4.12 Utilidades
+   - 4.12 RAG Agent (Retrieval-Augmented Generation)
+   - 4.13 Utilidades
 5. [FRONTEND (React/TypeScript)](#5-frontend-reacttypescript)
    - 5.1 Estructura General
    - 5.2 Gestión de Estado (Zustand)
@@ -33,10 +34,12 @@
 6. [INFRAESTRUCTURA DOCKER](#6-infraestructura-docker)
 7. [PIPELINE DE PROCESAMIENTO](#7-pipeline-de-procesamiento)
 8. [SEGURIDAD Y AUTENTICACIÓN](#8-seguridad-y-autenticación)
-9. [PRUEBAS](#9-pruebas)
-10. [SCRIPTS DE UTILIDAD](#10-scripts-de-utilidad)
-11. [DIAGRAMA DE ARQUITECTURA](#11-diagrama-de-arquitectura)
-12. [MÉTRICAS DEL PROYECTO](#12-métricas-del-proyecto)
+9. [CI/CD Y DEVOPS](#9-cicd-y-devops)
+10. [PRUEBAS](#10-pruebas)
+11. [SCRIPTS DE UTILIDAD](#11-scripts-de-utilidad)
+12. [DIAGRAMA DE ARQUITECTURA](#12-diagrama-de-arquitectura)
+13. [MÉTRICAS DEL PROYECTO](#13-métricas-del-proyecto)
+14. [MEJORAS v1.1](#14-mejoras-v11)
 
 ---
 
@@ -54,8 +57,10 @@
 - **Pipeline de streaming**: Kafka con 3 consumidores (NLP, eventos, riesgos)
 - **COP (Common Operating Picture)**: Gestión de incidentes, activos críticos, unidades propias, geocercas, rutas afectadas, capas operacionales
 - **SITREP**: Generación automatizada de informes de situación con distribución de riesgo
+- **RAG Agent**: Consultas en lenguaje natural sobre datos OSINT usando búsqueda semántica con pgvector
 - **Dashboard en tiempo real**: KPIs, mapas de calor, WebSockets, gráficos interactivos
-- **Autenticación JWT**: Roles (admin/analyst/viewer), auditoría de acciones
+- **Autenticación JWT**: Roles (admin/analyst/viewer), auditoría de acciones, brute-force protection
+- **CI/CD**: Pipeline GitHub Actions con lint, test, build Docker e integration tests
 
 ---
 
@@ -183,6 +188,12 @@ Clase `Settings` (pydantic-settings) con todas las variables de entorno:
 - **`require_role()`**: Decorator para proteger endpoints por rol
 - **`log_audit()`**: Registro de acciones de auditoría en DB
 
+#### `app/core/cached.py` — Cache Redis (Async-Aware, v1.1)
+- Decorador `@cached(ttl=N)` para cachear respuestas de endpoints
+- **Soporte async**: Detecta `inspect.iscoroutinefunction()` y genera async_wrapper o sync_wrapper
+- Key generation: `cache:{module}:{qualname}:{args_hash}`
+- Graceful degradation si Redis no está disponible
+
 #### `app/core/kafka_config.py` — Configuración Kafka
 - 5 topics: `raw-items`, `nlp-results`, `event-results`, `risk-results`, `alerts`
 - 3 particiones por topic, factor de replicación 1
@@ -208,10 +219,24 @@ Clase `Settings` (pydantic-settings) con todas las variables de entorno:
   - `track_recent_event()` — Eventos recientes (máx 1000)
   - `update/get_entity_graph()` — Graph de entidades (sets)
 
-#### `app/core/rate_limit.py` / `rate_limiter.py` — Rate Limiting
-- Token-bucket algorithm en memoria
-- 10 requests/minuto por defecto
-- Configurable vía `RATE_LIMIT_ENABLED`
+#### `app/core/rate_limiter.py` — Rate Limiting con Brute-Force Protection
+- Dual: Redis (si disponible) + InMemory fallback
+- Algoritmo: sliding window por bloque de tiempo
+- **Límites por endpoint**:
+  - Login: 5/min por IP
+  - Login failed: 3/15min por username+IP (brute-force protection)
+  - Register: 2/10min por IP
+  - Password change: 3/5min por IP
+  - Ingest: 5/min por IP
+  - Default: 60/min por IP
+- `check_login_failed_limit()`: Bloquea tras 3 intentos fallidos (15min)
+- `record_failure()`: Registra intento fallido para tracking
+
+#### `app/core/ws_auth.py` — Autenticación WebSocket (NUEVO v1.1)
+- `authenticate_ws()`: Valida token JWT de query params + verifica roles
+- Códigos de cierre: 4001 (token inválido), 4003 (permisos insuficientes)
+- Retorna `WsUser` con id, username, role
+- Used by `/ws` y `/c2/ws` endpoints
 
 ---
 
@@ -343,7 +368,7 @@ Clase `Settings` (pydantic-settings) con todas las variables de entorno:
 
 ---
 
-### 4.4 Rutas/Endpoints (25 routers)
+### 4.4 Rutas/Endpoints (28 routers)
 
 | Router | Endpoints | Propósito |
 |--------|-----------|-----------|
@@ -372,6 +397,9 @@ Clase `Settings` (pydantic-settings) con todas las variables de entorno:
 | `cop` | CRUD `/cop/*` (incidents, layers, units, assets, geofences, routes, kpis, snapshots, timeline) | COP completo |
 | `sitrep` | CRUD `/sitrep/*` (reports, sources, watchlists, alert-rules, actions) | SITREP |
 | `c2_enhanced` | `/c2/*` (risk-assessment, correlation, campaigns, entity-graph, hotzones, timeline, decisions) | C2 avanzado |
+| `ai` | `POST /ai/query`, `GET /ai/suggestions` | RAG Agent: consultas en lenguaje natural |
+| `ml` | `GET /ml/*` | Estado de modelos ML |
+| `files` | `POST/GET /files/*` | Upload/download de archivos |
 
 ---
 
@@ -629,7 +657,69 @@ Estructura en `services/risk_engine/`:
 
 ---
 
-### 4.12 Utilidades
+### 4.12 RAG Agent (Retrieval-Augmented Generation) — NUEVO v1.1
+
+#### `services/rag_service.py` — Servicio RAG
+
+**Arquitectura:**
+```
+Pregunta del usuario → get_embedding() → pgvector search / cosine fallback
+  → Contexto (events + incidents + alerts) → Respuesta formateada
+```
+
+**Funcionalidades:**
+- `search_similar_events()`: Búsqueda semántica con pgvector (orden por `<=>` operator)
+- `_fallback_search_events()`: Fallback a cosine similarity in-memory si pgvector no está disponible
+- `search_recent_alerts()`: Últimas 5 alertas por fecha
+- `search_active_incidents()`: Incidentes activos ordenados por prioridad+riesgo
+- `build_rag_context()`: Orquesta búsquedas sobre todas las fuentes de datos
+- `format_context_for_llm()`: Serializa contexto a texto estructurado para LLM
+- `generate_answer_from_context()`: Respuesta basada en reglas (sin LLM externo)
+- `rag_query()`: Función principal que ejecuta el pipeline completo
+
+**Filtros soportados:**
+- `location_filter`: Búsqueda por ubicación (ILIKE en location/region/district)
+- `risk_filter`: Filtrado por nivel mínimo de riesgo (critico/alto/medio/bajo)
+
+**Integración con LLM:**
+El servicio está diseñado para integrarse con cualquier API compatible con OpenAI:
+- OpenAI GPT-4
+- Mistral AI
+- Llama 3 (vía Ollama)
+- Cualquier API OpenAI-compatible
+
+Para activar: configurar `LLM_API_KEY` y `LLM_API_URL` en `.env`.
+
+#### `routes/ai.py` — Endpoints RAG
+
+| Endpoint | Método | Auth | Descripción |
+|----------|--------|------|-------------|
+| `POST /ai/query` | POST | Yes | Consulta OSINT en lenguaje natural |
+| `GET /ai/suggestions` | GET | Yes | Sugerencias basadas en datos disponibles |
+
+**Request body para `/ai/query`:**
+```json
+{
+  "query": "¿Qué eventos de alto riesgo hay en Lima?",
+  "location": "Lima",
+  "risk_level": "alto"
+}
+```
+
+**Response:**
+```json
+{
+  "answer": "Analizando datos para: \"¿Qué eventos de alto riesgo hay en Lima?\"\nSe encontraron 3 eventos...",
+  "events_found": 3,
+  "incidents_found": 1,
+  "alerts_found": 2,
+  "sources": ["Evento #1: Sismo en Lima", "Incidente #5: Bloqueo vial"]
+}
+```
+
+---
+
+### 4.13 Utilidades
 
 | Archivo | Propósito |
 |---------|-----------|
@@ -913,32 +1003,120 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
 - **Protección de rutas**: `require_role()` decorator
 - **Auditoría**: `log_audit()` registra todas las acciones
 
-### Rate Limiting
-- Token-bucket en memoria
-- 10 requests/minuto por defecto
+### Rate Limiting (v1.1 Reforzado)
+- Dual: Redis (si disponible) + InMemory fallback
+- Algoritmo: sliding window por bloque de tiempo
+
+| Endpoint | Límite | Ventana | Protección |
+|----------|--------|---------|------------|
+| Login | 5 req | 60s | Por IP |
+| Login failed | 3 req | 900s | Por username+IP (brute-force) |
+| Register | 2 req | 600s | Por IP |
+| Password change | 3 req | 300s | Por IP |
+| Ingest | 5 req | 60s | Por IP |
+| Default | 60 req | 60s | Por IP |
+
+**Brute-force protection:**
+- `check_login_failed_limit()`: Bloquea tras 3 intentos fallidos (15min window)
+- `record_failure()`: Registra cada intento fallido
+- Audit log: Todos los intentos fallidos se registran en `audit_logs`
 
 ### Seguridad de contraseñas
 - bcrypt con salts
 - Verificación con `checkpw()`
 
-### WebSockets
+### WebSockets (v1.1 Mejorado)
 - Autenticación vía token JWT en query params
+- **Verificación de roles** con `ws_auth.py`
+- Códigos de cierre: 4001 (token requerido/inválido), 4003 (permisos insuficientes)
 - Dos endpoints: `/ws` (general) y `/c2/ws` (COP)
 
+### Security Headers (v1.1)
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `X-XSS-Protection: 0`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+- HSTS (solo producción): `max-age=31536000; includeSubDomains; preload`
+- CSP (solo producción): `default-src 'self'; script-src 'self'; ...`
+
 ### Endpoints públicos
-- `GET /health`
+- `GET /health`, `GET /health/detailed`, `GET /health/ready`
 - `POST /auth/register`, `POST /auth/login`
 - Rutas de fuentes externas (proxy)
 
 ---
 
-## 9. PRUEBAS
+## 9. CI/CD Y DEVOPS
 
-### Backend Tests (9 archivos)
+### Pipeline GitHub Actions
+
+**Archivo:** `.github/workflows/ci.yml`
+
+**Triggers:**
+- Push a `main` o `develop`
+- Pull request a `main`
+
+**Jobs:**
+
+| Job | Descripción | Dependencias |
+|-----|-------------|--------------|
+| `backend-lint` | ruff check + ruff format + mypy | - |
+| `backend-test` | pytest con PostgreSQL + Redis services | backend-lint |
+| `frontend-lint` | eslint + TypeScript check + build | - |
+| `docker-build` | Build imágenes backend + frontend con BuildX cache | backend-test, frontend-lint |
+| `integration-test` | Docker Compose completo + health checks + ingest demo | backend-test, frontend-lint |
+
+**Servicios en CI:**
+- PostgreSQL 15 (pgvector): puerto 5432
+- Redis 7: puerto 6379
+- Variables de entorno para testing (sin Kafka - se omiten tests de streaming)
+
+**Caché:**
+- pip cache para Python
+- npm cache para Node.js
+- Docker BuildX cache (GHA backend)
+
+### Docker Compose
+
+| Servicio | Imagen | Puertos | Dependencias |
+|----------|--------|---------|--------------|
+| `db` | postgres:15 | 5433:5432 | - |
+| `redis` | redis:7 | 6379:6379 | - |
+| `zookeeper` | cp-zookeeper:7.5.0 | 2181 | - |
+| `kafka` | cp-kafka:7.5.0 | 9092, 9093 | zookeeper |
+| `backend` | build: ./backend | 8001:8000 | db, redis, kafka |
+| `frontend` | build: ./frontend | 3000:3000 | backend |
+
+### Backend Dockerfile (v1.1 Consolidado)
+
+```dockerfile
+FROM python:3.12-slim
+WORKDIR /app
+RUN apt-get update && apt-get install -y gcc g++ build-essential libffi-dev curl
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt && \
+    python -m spacy download es_core_news_sm
+COPY . .
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+  CMD curl -f http://localhost:8000/health || exit 1
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+**Cambios v1.1:**
+- Consolidado de 3 archivos requirements a 1 solo (`requirements.txt`)
+- Todas las dependencias con versiones pinned para reproducibilidad
+- Healthcheck integrado en el Dockerfile
+
+---
+
+## 10. PRUEBAS
+
+### Backend Tests (11 archivos)
 
 | Archivo | Pruebas | Descripción |
 |---------|---------|-------------|
-| `conftest.py` | - | Configuración de variables de entorno para tests |
+| `conftest.py` | - | Fixtures: mock_db, mock_user, client, auth_client, db_session (real DB), auth_headers |
 | `test_config.py` | 4 | Validación de settings, thresholds, pool |
 | `test_auth.py` | 6 | Hashing, JWT, jerarquía de roles, salting |
 | `test_nlp_service.py` | 8 | Keywords, clasificación, normalización de ubicaciones |
@@ -947,6 +1125,8 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
 | `test_text_cleaner.py` | 7 | HTML, español, whitespace, summary |
 | `test_vector_utils.py` | 3 | Roundtrip vector-JSON, empty, null |
 | `test_e2e.py` | 8 | End-to-end: health, auth, NLP, ingest, streaming, alerts |
+| **`test_integration.py`** (NUEVO) | 6 | Event CRUD, User CRUD, health endpoints, auth flow con DB real |
+| **`test_rag_service.py`** (NUEVO) | 12 | Parsing embeddings, format context, cosine similarity, RAG query |
 
 ### Cobertura de pruebas
 - Autenticación y autorización
@@ -954,10 +1134,28 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
 - Motor de riesgo (señales, agregación, clasificación, alertas)
 - Utilidades (texto, vectores)
 - Integración end-to-end vía HTTP
+- **NUEVO**: Integración con PostgreSQL real
+- **NUEVO**: Servicio RAG con mocks
+
+### Ejecución de tests
+
+```bash
+# Todos los tests (mock-based)
+cd backend && pytest tests/ -v
+
+# Solo integration tests (requiere PostgreSQL real)
+cd backend && pytest tests/test_integration.py -v -m integration
+
+# Con coverage
+cd backend && pytest tests/ -v --cov=app --cov-report=html
+
+# Frontend lint
+cd frontend && npm run lint
+```
 
 ---
 
-## 10. SCRIPTS DE UTILIDAD
+## 11. SCRIPTS DE UTILIDAD
 
 | Script | Propósito |
 |--------|-----------|
@@ -969,7 +1167,7 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
 
 ---
 
-## 11. DIAGRAMA DE ARQUITECTURA
+## 12. DIAGRAMA DE ARQUITECTURA
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -1023,20 +1221,21 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
 
 ---
 
-## 12. MÉTRICAS DEL PROYECTO
+## 13. MÉTRICAS DEL PROYECTO
 
 ### Backend
 
 | Métrica | Valor |
 |---------|-------|
-| Archivos Python | 60+ |
-| Líneas de código backend | ~12,000+ |
-| Modelos ORM | 25+ (12 tablas principales) |
-| Routers FastAPI | 27 |
+| Archivos Python | 117 |
+| Líneas de código backend | ~12,500+ |
+| Modelos ORM | 30+ (Event, Alert, User, COP 12 tablas, C2 Graph 6 tablas, SITREP 6 tablas) |
+| Routers FastAPI | 28 |
 | Schemas Pydantic | 30+ |
-| Servicios | 25+ |
-| Tests | 8 archivos, 50+ tests |
-| Dependencias Python | 33 |
+| Servicios | 32+ |
+| Tests | 11 archivos, 70+ tests |
+| Dependencias Python | 37 (requirements.txt consolidado) |
+| WebSocket endpoints | 3 (/ws, /c2/ws, /c2/cop/ws/{id}) |
 
 ### Frontend
 
@@ -1056,7 +1255,7 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
 |---------|-------|
 | Servicios Docker | 6 |
 | Topics Kafka | 5 |
-| Tablas PostgreSQL | 20+ |
+| Tablas PostgreSQL | 30+ |
 | Endpoints API | 100+ |
 
 ### Cobertura funcional
@@ -1066,7 +1265,7 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
 | Autenticación JWT | Implementado |
 | Roles y permisos | Implementado (3 roles) |
 | Auditoría | Implementado |
-| Rate limiting | Implementado (memoria) |
+| Rate limiting | Implementado (Redis + InMemory, brute-force protection) |
 | Pipeline Kafka | Implementado (3 consumidores) |
 | NLP español | Implementado (spaCy) |
 | Embeddings ML | Implementado (384d) |
@@ -1075,17 +1274,61 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
 | Motor de riesgo v1/v2 | Implementado (21/10 señales) |
 | COP completo | Implementado (12 modelos) |
 | SITREP automatizado | Implementado |
-| WebSocket en tiempo real | Implementado |
+| WebSocket en tiempo real | Implementado (con verificación de roles) |
 | Mapas interactivos (Leaflet) | Implementado |
 | Mapa de calor | Implementado |
 | Geocercas | Implementado |
 | Scrapers externos | Implementado (7 fuentes) |
+| **RAG Agent** | **Implementado (v1.1)** |
+| **CI/CD Pipeline** | **Implementado (v1.1)** |
+| **Brute-force protection** | **Implementado (v1.1)** |
 | Pruebas unitarias | Implementado |
 | Pruebas E2E | Implementado |
+| **Pruebas integración DB** | **Implementado (v1.1)** |
 | Docker Compose | Implementado |
 | Dashboard KPIs | Implementado |
 | Dark/Light theme | Implementado |
 | Refresh tokens | Implementado |
+
+---
+
+## 14. MEJORAS v1.1 (Julio 2026)
+
+### Bug Fixes
+- **Typo `undero_review`**: Corregido en `status.py:18` y `c2_enhanced.py:484` → `under_review`
+- **`@cached` async**: Decorador ahora detecta funciones async con `inspect.iscoroutinefunction()` y genera wrappers separados
+- **Dockerfile**: Consolidado de 3 archivos requirements (`base`, `ml`, `main`) a 1 solo con versiones pinned
+- **`.coveragerc`**: Eliminadas referencias a archivos inexistentes (`rate_limit.py`, `cop_engine/`)
+
+### Seguridad
+- **`ws_auth.py`**: Nuevo módulo para autenticación WebSocket con verificación de roles
+- **Rate limiting reforzado**: Login 5/60s, Register 2/600s, Password 3/300s
+- **Brute-force protection**: Tracking por username+IP con bloqueo tras 3 fallos (15min)
+- **Security headers**: HSTS, CSP, X-Frame-Options en producción
+- **Audit logging**: Intentos de login fallidos registrados
+
+### CI/CD
+- **`.github/workflows/ci.yml`**: Pipeline completo con 5 jobs
+- **Backend**: ruff lint + mypy + pytest con PostgreSQL/Redis services
+- **Frontend**: eslint + TypeScript check + build
+- **Docker Build**: BuildX con cache de capas (GHA backend)
+- **Integration tests**: Docker Compose completo + health checks
+
+### AI / RAG Agent
+- **`rag_service.py`**: Búsqueda semántica con pgvector + fallback cosine similarity
+- **`routes/ai.py`**: `POST /ai/query` y `GET /ai/suggestions`
+- **Filtros**: Ubicación (ILIKE) y nivel mínimo de riesgo
+- **Respuesta**: Formateada para LLM o respuesta basada en reglas
+
+### Testing
+- **`test_integration.py`**: Tests con DB real (Event, User, Health, Auth)
+- **`test_rag_service.py`**: 12 tests del servicio RAG
+- **`conftest.py`**: Fixtures para DB real + auth headers
+
+### Código Limpio
+- Eliminado `rate_limit.py` (deprecated re-export)
+- Eliminado `cop_engine/` (directorio vacío)
+- Consolidado `requirements.txt` (3 archivos → 1)
 
 ---
 
