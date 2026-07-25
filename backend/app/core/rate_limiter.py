@@ -128,7 +128,7 @@ EXTERNAL_DATA_PREFIXES = (
 )
 
 
-def rate_limit_middleware(request: Request, call_next):
+async def rate_limit_middleware(request: Request, call_next):
     path = request.url.path
 
     if path.startswith("/auth/login"):
@@ -155,4 +155,4 @@ def rate_limit_middleware(request: Request, call_next):
             headers={"Retry-After": str(window)},
         )
 
-    return call_next(request)
+    return await call_next(request)
