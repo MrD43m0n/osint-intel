@@ -42,7 +42,8 @@ async def lifespan(app: FastAPI):
     if settings.ADMIN_USERNAME and settings.ADMIN_PASSWORD:
         db: Session = SessionLocal()
         try:
-            if not db.query(User).filter(User.username == settings.ADMIN_USERNAME).first():
+            admin = db.query(User).filter(User.username == settings.ADMIN_USERNAME).first()
+            if not admin:
                 admin = User(
                     username=settings.ADMIN_USERNAME,
                     email=f"{settings.ADMIN_USERNAME}@osint.local",
@@ -52,6 +53,12 @@ async def lifespan(app: FastAPI):
                 db.add(admin)
                 db.commit()
                 logger.info("Admin user '%s' created", settings.ADMIN_USERNAME)
+            else:
+                from app.core.auth import verify_password
+                if not verify_password(settings.ADMIN_PASSWORD, admin.hashed_password):
+                    admin.hashed_password = hash_password(settings.ADMIN_PASSWORD)
+                    db.commit()
+                    logger.info("Admin password updated from .env")
         except Exception as e:
             logger.warning("Admin seed skipped: %s", e)
         finally:
