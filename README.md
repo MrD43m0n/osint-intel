@@ -81,6 +81,19 @@ El frontend se ejecutará en `http://localhost:3000` y el backend en `http://loc
 curl -X POST http://localhost:8000/raw-items/ingest-demo
 ```
 
+### 6. Consultar con IA (RAG)
+```bash
+# Consulta en lenguaje natural
+curl -X POST http://localhost:8000/ai/query \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "¿Qué eventos de alto riesgo hay en Lima?"}'
+
+# Obtener sugerencias
+curl http://localhost:8000/ai/suggestions \
+  -H "Authorization: Bearer <token>"
+```
+
 ## Estructura del Proyecto
 
 ```
@@ -125,6 +138,10 @@ osint-intel/
 ### NLP
 - `POST /nlp/analyze` - Analizar texto con NLP
 
+### AI / RAG (Retrieval-Augmented Generation)
+- `POST /ai/query` - Consulta OSINT en lenguaje natural
+- `GET /ai/suggestions` - Obtener sugerencias de preguntas
+
 ## Pipeline de Procesamiento
 
 1. **Ingesta**: Acepta datos vía API → envía a topic `raw-items` de Kafka
@@ -164,6 +181,36 @@ Para escalar el proyecto:
 - Implementar autenticación (JWT/OAuth2)
 - Añadir pruebas unitarias e integración
 - Usar Redis para caché de consultas frecuentes
+
+## Mejoras Recientes
+
+### Bug Fixes
+- Corregido typo `undero_review` → `under_review` en `status.py`
+- Decorador `@cached` ahora soporta funciones async
+- Dockerfile ahora instala todas las dependencias (consolidado a un solo `requirements.txt`)
+
+### Seguridad
+- WebSocket endpoints ahora verifican roles de usuario
+- Rate limiting reforzado en auth (5 login/60s, 2 register/600s)
+- Protección contra fuerza bruta con tracking por username+IP
+- Audit logging en intentos de login fallidos
+
+### CI/CD
+- Pipeline GitHub Actions con lint, test, build Docker e integration tests
+- Backend: ruff lint + mypy + pytest con coverage
+- Frontend: eslint + TypeScript check + build
+- Docker build con cache de capas
+
+### AI / RAG Agent
+- Consultas en lenguaje natural sobre los datos OSINT
+- Búsqueda semántica con pgvector + sentence-transformers
+- Soporte para filtros por ubicación y nivel de riesgo
+- Endpoint de sugerencias basado en datos disponibles
+
+### Testing
+- Tests de integración con PostgreSQL real
+- Tests del servicio RAG con mocks
+- Coverage config actualizada (eliminados archivos inexistentes)
 
 ## Licencia
 

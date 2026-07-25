@@ -91,8 +91,10 @@ def _get_limiter():
 rate_limiter = _get_limiter()
 
 RATE_LIMITS: dict[str, tuple[int, int]] = {
-    "login": (10, 60),
-    "register": (3, 300),
+    "login": (5, 60),
+    "login_failed": (3, 900),
+    "register": (2, 600),
+    "password_change": (3, 300),
     "public": (30, 60),
     "ingest": (5, 60),
     "scrape": (3, 60),
@@ -135,6 +137,8 @@ async def rate_limit_middleware(request: Request, call_next):
         limit = "login"
     elif path.startswith("/auth/register"):
         limit = "register"
+    elif path.startswith("/auth/me/password") or path.startswith("/auth/change-password"):
+        limit = "password_change"
     elif path.startswith("/raw-items/ingest"):
         limit = "ingest"
     elif path.startswith("/docs") or path.startswith("/openapi") or path.startswith("/redoc"):
@@ -156,3 +160,20 @@ async def rate_limit_middleware(request: Request, call_next):
         )
 
     return await call_next(request)
+
+
+def check_login_failed_limit(username: str, client_ip: str) -> bool:
+    """Check if a failed login attempt should be blocked (brute force protection).
+
+    Returns True if the attempt is allowed, False if blocked.
+    """
+    max_req, window = RATE_LIMITS["login_failed"]
+    key = f"login_failed:{username}:{client_ip}"
+    return rate_limiter.check(key, max_req, window)
+
+
+def record_login_failure(username: str, client_ip: str):
+    """Record a failed login attempt for brute force tracking."""
+    max_req, window = RATE_LIMITS["login_failed"]
+    key = f"login_failed:{username}:{client_ip}"
+    rate_limiter.check(key, max_req, window)

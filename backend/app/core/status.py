@@ -15,7 +15,7 @@ class IncidentStatus(str, Enum):
 INCIDENT_STATUS_LEGACY_MAP = {
     "nuevo": IncidentStatus.DETECTED,
     "en_evaluacion": IncidentStatus.ASSIGNED,
-    "undero_review": IncidentStatus.ASSIGNED,
+    "under_review": IncidentStatus.ASSIGNED,
     "confirmado": IncidentStatus.CONFIRMED,
     "asignado": IncidentStatus.ASSIGNED,
     "en_progreso": IncidentStatus.IN_PROGRESS,

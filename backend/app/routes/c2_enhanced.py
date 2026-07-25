@@ -481,7 +481,7 @@ def assign_incident(
     if not incident:
         raise HTTPException(404, "Incidente no encontrado")
     incident.assigned_to = assigned_to
-    incident.status = "assigned" if incident.status in ("nuevo", "en_evaluacion", "undero_review") else incident.status
+    incident.status = "assigned" if incident.status in ("nuevo", "en_evaluacion", "under_review") else incident.status
     db.commit()
 
     update = IncidentUpdate(

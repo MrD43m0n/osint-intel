@@ -11,7 +11,7 @@ from app.core.auth import (
     hash_password, verify_password, create_access_token,
     create_refresh_token, get_current_user, log_audit,
 )
-from app.core.rate_limiter import rate_limit
+from app.core.rate_limiter import rate_limit, check_login_failed_limit, record_login_failure
 from app.models.user import User
 from app.schemas.user import (
     UserCreate, UserOut, LoginRequest, TokenResponse, RefreshRequest,
@@ -39,8 +39,22 @@ def register(data: UserCreate, _rl: bool = Depends(rate_limit("register")), db: 
 
 @router.post("/login", response_model=TokenResponse)
 def login(data: LoginRequest, request: Request, _rl: bool = Depends(rate_limit("login")), db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else "unknown"
+
+    if not check_login_failed_limit(data.username, client_ip):
+        raise HTTPException(
+            status_code=429,
+            detail="Demasiados intentos fallidos. Espere 15 minutos.",
+        )
+
     user = db.query(User).filter(User.username == data.username).first()
     if not user or not verify_password(data.password, user.hashed_password):
+        record_login_failure(data.username, client_ip)
+        log_audit(
+            db, None, "user.login_failed",
+            detail=f"Login fallido para {data.username} desde {client_ip}",
+            ip=client_ip, outcome="failure",
+        )
         raise HTTPException(status_code=401, detail="Credenciales inválidas")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Usuario desactivado")

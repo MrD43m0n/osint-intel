@@ -6,13 +6,10 @@ RUN apt-get update && apt-get install -y \
     gcc g++ build-essential libffi-dev curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements-base.txt requirements-ml.txt ./
+COPY requirements.txt ./
 
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --no-cache-dir -r requirements-base.txt
-
-RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --no-cache-dir -r requirements-ml.txt && \
+    pip install --no-cache-dir -r requirements.txt && \
     python -m spacy download es_core_news_sm
 
 COPY . .

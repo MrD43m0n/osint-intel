@@ -1,5 +1,6 @@
 import functools
 import hashlib
+import inspect
 import json
 from typing import Callable, Optional
 
@@ -25,7 +26,13 @@ class cached:
         def get_kpis(...):
             ...
 
+        @cached(ttl=60)
+        @router.get("/async-kpis")
+        async def get_async_kpis(...):
+            ...
+
     La key se genera a partir del nombre del módulo + función + argumentos.
+    Soporta tanto funciones síncronas como asíncronas.
     """
 
     def __init__(self, ttl: int = 60, key_prefix: Optional[str] = None):
@@ -42,24 +49,47 @@ class cached:
         return "cache:" + ":".join(parts)
 
     def __call__(self, func: Callable):
-        @functools.wraps(func)
-        def wrapper(*args, **kwargs):
-            key = self._make_key(func, args, kwargs)
-            client = _get_client()
-            try:
-                cached_val = client.get(key)
-                if cached_val is not None:
-                    return json.loads(cached_val)
-            except Exception:
-                pass  # cache miss o redis caido → ejecutar funcion
+        is_async = inspect.iscoroutinefunction(func)
 
-            result = func(*args, **kwargs)
+        if is_async:
+            @functools.wraps(func)
+            async def async_wrapper(*args, **kwargs):
+                key = self._make_key(func, args, kwargs)
+                client = _get_client()
+                try:
+                    cached_val = client.get(key)
+                    if cached_val is not None:
+                        return json.loads(cached_val)
+                except Exception:
+                    pass
 
-            try:
-                client.setex(key, self.ttl, json.dumps(result, default=str))
-            except Exception:
-                pass
+                result = await func(*args, **kwargs)
 
-            return result
+                try:
+                    client.setex(key, self.ttl, json.dumps(result, default=str))
+                except Exception:
+                    pass
 
-        return wrapper
+                return result
+            return async_wrapper
+        else:
+            @functools.wraps(func)
+            def sync_wrapper(*args, **kwargs):
+                key = self._make_key(func, args, kwargs)
+                client = _get_client()
+                try:
+                    cached_val = client.get(key)
+                    if cached_val is not None:
+                        return json.loads(cached_val)
+                except Exception:
+                    pass
+
+                result = func(*args, **kwargs)
+
+                try:
+                    client.setex(key, self.ttl, json.dumps(result, default=str))
+                except Exception:
+                    pass
+
+                return result
+            return sync_wrapper

@@ -2,7 +2,7 @@ import os
 
 os.environ.setdefault("ENV", "testing")
 os.environ.setdefault("DATABASE_URL", "postgresql://osint:osint@localhost:5433/osint_db_test")
-os.environ.setdefault("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
+os.environ.setdefault("KAFKA_BOOTSTRAP_SERVERS", "")
 os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
 os.environ.setdefault("JWT_SECRET", "test_secret_not_for_production")
 os.environ.setdefault("CORS_ORIGINS", "http://localhost:3000")
@@ -14,7 +14,10 @@ os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
 
 import pytest
 from unittest.mock import MagicMock
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
 
+from app.core.database import Base
 from app.models.user import User
 
 
@@ -76,3 +79,63 @@ def client():
 @pytest.fixture
 def auth_client(client, override_auth, override_db):
     return client
+
+
+# ── Integration Test Fixtures (require real PostgreSQL) ──
+
+@pytest.fixture(scope="session")
+def integration_engine():
+    """Create a test database engine for integration tests."""
+    db_url = os.environ.get("DATABASE_URL", "postgresql://osint:osint@localhost:5433/osint_db_test")
+    engine = create_engine(db_url, echo=False)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def setup_test_db(integration_engine):
+    """Create all tables in the test database."""
+    Base.metadata.create_all(bind=integration_engine)
+    yield
+    Base.metadata.drop_all(bind=integration_engine)
+
+
+@pytest.fixture
+def db_session(integration_engine, setup_test_db):
+    """Create a transactional session for each integration test."""
+    connection = integration_engine.connect()
+    transaction = connection.begin()
+    session = sessionmaker(bind=connection)()
+
+    yield session
+
+    session.close()
+    transaction.rollback()
+    connection.close()
+
+
+@pytest.fixture
+def auth_headers():
+    """Get auth headers for integration tests."""
+    from app.core.auth import create_access_token
+    from app.core.database import SessionLocal
+    from app.core.auth import hash_password
+
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.username == "test_integ_admin").first()
+        if not user:
+            user = User(
+                username="test_integ_admin",
+                email="test_integ@test.com",
+                hashed_password=hash_password("test123"),
+                role="admin",
+            )
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+
+        token = create_access_token(user)
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        db.close()

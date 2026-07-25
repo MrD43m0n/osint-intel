@@ -16,9 +16,10 @@ logger = get_logger(__name__)
 
 from app.models import raw_item, event, alert, user, audit_log, cop, sitrep  # noqa: F401, E402
 
-from app.routes import raw_items, health, nlp, events, alerts, kpis, activity, event_types, sources, entities, auth, users, audit, datacrim, bomberos, sutran, sismos, cnat, noticias, militares, dashboard, mapa, cop as cop_router, sitrep as sitrep_router, c2_enhanced, ml, files, admin  # noqa: E402
+from app.routes import raw_items, health, nlp, events, alerts, kpis, activity, event_types, sources, entities, auth, users, audit, datacrim, bomberos, sutran, sismos, cnat, noticias, militares, dashboard, mapa, cop as cop_router, sitrep as sitrep_router, c2_enhanced, ml, files, admin, ai  # noqa: E402
 from app.services.websocket_manager import ws_manager  # noqa: E402
 from app.core.auth import decode_token  # noqa: E402
+from app.core.ws_auth import authenticate_ws  # noqa: E402
 
 
 @asynccontextmanager
@@ -150,14 +151,8 @@ async def add_security_headers(request, call_next):
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
-    token = websocket.query_params.get("token")
-    if not token:
-        await websocket.close(code=4001, reason="Token requerido")
-        return
-    try:
-        decode_token(token)
-    except (JWTError, Exception):
-        await websocket.close(code=4001, reason="Token inválido o expirado")
+    user = await authenticate_ws(websocket)
+    if user is None:
         return
 
     await ws_manager.connect(websocket)
@@ -196,6 +191,7 @@ app.include_router(c2_enhanced.router)
 app.include_router(ml.router)
 app.include_router(files.router)
 app.include_router(admin.router)
+app.include_router(ai.router)
 
 upload_dir = os.path.abspath(settings.UPLOAD_DIR)
 if os.path.isdir(upload_dir):
@@ -206,15 +202,10 @@ else:
 
 @app.websocket("/c2/ws")
 async def cop_websocket_endpoint(websocket: WebSocket):
-    token = websocket.query_params.get("token")
-    if not token:
-        await websocket.close(code=4001, reason="Token requerido")
+    user = await authenticate_ws(websocket)
+    if user is None:
         return
-    try:
-        decode_token(token)
-    except (JWTError, Exception):
-        await websocket.close(code=4001, reason="Token inválido o expirado")
-        return
+
     await ws_manager.connect(websocket)
     try:
         while True:
