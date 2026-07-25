@@ -179,11 +179,15 @@ if [ ! -d "venv" ]; then
 fi
 
 echo -n "  Instalando dependencias..."
-if ! ./venv/bin/pip install -q -r requirements.txt; then
+export TMPDIR="${ROOT_DIR}/backend/.tmp_pip"
+mkdir -p "$TMPDIR"
+if ! ./venv/bin/pip install --cache-dir "${ROOT_DIR}/backend/.pip_cache" -q -r requirements.txt; then
     echo -e " ${RED}fallo${NC}"
     echo -e "${RED}[✗] Error al instalar dependencias. Revisa requirements.txt${NC}"
+    rm -rf "$TMPDIR"
     exit 1
 fi
+rm -rf "$TMPDIR"
 echo -e " ${GREEN}ok${NC}"
 
 if ! ./venv/bin/python -c "import spacy" &>/dev/null; then
