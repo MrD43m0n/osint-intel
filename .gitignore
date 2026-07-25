@@ -105,6 +105,11 @@ trivy_report.json
 # ─── Alembic ────────────────────────────────────────────────────────────────
 # No ignorar migrations/ — son parte del proyecto
 
+# ─── Temp build caches ──────────────────────────────────────────────────────
+.tmp_pip/
+.pip_cache/
+node-compile-cache/
+
 # ─── Frontend ───────────────────────────────────────────────────────────────
 frontend/.vite/
 frontend/dist-ssr/
