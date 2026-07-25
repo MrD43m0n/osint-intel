@@ -68,7 +68,7 @@ JWT_SECRET=$(python3 -c "import secrets; print(secrets.token_hex(32))")
 CORS_ORIGINS=*
 
 ADMIN_USERNAME=admin
-ADMIN_PASSWORD=CAMBIAR_EN_PRODUCCION
+ADMIN_PASSWORD=$(python3 -c "import secrets; print(secrets.token_urlsafe(16))")
 
 NEWSAPI_API_KEY=
 GNEWS_API_KEY=
@@ -265,7 +265,6 @@ fi
 ADMIN_USER=$(grep "^ADMIN_USERNAME=" "$ROOT_DIR/backend/.env" 2>/dev/null | cut -d= -f2)
 ADMIN_USER="${ADMIN_USER:-admin}"
 ADMIN_PASS=$(grep "^ADMIN_PASSWORD=" "$ROOT_DIR/backend/.env" 2>/dev/null | cut -d= -f2)
-ADMIN_PASS="${ADMIN_PASS:-CAMBIAR_EN_PRODUCCION}"
 
 LOGIN_RESP=$(curl -s -X POST http://localhost:$BACKEND_PORT/auth/login \
     -H "Content-Type: application/json" \
