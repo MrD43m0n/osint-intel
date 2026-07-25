@@ -179,12 +179,24 @@ if [ ! -d "venv" ]; then
 fi
 
 echo -n "  Instalando dependencias..."
-./venv/bin/pip install -q -r requirements.txt 2>&1 | tail -0
+if ! ./venv/bin/pip install -q -r requirements.txt; then
+    echo -e " ${RED}fallo${NC}"
+    echo -e "${RED}[✗] Error al instalar dependencias. Revisa requirements.txt${NC}"
+    exit 1
+fi
 echo -e " ${GREEN}ok${NC}"
+
+if ! ./venv/bin/python -c "import spacy" &>/dev/null; then
+    echo -e "${YELLOW}[~] spacy no encontrado, instalando...${NC}"
+    ./venv/bin/pip install -q spacy
+fi
 
 if ! ./venv/bin/python -c "import spacy; spacy.load('es_core_news_sm')" &>/dev/null; then
     echo -e "${YELLOW}[~] Descargando modelo spaCy...${NC}"
-    ./venv/bin/python -m spacy download es_core_news_sm
+    ./venv/bin/python -m spacy download es_core_news_sm || {
+        echo -e "${RED}[✗] Error al descargar modelo spaCy${NC}"
+        exit 1
+    }
 fi
 
 # ─── 6. Frontend + Iniciar servicios ───
