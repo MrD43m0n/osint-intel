@@ -1,20 +1,8 @@
 import { useState, useEffect } from "react"
-import { API_BASE, authHeaders } from "../../utils/api"
-
-interface CorrelationGroup {
-  id: string
-  correlation_score: number
-  event_ids: string[]
-  incident_ids: string[]
-  primary_type?: string
-  primary_location?: string
-  source_count: number
-  time_span_minutes?: number
-  is_consolidated: boolean
-}
+import { c2Service, type CorrelationGroupItem } from "../../services/c2.service"
 
 export function CorrelationPanel() {
-  const [groups, setGroups] = useState<CorrelationGroup[]>([])
+  const [groups, setGroups] = useState<CorrelationGroupItem[]>([])
   const [running, setRunning] = useState(false)
 
   useEffect(() => {
@@ -23,23 +11,16 @@ export function CorrelationPanel() {
 
   const fetchGroups = async () => {
     try {
-      const res = await fetch(`${API_BASE}/c2/correlation/groups?limit=20`, {
-        headers: { ...authHeaders() },
-      })
-      if (res.ok) setGroups(await res.json())
+      const data = await c2Service.getCorrelationGroups()
+      setGroups(data)
     } catch { /* ignore */ }
   }
 
   const runCorrelation = async () => {
     setRunning(true)
     try {
-      const res = await fetch(`${API_BASE}/c2/correlation/run?time_window_minutes=120&distance_km=10&min_similarity=0.45`, {
-        method: "POST",
-        headers: { ...authHeaders() },
-      })
-      if (res.ok) {
-        fetchGroups()
-      }
+      await c2Service.runCorrelation()
+      await fetchGroups()
     } finally {
       setRunning(false)
     }
@@ -47,11 +28,8 @@ export function CorrelationPanel() {
 
   const consolidateGroup = async (groupId: string) => {
     try {
-      const res = await fetch(`${API_BASE}/c2/correlation/merge?group_id=${groupId}`, {
-        method: "POST",
-        headers: { ...authHeaders() },
-      })
-      if (res.ok) fetchGroups()
+      await c2Service.mergeCorrelationGroup(groupId)
+      await fetchGroups()
     } catch { /* ignore */ }
   }
 

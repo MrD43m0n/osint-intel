@@ -449,6 +449,19 @@ def get_recommendations(incident_id: uuid.UUID, db: Session) -> list[DecisionRec
         func.array_position(["alta", "media", "baja"], DecisionRecommendation.priority)
     ).limit(50).all()
 
+def dismiss_recommendation(recommendation_id: uuid.UUID, username: str, db: Session) -> Optional[DecisionRecommendation]:
+    rec = db.query(DecisionRecommendation).filter(
+        DecisionRecommendation.id == recommendation_id
+    ).first()
+    if not rec:
+        return None
+    rec.is_applied = True
+    rec.applied_by = username
+    rec.applied_at = utcnow()
+    db.commit()
+    db.refresh(rec)
+    return rec
+
 def list_critical_assets(db: Session, asset_type: Optional[str] = None, region: Optional[str] = None) -> list:
     query = db.query(CriticalAsset)
     if asset_type:

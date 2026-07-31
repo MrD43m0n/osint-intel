@@ -1,21 +1,5 @@
 import { useState, useEffect } from "react"
-import { API_BASE, authHeaders } from "../../utils/api"
-
-interface DecisionLogEntry {
-  id: string
-  incident_id: string
-  decision_type: string
-  title: string
-  description?: string
-  operator?: string
-  previous_state?: Record<string, unknown>
-  new_state?: Record<string, unknown>
-  risk_score_before?: number
-  risk_score_after?: number
-  duration_minutes?: number
-  result?: string
-  created_at: string
-}
+import { c2Service, type DecisionLogEntry } from "../../services/c2.service"
 
 interface Props {
   incidentId: string
@@ -30,10 +14,8 @@ export function DecisionLogPanel({ incidentId }: Props) {
 
   const fetchLogs = async () => {
     try {
-      const res = await fetch(`${API_BASE}/c2/decisions?incident_id=${incidentId}&limit=50`, {
-        headers: { ...authHeaders() },
-      })
-      if (res.ok) setLogs(await res.json())
+      const data = await c2Service.getDecisions(incidentId)
+      setLogs(data)
     } catch { /* ignore */ }
   }
 

@@ -25,21 +25,7 @@ export const filesService = {
     formData.append("file", file)
     if (incidentId) formData.append("incident_id", incidentId)
     if (description) formData.append("description", description)
-
-    const token = localStorage.getItem("auth-storage")
-      ? JSON.parse(localStorage.getItem("auth-storage")!).state?.token
-      : null
-
-    const res = await fetch("/api/files/upload", {
-      method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      body: formData,
-    })
-    if (!res.ok) {
-      const detail = (await res.json().catch(() => ({}))).detail || "Error al subir archivo"
-      throw new Error(detail)
-    }
-    return res.json()
+    return api.post<FileOut>("/files/upload", formData)
   },
 
   list(incidentId?: string): Promise<FileListResponse> {

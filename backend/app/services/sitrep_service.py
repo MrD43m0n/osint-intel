@@ -129,7 +129,7 @@ def get_sitrep_text(report: SituationReport) -> str:
         "INFORME DE SITUACIÓN (SITREP)",
         f"ID: {report.id}",
         f"Tipo: {report.report_type}",
-        f"Generado: {report.generated_at or report.created_at}",
+        f"Generado: {report.created_at}",
         "",
         "=== RESUMEN ===",
         f"Total de eventos: {summary.get('total_events', 0)}",

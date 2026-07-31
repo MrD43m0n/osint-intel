@@ -123,5 +123,54 @@ export const c2Service = {
   getRecommendations: (incidentId: string) =>
     api.get<CopDecisionRecommendation[]>(`/c2/recommendations/${incidentId}`),
 
+  dismissRecommendation: (recommendationId: string) =>
+    api.post<CopDecisionRecommendation>(`/c2/recommendations/${recommendationId}/dismiss`),
+
+  getGlobalTimeline: (limit = 100) => api.get(`/c2/timeline?limit=${limit}`),
+
+  getCorrelationGroups: (limit = 20) =>
+    api.get<CorrelationGroupItem[]>(`/c2/correlation/groups?limit=${limit}`),
+  runCorrelation: (timeWindowMinutes = 120, distanceKm = 10, minSimilarity = 0.45) =>
+    api.post(`/c2/correlation/run?time_window_minutes=${timeWindowMinutes}&distance_km=${distanceKm}&min_similarity=${minSimilarity}`),
+  mergeCorrelationGroup: (groupId: string) =>
+    api.post(`/c2/correlation/merge?group_id=${groupId}`),
+
+  getDecisions: (incidentId?: string, limit = 50) => {
+    const qs = new URLSearchParams()
+    if (incidentId) qs.set("incident_id", incidentId)
+    qs.set("limit", String(limit))
+    return api.get<DecisionLogEntry[]>(`/c2/decisions?${qs}`)
+  },
+
   getIngestionStatus: () => api.get("/c2/ingestion/status"),
+}
+
+export interface DecisionLogEntry {
+  id: string
+  incident_id: string
+  decision_type: string
+  title: string
+  description?: string
+  operator?: string
+  previous_state?: unknown
+  new_state?: unknown
+  risk_score_before?: number
+  risk_score_after?: number
+  duration_minutes?: number
+  result?: string
+  created_at: string
+}
+
+export interface CorrelationGroupItem {
+  id: string
+  correlation_score: number
+  event_ids: string[]
+  incident_ids: string[]
+  main_incident_id?: string | null
+  primary_type?: string | null
+  primary_location?: string | null
+  source_count: number
+  time_span_minutes?: number | null
+  is_consolidated: boolean
+  created_at: string
 }

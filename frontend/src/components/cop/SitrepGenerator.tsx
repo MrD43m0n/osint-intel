@@ -1,11 +1,12 @@
 import { useState } from "react"
-import { API_BASE, authHeaders } from "../../utils/api"
+import { useSitrepStore } from "../../store/useSitrepStore"
 
 interface Props {
   onGenerated?: () => void
 }
 
 export function SitrepGenerator({ onGenerated }: Props) {
+  const generateSitrep = useSitrepStore((s) => s.generateSitrep)
   const [scope, setScope] = useState("general")
   const [region, setRegion] = useState("")
   const [threatType, setThreatType] = useState("")
@@ -14,15 +15,8 @@ export function SitrepGenerator({ onGenerated }: Props) {
   const generate = async () => {
     setGenerating(true)
     try {
-      const params = new URLSearchParams({ scope })
-      if (scope === "region" && region) params.set("region", region)
-      if (scope === "threat" && threatType) params.set("threat_type", threatType)
-
-      const res = await fetch(`${API_BASE}/c2/sitrep/generate?${params.toString()}`, {
-        method: "POST",
-        headers: { ...authHeaders() },
-      })
-      if (res.ok && onGenerated) onGenerated()
+      const ok = await generateSitrep(scope, scope === "region" ? region : undefined, scope === "threat" ? threatType : undefined)
+      if (ok && onGenerated) onGenerated()
     } finally {
       setGenerating(false)
     }

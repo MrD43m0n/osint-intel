@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Optional, Any
 from datetime import datetime
+from uuid import UUID
 
 
 class RiskSignalResult(BaseModel):
@@ -51,11 +52,11 @@ class CorrelationRunRequest(BaseModel):
 
 
 class CorrelationGroupOut(BaseModel):
-    id: str
+    id: UUID
     correlation_score: float
     event_ids: list[str]
     incident_ids: list[str]
-    main_incident_id: Optional[str] = None
+    main_incident_id: Optional[UUID] = None
     primary_type: Optional[str] = None
     primary_location: Optional[str] = None
     source_count: int
@@ -117,14 +118,14 @@ class GraphQueryResponse(BaseModel):
 
 
 class DecisionLogOut(BaseModel):
-    id: str
-    incident_id: str
+    id: UUID
+    incident_id: UUID
     decision_type: str
     title: str
     description: Optional[str] = None
     operator: Optional[str] = None
-    previous_state: Optional[dict] = None
-    new_state: Optional[dict] = None
+    previous_state: Optional[Any] = None
+    new_state: Optional[Any] = None
     risk_score_before: Optional[float] = None
     risk_score_after: Optional[float] = None
     duration_minutes: Optional[int] = None
@@ -142,8 +143,8 @@ class DecisionLogCreate(BaseModel):
     title: str
     description: str
     operator: Optional[str] = None
-    previous_state: Optional[dict] = None
-    new_state: Optional[dict] = None
+    previous_state: Optional[Any] = None
+    new_state: Optional[Any] = None
     risk_score_before: Optional[float] = None
     risk_score_after: Optional[float] = None
     duration_minutes: Optional[int] = None

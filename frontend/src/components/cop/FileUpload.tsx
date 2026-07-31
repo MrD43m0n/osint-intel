@@ -1,4 +1,4 @@
-import { Upload, X, Image as ImageIcon, FileText, Loader2, Trash2 } from "lucide-react"
+import { Upload, FileText, Loader2, Trash2 } from "lucide-react"
 import { useRef, useState, useEffect } from "react"
 import { filesService, type FileOut } from "../../services/files.service"
 

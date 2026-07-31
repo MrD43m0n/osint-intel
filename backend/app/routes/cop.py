@@ -199,6 +199,18 @@ def get_recommendations(incident_id: uuid.UUID, db: Session = Depends(get_db)):
     return cop_service.get_recommendations(incident_id, db)
 
 
+@router.post("/recommendations/{recommendation_id}/dismiss", response_model=DecisionRecommendationOut)
+def dismiss_recommendation(
+    recommendation_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rec = cop_service.dismiss_recommendation(recommendation_id, current_user.username, db)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Recomendación no encontrada")
+    return rec
+
+
 @router.get("/critical-assets", response_model=list[CriticalAssetOut])
 def list_critical_assets(
     asset_type: Optional[str] = None,

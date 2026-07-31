@@ -1,4 +1,4 @@
-import { X, MapPin, Clock, Shield, CheckCircle, XCircle, Link2, FileText, AlertTriangle, Paperclip } from "lucide-react"
+import { X, MapPin, Clock, Shield, CheckCircle, XCircle, Link2, FileText, AlertTriangle } from "lucide-react"
 import { useEffect } from "react"
 import { useCopStore } from "../../store/useCopStore"
 import { useRiskStore } from "../../store/useRiskStore"

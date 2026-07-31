@@ -7,6 +7,7 @@ import uuid
 
 from app.core.database import get_db
 from app.core.auth import get_current_user
+from app.core.rate_limiter import rate_limiter
 from app.models.user import User
 from app.schemas.c2_enhanced import (
     RiskEvaluationResponse, RiskDetailResponse, RiskSignalOut,
@@ -633,7 +634,22 @@ def list_campaigns(
     query = db.query(CampaignDetectionResult)
     if is_reviewed is not None:
         query = query.filter(CampaignDetectionResult.is_reviewed == is_reviewed)
-    return query.order_by(CampaignDetectionResult.coordinated_behavior_score.desc()).limit(limit).all()
+    rows = query.order_by(CampaignDetectionResult.coordinated_behavior_score.desc()).limit(limit).all()
+    return [
+        CampaignDetectionOut(
+            id=str(r.id),
+            campaign_risk=r.campaign_risk,
+            coordinated_behavior_score=r.coordinated_behavior_score,
+            event_ids=[str(e) for e in (r.event_ids or [])],
+            incident_ids=[str(i) for i in (r.incident_ids or [])],
+            narrative_cluster=r.narrative_cluster,
+            source_count=r.source_count,
+            reason=r.reason,
+            recommended_action=r.recommended_action,
+            is_reviewed=r.is_reviewed,
+        )
+        for r in rows
+    ]
 
 # ─── INGESTION ─────────────────────────────────────────────────────────
 
@@ -649,7 +665,7 @@ def get_ingestion_status(db: Session = Depends(get_db)):
 
     return {
         "raw_items_total": db.query(RawItem).count(),
-        "raw_items_last_hour": db.query(RawItem).filter(RawItem.created_at >= hour_ago).count(),
+        "raw_items_last_hour": db.query(RawItem).filter(RawItem.collected_at >= hour_ago).count(),
         "events_total": db.query(Event).count(),
         "events_last_hour": db.query(Event).filter(Event.created_at >= hour_ago).count(),
         "alerts_total": db.query(Alert).count(),
@@ -658,4 +674,17 @@ def get_ingestion_status(db: Session = Depends(get_db)):
             Incident.status.in_(["nuevo", "en_evaluacion", "confirmado"])
         ).count(),
         "updated_at": now.isoformat(),
+    }
+
+@router.post("/seed-risk-demo")
+def seed_risk_demo_endpoint(db: Session = Depends(get_db)):
+    if not rate_limiter.check("seed-risk-demo", max_requests=3, window_seconds=300):
+        raise HTTPException(status_code=429, detail="Demasiadas solicitudes. Espere 5 minutos.")
+
+    from app.services.seed_risk_demo import seed_risk_demo
+    result = seed_risk_demo(db)
+    return {
+        "status": "ok",
+        "message": "Datos de demostración de riesgo generados correctamente",
+        "data": result,
     }

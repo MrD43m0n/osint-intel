@@ -5,6 +5,7 @@ import { CheckCircle, XCircle } from "lucide-react"
 export function RecommendationsPanel() {
   const recommendations = useCopStore((s) => s.recommendations)
   const selectedIncident = useCopStore((s) => s.selectedIncident)
+  const dismissRecommendation = useCopStore((s) => s.dismissRecommendation)
 
   if (!selectedIncident || recommendations.length === 0) return null
 
@@ -35,7 +36,7 @@ export function RecommendationsPanel() {
               {rec.is_applied ? (
                 <CheckCircle className="w-3 h-3 text-green-500 shrink-0" />
               ) : (
-                <button className="text-text-secondary hover:text-text-primary" aria-label="Descartar recomendación">
+                <button onClick={() => dismissRecommendation(rec.id)} className="text-text-secondary hover:text-text-primary" aria-label="Descartar recomendación">
                   <XCircle className="w-3 h-3" />
                 </button>
               )}

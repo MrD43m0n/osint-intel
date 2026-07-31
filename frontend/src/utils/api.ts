@@ -56,10 +56,10 @@ class ApiClient {
     return useAuthStore.getState().token
   }
 
-  private getHeaders(headers?: Record<string, string>): Record<string, string> {
+  private getHeaders(headers?: Record<string, string>, isFormData = false): Record<string, string> {
     const token = this.getToken()
     return {
-      "Content-Type": "application/json",
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...headers,
     }
@@ -94,23 +94,24 @@ class ApiClient {
     const url = `${this.baseURL}${path}`
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), options?.timeout ?? DEFAULT_TIMEOUT)
+    const isFormData = typeof FormData !== "undefined" && body instanceof FormData
 
     try {
       let res = await fetch(url, {
         method,
-        headers: this.getHeaders(options?.headers),
-        body: body ? JSON.stringify(body) : undefined,
+        headers: this.getHeaders(options?.headers, isFormData),
+        body: body ? (isFormData ? (body as FormData) : JSON.stringify(body)) : undefined,
         signal: controller.signal,
       })
 
       if (res.status === 401 && useAuthStore.getState().refreshToken) {
         const refreshed = await useAuthStore.getState().refreshAuth()
         if (refreshed) {
-          const newHeaders = this.getHeaders(options?.headers)
+          const newHeaders = this.getHeaders(options?.headers, isFormData)
           res = await fetch(url, {
             method,
             headers: newHeaders,
-            body: body ? JSON.stringify(body) : undefined,
+            body: body ? (isFormData ? (body as FormData) : JSON.stringify(body)) : undefined,
             signal: controller.signal,
           })
         } else {

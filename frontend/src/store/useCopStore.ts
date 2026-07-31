@@ -48,6 +48,7 @@ interface CopState {
   fetchRouteImpacts: () => Promise<void>
   fetchTimeline: () => Promise<void>
   fetchRecommendations: (incidentId: string) => Promise<void>
+  dismissRecommendation: (recommendationId: string) => Promise<void>
   fetchIncidentDetail: (incidentId: string) => Promise<void>
   createIncident: (data: Partial<CopIncident>) => Promise<void>
   confirmIncident: (incidentId: string) => Promise<void>
@@ -193,7 +194,7 @@ export const useCopStore = create<CopState>((set, get) => ({
 
   fetchTimeline: async () => {
     try {
-      const timeline = await c2Service.getTimeline("")
+      const timeline = await c2Service.getGlobalTimeline()
       set({ timeline: timeline as { id: string; action: string; description?: string; created_at: string; operator?: string }[] })
     } catch { /* ignore */ }
   },
@@ -202,6 +203,17 @@ export const useCopStore = create<CopState>((set, get) => ({
     try {
       const recommendations = await c2Service.getRecommendations(incidentId)
       set({ recommendations })
+    } catch { /* ignore */ }
+  },
+
+  dismissRecommendation: async (recommendationId: string) => {
+    try {
+      await c2Service.dismissRecommendation(recommendationId)
+      const { selectedIncident } = get()
+      if (selectedIncident) {
+        const recommendations = await c2Service.getRecommendations(selectedIncident.id)
+        set({ recommendations })
+      }
     } catch { /* ignore */ }
   },
 
