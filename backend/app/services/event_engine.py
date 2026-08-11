@@ -91,9 +91,9 @@ def process_event(
                 existing.source_diversity = max(existing.source_diversity or 1, 2)
 
             existing = apply_spike(db, existing)
-            score = calculate_risk(existing)
-            existing.risk_score = score
-            existing.risk_level = classify_risk(score)
+            risk_result = calculate_risk(existing)
+            existing.risk_score = risk_result["score"]
+            existing.risk_level = classify_risk(risk_result["score"])
             generate_alert_if_needed(db, existing)
 
             db.commit()
@@ -125,9 +125,9 @@ def process_event(
         db.flush()
 
         new_event = apply_spike(db, new_event)
-        score = calculate_risk(new_event)
-        new_event.risk_score = score
-        new_event.risk_level = classify_risk(score)
+        risk_result = calculate_risk(new_event)
+        new_event.risk_score = risk_result["score"]
+        new_event.risk_level = classify_risk(risk_result["score"])
         generate_alert_if_needed(db, new_event)
 
         db.commit()

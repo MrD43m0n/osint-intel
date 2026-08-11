@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useCopStore } from "../../store/useCopStore"
 import { useWebSocketStore } from "../../store/useWebSocketStore"
+import { useAuthStore } from "../../store/useAuthStore"
+import { ResizeHandle } from "../cop/ResizeHandle"
 import { CopMap } from "../cop/CopMap"
 import { LayerControlPanel } from "../cop/LayerControlPanel"
 import { IncidentDetailDrawer } from "../cop/IncidentDetailDrawer"
@@ -27,6 +29,40 @@ export function CopPage() {
   const [showAssetManager, setShowAssetManager] = useState(false)
   const [editAsset, setEditAsset] = useState<CopCriticalAsset | null>(null)
 
+  const layoutKey = useCallback(
+    () => `cop-layout-${useAuthStore.getState().user?.username ?? "anon"}`,
+    []
+  )
+  const loadLayout = useCallback(
+    (key: string, fallback: number): number => {
+      try {
+        const raw = localStorage.getItem(layoutKey())
+        if (!raw) return fallback
+        const v = JSON.parse(raw)[key]
+        return typeof v === "number" && v > 0 ? v : fallback
+      } catch {
+        return fallback
+      }
+    },
+    [layoutKey]
+  )
+
+  const [leftWidth, setLeftWidth] = useState(() => loadLayout("leftWidth", 224))
+  const [rightWidth, setRightWidth] = useState(() => loadLayout("rightWidth", 320))
+  const [mapHeight, setMapHeight] = useState(() =>
+    loadLayout("mapHeight", Math.round(window.innerHeight * 0.55) || 440)
+  )
+
+  useEffect(() => {
+    const key = layoutKey()
+    const value = { leftWidth, rightWidth, mapHeight }
+    try {
+      localStorage.setItem(key, JSON.stringify(value))
+    } catch {
+      // storage unavailable — ignore
+    }
+  }, [leftWidth, rightWidth, mapHeight, layoutKey])
+
   useEffect(() => {
     fetchAll()
     wsConnect()
@@ -38,8 +74,6 @@ export function CopPage() {
       wsDisconnect()
     }
   }, [])
-
-  const mapHeight = isFullscreen ? "calc(100vh - 0px)" : undefined
 
   const rightPanelContent = () => {
     if (!selectedIncident) {
@@ -61,6 +95,10 @@ export function CopPage() {
         return <IncidentDetailDrawer />
     }
   }
+
+  const rightPanelScrollHeight = isFullscreen
+    ? "calc(100vh - 180px)"
+    : `calc(${mapHeight}px + 20px)`
 
   return (
     <div className={isFullscreen ? "fixed inset-0 z-50 bg-bg-primary flex flex-col" : "flex flex-col gap-2 pb-4"}>
@@ -88,7 +126,7 @@ export function CopPage() {
       <CopToolbar onToggleFullscreen={() => setIsFullscreen(!isFullscreen)} isFullscreen={isFullscreen} />
 
       <div className="flex gap-2">
-        <div className="w-56 shrink-0 space-y-2">
+        <div className="shrink-0 space-y-2" style={{ width: leftWidth }}>
           <LayerControlPanel />
           <button
             onClick={() => { setEditAsset(null); setShowAssetManager(true) }}
@@ -98,10 +136,30 @@ export function CopPage() {
           </button>
         </div>
 
+        <ResizeHandle
+          direction="vertical"
+          initialSize={leftWidth}
+          onResize={setLeftWidth}
+          min={160}
+          max={420}
+        />
+
         <div className="flex-1 flex flex-col gap-2 min-w-0">
-          <div className="rounded-xl overflow-hidden border border-border relative" style={{ height: mapHeight || '55vh', isolation: 'isolate' }}>
+          <div
+            className="rounded-xl overflow-hidden border border-border relative"
+            style={{ height: isFullscreen ? "calc(100vh - 0px)" : mapHeight, isolation: "isolate" }}
+          >
             <CopMap incidents={incidents} onEditAsset={(a) => { setEditAsset(a); setShowAssetManager(true) }} />
           </div>
+          {!isFullscreen && (
+            <ResizeHandle
+              direction="horizontal"
+              initialSize={mapHeight}
+              onResize={setMapHeight}
+              min={220}
+              max={Math.max(320, window.innerHeight - 240)}
+            />
+          )}
           {!isFullscreen && <TimelinePanel />}
           {!isFullscreen && <ResourcesPanel />}
         </div>
@@ -112,7 +170,15 @@ export function CopPage() {
           initialEditAsset={editAsset}
         />
 
-        <div className="w-80 shrink-0 space-y-2">
+        <ResizeHandle
+          direction="vertical"
+          initialSize={rightWidth}
+          onResize={setRightWidth}
+          min={260}
+          max={560}
+        />
+
+        <div className="shrink-0 space-y-2" style={{ width: rightWidth }}>
           {selectedIncident && (
             <div className="flex gap-1 bg-card-primary p-1 rounded-lg border border-border">
               {(["detail", "risk", "decisions", "correlation"] as const).map((tab) => (
@@ -131,7 +197,7 @@ export function CopPage() {
               ))}
             </div>
           )}
-          <div className="max-h-[calc(55vh+20px)] overflow-y-auto">
+          <div className="overflow-y-auto" style={{ maxHeight: rightPanelScrollHeight }}>
             {rightPanelContent()}
           </div>
         </div>
