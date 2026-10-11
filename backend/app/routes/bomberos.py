@@ -3,10 +3,14 @@ from fastapi import APIRouter, Query, Depends
 from typing import Optional
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.core.redis_cache import cache
 from app.services import bomberos_service
 from app.services.external_event_service import upsert_event, get_events
 
 router = APIRouter(prefix="/bomberos", tags=["Bomberos"])
+
+CACHE_TTL = 300
+SCRAPE_LOCK_TIMEOUT = 90
 
 
 @router.get("/incidents")
@@ -16,12 +20,21 @@ def list_incidents(
     min_coords: bool = Query(True),
     desde: Optional[str] = Query(None, description="YYYY-MM-DD"),
     hasta: Optional[str] = Query(None, description="YYYY-MM-DD"),
+    refresh: bool = Query(False, description="Force refresh bypassing cache"),
     db: Session = Depends(get_db),
 ):
-    try:
-        all_incidents = bomberos_service.fetch_incidents(criterio or "")
-    except Exception:
-        all_incidents = []
+    cache_key = "ext:bomberos" if not criterio else f"ext:bomberos:{criterio}"
+
+    def scrape():
+        try:
+            return bomberos_service.fetch_incidents(criterio or "")
+        except Exception:
+            return []
+
+    all_incidents, was_cached = cache.cached_json(
+        cache_key, CACHE_TTL, scrape, force=refresh
+    )
+    all_incidents = all_incidents or []
 
     if all_incidents:
         try:
@@ -82,6 +95,8 @@ def list_incidents(
         "incidents": filtered[:limit],
         "total": len(filtered),
         "total_raw": len(all_incidents),
+        "cached": was_cached,
+        "cache_age_seconds": CACHE_TTL if was_cached else 0,
     }
 
 

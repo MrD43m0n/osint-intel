@@ -7,13 +7,16 @@ from sqlalchemy import func, or_
 from app.models.cop import (
     Incident, IncidentUpdate, DecisionRecommendation,
     OwnUnit, CriticalAsset, Geofence, RouteImpact, CopSnapshot,
-    OperationalLayer, LayerItem,
+    OperationalLayer, LayerItem, OperationalTask,
 )
 from app.schemas.cop import (
     IncidentCreate, IncidentUpdateSchema, OwnUnitCreate, OwnUnitUpdate, GeofenceCreate, GeofenceUpdate,
     OperationalLayerCreate, OperationalLayerUpdate,
     LayerItemCreate, LayerItemUpdate,
     CriticalAssetCreate, CriticalAssetUpdate,
+    OperationalTaskCreate, OperationalTaskUpdate,
+    RouteImpactCreate, RouteImpactUpdate,
+    RecommendationCreate, RecommendationUpdate,
 )
 from app.services.websocket_manager import ws_manager
 
@@ -177,7 +180,7 @@ def list_incidents(
     time_range: Optional[str] = None,
     min_severity: Optional[str] = None,
 ):
-    query = db.query(Incident)
+    query = db.query(Incident).filter(Incident.deleted_at.is_(None))
 
     if incident_type:
         query = query.filter(Incident.incident_type == incident_type)
@@ -215,6 +218,7 @@ def list_incidents(
 
 def get_incident_detail(incident_id: uuid.UUID, db: Session) -> Optional[Incident]:
     return db.query(Incident).filter(Incident.id == incident_id).first()
+
 
 def create_incident(data: IncidentCreate, operator: Optional[str], db: Session) -> Incident:
     incident = Incident(
@@ -273,13 +277,35 @@ def discard_incident(incident_id: uuid.UUID, operator: Optional[str], db: Sessio
     return incident
 
 def delete_incident(incident_id: uuid.UUID, db: Session) -> bool:
+    # Borrado logico: antes hacia db.delete() y las ON DELETE CASCADE de
+    # cop_incident_updates / evidence / sources se llevaban el historial
+    # auditable del incidente. Ahora solo se marca deleted_at y queda
+    # restaurable con restore_incident().
     incident = db.query(Incident).filter(Incident.id == incident_id).first()
     if not incident:
         return False
-    db.delete(incident)
+    incident.deleted_at = utcnow()
     db.commit()
     _broadcast_ws("incident_deleted", {"id": str(incident_id)})
     return True
+
+def restore_incident(incident_id: uuid.UUID, db: Session) -> Optional[Incident]:
+    incident = db.query(Incident).filter(Incident.id == incident_id).first()
+    if not incident:
+        return None
+    incident.deleted_at = None
+    db.commit()
+    _broadcast_ws("incident_restored", {"id": str(incident_id)})
+    return incident
+
+def list_deleted_incidents(db: Session, limit: int = 100) -> list:
+    return (
+        db.query(Incident)
+        .filter(Incident.deleted_at.isnot(None))
+        .order_by(Incident.deleted_at.desc())
+        .limit(limit)
+        .all()
+    )
 
 def close_incident(incident_id: uuid.UUID, operator: Optional[str], db: Session) -> Optional[Incident]:
     incident = db.query(Incident).filter(Incident.id == incident_id).first()
@@ -415,8 +441,10 @@ def _seed_default_layers(db: Session):
             db.add(OperationalLayer(id=layer_id, name=name, description=desc, category=category, icon=icon, enabled_by_default=enabled, order=order, source_endpoint=endpoint, render_type=render_type, style_config=style_config))
     db.commit()
 
-def list_own_units(db: Session, unit_type: Optional[str] = None, status: Optional[str] = None) -> list:
+def list_own_units(db: Session, unit_type: Optional[str] = None, status: Optional[str] = None, include_deleted: bool = False) -> list:
     query = db.query(OwnUnit)
+    if not include_deleted:
+        query = query.filter(OwnUnit.deleted_at.is_(None))
     if unit_type:
         query = query.filter(OwnUnit.unit_type == unit_type)
     if status:
@@ -434,20 +462,171 @@ def update_own_unit(unit_id: uuid.UUID, data: OwnUnitUpdate, db: Session) -> Opt
     unit = db.query(OwnUnit).filter(OwnUnit.id == unit_id).first()
     if not unit:
         return None
-    for field, value in data.model_dump(exclude_none=True).items():
+    fields = data.model_dump(exclude_none=True)
+    for field, value in fields.items():
         setattr(unit, field, value)
-    if data.last_communication is None and any(field in ("status", "lat", "lng") for field in data.model_dump(exclude_none=True).keys()):
+    if data.last_communication is None and any(f in ("status", "lat", "lng") for f in fields):
         unit.last_communication = utcnow()
     db.commit()
     _broadcast_ws("resource_updated", {"id": str(unit.id), "status": unit.status})
     return unit
 
-def get_recommendations(incident_id: uuid.UUID, db: Session) -> list[DecisionRecommendation]:
-    return db.query(DecisionRecommendation).filter(
+def delete_own_unit(unit_id: uuid.UUID, db: Session) -> bool:
+    unit = db.query(OwnUnit).filter(OwnUnit.id == unit_id).first()
+    if not unit:
+        return False
+    unit.deleted_at = utcnow()
+    db.commit()
+    _broadcast_ws("resource_deleted", {"id": str(unit.id)})
+    return True
+
+def restore_own_unit(unit_id: uuid.UUID, db: Session) -> Optional[OwnUnit]:
+    unit = db.query(OwnUnit).filter(OwnUnit.id == unit_id).first()
+    if not unit:
+        return None
+    unit.deleted_at = None
+    db.commit()
+    _broadcast_ws("resource_updated", {"id": str(unit.id), "status": unit.status})
+    return unit
+
+def list_operational_tasks(
+    db: Session,
+    incident_id: Optional[str] = None,
+    status: Optional[str] = None,
+    priority: Optional[str] = None,
+    include_deleted: bool = False,
+) -> list:
+    query = db.query(OperationalTask)
+    if not include_deleted:
+        query = query.filter(OperationalTask.deleted_at.is_(None))
+    if incident_id:
+        query = query.filter(OperationalTask.incident_id == str(incident_id))
+    if status:
+        query = query.filter(OperationalTask.status == status)
+    if priority:
+        query = query.filter(OperationalTask.priority == priority)
+    return query.order_by(OperationalTask.created_at.desc()).limit(500).all()
+
+def _sync_unit_status(db: Session, assigned_to: Optional[str], status: str) -> None:
+    if not assigned_to:
+        return
+    unit = db.query(OwnUnit).filter(
+        (OwnUnit.call_sign == assigned_to) | (OwnUnit.name == assigned_to)
+    ).first()
+    if unit:
+        unit.status = status
+        unit.last_communication = utcnow()
+
+def create_operational_task(data: OperationalTaskCreate, db: Session) -> OperationalTask:
+    task = OperationalTask(id=uuid.uuid4(), **data.model_dump())
+    db.add(task)
+    if data.assigned_to and data.status == "pendiente":
+        _sync_unit_status(db, data.assigned_to, "asignado")
+    db.commit()
+    _broadcast_ws("task_created", {"id": str(task.id), "title": task.title})
+    return task
+
+def update_operational_task(task_id: uuid.UUID, data: OperationalTaskUpdate, db: Session) -> Optional[OperationalTask]:
+    task = db.query(OperationalTask).filter(OperationalTask.id == task_id).first()
+    if not task:
+        return None
+    previous_assignee = task.assigned_to
+    for field, value in data.model_dump(exclude_none=True).items():
+        setattr(task, field, value)
+    if task.status in ("completada", "cancelada") and not task.completed_at:
+        task.completed_at = utcnow()
+    if task.status in ("completada", "cancelada"):
+        _sync_unit_status(db, task.assigned_to, "disponible")
+    elif task.assigned_to and task.status == "pendiente":
+        _sync_unit_status(db, task.assigned_to, "asignado")
+    if data.assigned_to and data.assigned_to != previous_assignee:
+        _sync_unit_status(db, previous_assignee, "disponible")
+    db.commit()
+    _broadcast_ws("task_updated", {"id": str(task.id), "status": task.status})
+    return task
+
+def delete_operational_task(task_id: uuid.UUID, db: Session) -> bool:
+    task = db.query(OperationalTask).filter(OperationalTask.id == task_id).first()
+    if not task:
+        return False
+    task.deleted_at = utcnow()
+    db.commit()
+    _broadcast_ws("task_deleted", {"id": str(task.id)})
+    return True
+
+def restore_operational_task(task_id: uuid.UUID, db: Session) -> Optional[OperationalTask]:
+    task = db.query(OperationalTask).filter(OperationalTask.id == task_id).first()
+    if not task:
+        return None
+    task.deleted_at = None
+    db.commit()
+    _broadcast_ws("task_updated", {"id": str(task.id), "status": task.status})
+    return task
+
+def list_recommendations(
+    db: Session,
+    incident_id: Optional[uuid.UUID] = None,
+    include_deleted: bool = False,
+    limit: int = 200,
+) -> list[DecisionRecommendation]:
+    query = db.query(DecisionRecommendation)
+    if incident_id is not None:
+        query = query.filter(DecisionRecommendation.incident_id == incident_id)
+    if not include_deleted:
+        query = query.filter(DecisionRecommendation.deleted_at.is_(None))
+    return query.order_by(DecisionRecommendation.created_at.desc()).limit(limit).all()
+
+
+def get_recommendations(incident_id: uuid.UUID, db: Session, include_deleted: bool = False) -> list[DecisionRecommendation]:
+    query = db.query(DecisionRecommendation).filter(
         DecisionRecommendation.incident_id == incident_id
-    ).order_by(
+    )
+    if not include_deleted:
+        query = query.filter(DecisionRecommendation.deleted_at.is_(None))
+    return query.order_by(
         func.array_position(["alta", "media", "baja"], DecisionRecommendation.priority)
     ).limit(50).all()
+
+def create_recommendation(data: RecommendationCreate, db: Session) -> DecisionRecommendation:
+    rec = DecisionRecommendation(id=uuid.uuid4(), **data.model_dump())
+    db.add(rec)
+    db.commit()
+    _broadcast_ws("recommendation_created", {"id": str(rec.id)})
+    return rec
+
+def update_recommendation(recommendation_id: uuid.UUID, data: RecommendationUpdate, db: Session) -> Optional[DecisionRecommendation]:
+    rec = db.query(DecisionRecommendation).filter(
+        DecisionRecommendation.id == recommendation_id
+    ).first()
+    if not rec:
+        return None
+    for field, value in data.model_dump(exclude_none=True).items():
+        setattr(rec, field, value)
+    db.commit()
+    _broadcast_ws("recommendation_updated", {"id": str(rec.id)})
+    return rec
+
+def delete_recommendation(recommendation_id: uuid.UUID, db: Session) -> bool:
+    rec = db.query(DecisionRecommendation).filter(
+        DecisionRecommendation.id == recommendation_id
+    ).first()
+    if not rec:
+        return False
+    rec.deleted_at = utcnow()
+    db.commit()
+    _broadcast_ws("recommendation_deleted", {"id": str(rec.id)})
+    return True
+
+def restore_recommendation(recommendation_id: uuid.UUID, db: Session) -> Optional[DecisionRecommendation]:
+    rec = db.query(DecisionRecommendation).filter(
+        DecisionRecommendation.id == recommendation_id
+    ).first()
+    if not rec:
+        return None
+    rec.deleted_at = None
+    db.commit()
+    _broadcast_ws("recommendation_updated", {"id": str(rec.id)})
+    return rec
 
 def dismiss_recommendation(recommendation_id: uuid.UUID, username: str, db: Session) -> Optional[DecisionRecommendation]:
     rec = db.query(DecisionRecommendation).filter(
@@ -463,7 +642,7 @@ def dismiss_recommendation(recommendation_id: uuid.UUID, username: str, db: Sess
     return rec
 
 def list_critical_assets(db: Session, asset_type: Optional[str] = None, region: Optional[str] = None) -> list:
-    query = db.query(CriticalAsset)
+    query = db.query(CriticalAsset).filter(CriticalAsset.deleted_at.is_(None))
     if asset_type:
         query = query.filter(CriticalAsset.asset_type == asset_type)
     if region:
@@ -491,9 +670,17 @@ def delete_critical_asset(asset_id: uuid.UUID, db: Session) -> bool:
     asset = db.query(CriticalAsset).filter(CriticalAsset.id == asset_id).first()
     if not asset:
         return False
-    db.delete(asset)
+    asset.deleted_at = utcnow()
     db.commit()
     return True
+
+def restore_critical_asset(asset_id: uuid.UUID, db: Session) -> Optional[CriticalAsset]:
+    asset = db.query(CriticalAsset).filter(CriticalAsset.id == asset_id).first()
+    if not asset:
+        return None
+    asset.deleted_at = None
+    db.commit()
+    return asset
 
 def list_geofences(db: Session, geofence_type: Optional[str] = None, is_active: Optional[bool] = None) -> list:
     query = db.query(Geofence)
@@ -537,13 +724,50 @@ def get_timeline(db: Session, incident_id: Optional[uuid.UUID] = None, limit: in
         query = query.filter(IncidentUpdate.incident_id == incident_id)
     return query.limit(limit).all()
 
-def get_route_impacts(db: Session, impact_level: Optional[str] = None) -> list[RouteImpact]:
+def get_route_impacts(db: Session, impact_level: Optional[str] = None, include_deleted: bool = False) -> list[RouteImpact]:
     query = db.query(RouteImpact)
+    if not include_deleted:
+        query = query.filter(RouteImpact.deleted_at.is_(None))
     if impact_level:
         query = query.filter(RouteImpact.impact_level == impact_level)
     return query.order_by(
         func.array_position(["alto", "medio", "bajo", "sin_impacto"], RouteImpact.impact_level)
     ).limit(500).all()
+
+def create_route_impact(data: RouteImpactCreate, db: Session) -> RouteImpact:
+    impact = RouteImpact(id=uuid.uuid4(), **data.model_dump())
+    db.add(impact)
+    db.commit()
+    _broadcast_ws("route_impact_created", {"id": str(impact.id)})
+    return impact
+
+def update_route_impact(impact_id: uuid.UUID, data: RouteImpactUpdate, db: Session) -> Optional[RouteImpact]:
+    impact = db.query(RouteImpact).filter(RouteImpact.id == impact_id).first()
+    if not impact:
+        return None
+    for field, value in data.model_dump(exclude_none=True).items():
+        setattr(impact, field, value)
+    db.commit()
+    _broadcast_ws("route_impact_updated", {"id": str(impact.id)})
+    return impact
+
+def delete_route_impact(impact_id: uuid.UUID, db: Session) -> bool:
+    impact = db.query(RouteImpact).filter(RouteImpact.id == impact_id).first()
+    if not impact:
+        return False
+    impact.deleted_at = utcnow()
+    db.commit()
+    _broadcast_ws("route_impact_deleted", {"id": str(impact.id)})
+    return True
+
+def restore_route_impact(impact_id: uuid.UUID, db: Session) -> Optional[RouteImpact]:
+    impact = db.query(RouteImpact).filter(RouteImpact.id == impact_id).first()
+    if not impact:
+        return None
+    impact.deleted_at = None
+    db.commit()
+    _broadcast_ws("route_impact_updated", {"id": str(impact.id)})
+    return impact
 
 def take_snapshot(db: Session) -> CopSnapshot:
     kpis = get_cop_kpis(db)

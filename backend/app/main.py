@@ -16,7 +16,7 @@ logger = get_logger(__name__)
 
 from app.models import raw_item, event, alert, user, audit_log, cop, sitrep  # noqa: F401, E402
 
-from app.routes import raw_items, health, nlp, events, alerts, kpis, activity, event_types, sources, entities, auth, users, audit, datacrim, bomberos, sutran, sismos, cnat, noticias, militares, dashboard, mapa, cop as cop_router, sitrep as sitrep_router, c2_enhanced, ml, files, admin, ai  # noqa: E402
+from app.routes import raw_items, health, nlp, events, alerts, kpis, activity, event_types, sources, entities, auth, users, audit, datacrim, bomberos, sutran, sismos, cnat, noticias, militares, dashboard, mapa, cop as cop_router, sitrep as sitrep_router, c2_enhanced, ml, files, admin, ai, tiles  # noqa: E402
 from app.services.websocket_manager import ws_manager  # noqa: E402
 from app.core.auth import decode_token  # noqa: E402
 from app.core.ws_auth import authenticate_ws  # noqa: E402
@@ -175,6 +175,7 @@ app.include_router(health.router)
 app.include_router(raw_items.router)
 app.include_router(nlp.router)
 app.include_router(events.router)
+app.include_router(tiles.router)
 app.include_router(alerts.router)
 app.include_router(kpis.router)
 app.include_router(activity.router)

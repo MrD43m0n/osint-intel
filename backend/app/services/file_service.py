@@ -107,10 +107,12 @@ def delete_file(file_id: str, db: Session) -> bool:
     return True
 
 
-def get_file_path(file_id: str, db: Session) -> str | None:
+def get_file_path(file_id: str, db: Session, variant: str | None = None) -> str | None:
     db_file = db.query(UploadedFile).filter(UploadedFile.id == file_id).first()
     if not db_file:
         return None
+    if variant == "thumb" and db_file.thumbnail_path:
+        return db_file.thumbnail_path
     return db_file.storage_path
 
 

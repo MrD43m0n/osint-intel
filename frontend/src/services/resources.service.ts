@@ -16,13 +16,17 @@ export interface Resource {
   equipment: string[]
   assigned_incident_id?: string
   last_communication?: string
+  created_at?: string
+  updated_at?: string
+  deleted_at?: string | null
 }
 
 export const resourcesService = {
-  list: (params?: { status?: string; unit_type?: string }) => {
+  list: (params?: { status?: string; unit_type?: string; include_deleted?: boolean }) => {
     const qs = new URLSearchParams()
     if (params?.status) qs.set("status", params.status)
     if (params?.unit_type) qs.set("unit_type", params.unit_type)
+    if (params?.include_deleted) qs.set("include_deleted", "true")
     return api.get<Resource[]>(`/c2/resources${qs.toString() ? `?${qs}` : ""}`)
   },
 
@@ -30,6 +34,10 @@ export const resourcesService = {
 
   update: (id: string, data: Partial<Resource>) =>
     api.patch<Resource>(`/c2/resources/${id}`, data),
+
+  remove: (id: string) => api.delete<void>(`/c2/resources/${id}`),
+
+  restore: (id: string) => api.post<Resource>(`/c2/resources/${id}/restore`),
 
   assign: (resourceId: string, incidentId: string) =>
     api.post<{ ok: boolean }>(`/c2/resources/${resourceId}/assign?incident_id=${incidentId}`),

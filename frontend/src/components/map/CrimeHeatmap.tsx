@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react"
-import { MapContainer, TileLayer, useMap } from "react-leaflet"
+import { MapContainer, useMap } from "react-leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
+import { MAP_PERF } from "./mapPerf"
+import { BaseTiles } from "./BaseTiles"
 import "leaflet.heat"
 import type { CrimePoint } from "../../types/datacrim"
 
@@ -51,6 +53,7 @@ function HeatmapLayer({ points }: { points: CrimePoint[] }) {
 }
 
 export function CrimeHeatmap({ points, total, containerClassName = "h-[70vh]" }: CrimeHeatmapProps) {
+
   return (
     <div className={`bg-card-primary border border-border rounded-2xl overflow-hidden ${containerClassName}`}>
       <div className="p-4 border-b border-border flex items-center justify-between">
@@ -76,16 +79,14 @@ export function CrimeHeatmap({ points, total, containerClassName = "h-[70vh]" }:
 
       <div className="h-full">
         <MapContainer
+        {...MAP_PERF}
           center={[-12.05, -75.5]}
           zoom={6}
           className="w-full h-full"
           zoomControl={true}
           scrollWheelZoom={true}
         >
-          <TileLayer
-            url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-            attribution='&copy; <a href="https://www.openstreetmap.org/">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>'
-          />
+          <BaseTiles />
           <HeatmapLayer points={points} />
         </MapContainer>
       </div>

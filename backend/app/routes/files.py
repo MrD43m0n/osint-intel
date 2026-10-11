@@ -10,7 +10,7 @@ from app.core.database import get_db
 from app.core.auth import get_current_user
 from app.models.user import User
 from app.models.file import UploadedFile
-from app.schemas.file import FileOut, FileListResponse
+from app.schemas.file import FileOut, FileListResponse  # noqa: F401
 from app.services import file_service
 
 logger = logging.getLogger(__name__)
@@ -27,13 +27,14 @@ def upload_file(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return file_service.save_file(
+    db_file = file_service.save_file(
         file, db,
         user_id=current_user.id,
         incident_id=incident_id,
         event_id=event_id,
         description=description,
     )
+    return FileOut.from_orm_file(db_file)
 
 
 @router.get("", response_model=FileListResponse)
@@ -45,7 +46,7 @@ def list_files(
     db: Session = Depends(get_db),
 ):
     files, total = file_service.list_files(db, incident_id=incident_id, event_id=event_id, skip=skip, limit=limit)
-    return {"files": files, "total": total}
+    return {"files": [FileOut.from_orm_file(f) for f in files], "total": total}
 
 
 @router.get("/{file_id}", response_model=FileOut)
@@ -54,12 +55,12 @@ def get_file(file_id: str, db: Session = Depends(get_db)):
     if not db_file:
         from fastapi import HTTPException
         raise HTTPException(404, "Archivo no encontrado")
-    return db_file
+    return FileOut.from_orm_file(db_file)
 
 
 @router.get("/{file_id}/download")
-def download_file(file_id: str, db: Session = Depends(get_db)):
-    path = file_service.get_file_path(file_id, db)
+def download_file(file_id: str, variant: Optional[str] = Query(None), db: Session = Depends(get_db)):
+    path = file_service.get_file_path(file_id, db, variant=variant)
     if not path or not os.path.isfile(path):
         from fastapi import HTTPException
         raise HTTPException(404, "Archivo no encontrado en disco")

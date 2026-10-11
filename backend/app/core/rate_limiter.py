@@ -129,9 +129,19 @@ EXTERNAL_DATA_PREFIXES = (
     "/sutran/", "/noticias/", "/militares/",
 )
 
+# Rutas exentas del limite global. /tiles/ va acá porque una sola vista de
+# mapa pide 16-30 tiles y el usuario no puede hacer nada al respecto; ademas
+# se sirven desde el cache en disco, no tocan la base de datos. Sin esta
+# exencion el mapa devolvia 429 a los ~60 requests por minuto y los distritos
+# aparecian en blanco.
+EXEMPT_PREFIXES = ("/tiles/",)
+
 
 async def rate_limit_middleware(request: Request, call_next):
     path = request.url.path
+
+    if any(path.startswith(p) for p in EXEMPT_PREFIXES):
+        return await call_next(request)
 
     if path.startswith("/auth/login"):
         limit = "login"

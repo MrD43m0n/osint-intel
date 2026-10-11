@@ -127,5 +127,55 @@ class RedisCache:
             logger.warning("Redis get_entity_events failed: %s", e)
             return set()
 
+    def get_json(self, key: str):
+        if not self._available:
+            return None
+        try:
+            data = self.client.get(key)
+            return json.loads(data) if data else None
+        except Exception as e:
+            logger.warning("Redis get_json failed for %s: %s", key, e)
+            return None
+
+    def set_json(self, key: str, value, ttl: int = 300):
+        if not self._available:
+            return
+        try:
+            self.client.setex(key, ttl, json.dumps(value, default=str))
+        except Exception as e:
+            logger.warning("Redis set_json failed for %s: %s", key, e)
+
+    def cached_json(self, key: str, ttl: int, producer, force: bool = False):
+        """Return cached JSON, else build it via producer() and store it.
+
+        Uses a lock so concurrent misses don't all hit the slow upstream.
+        """
+        if not force:
+            hit = self.get_json(key)
+            if hit is not None:
+                return hit, True
+
+        lock_key = f"{key}:lock"
+        lock_acquired = False
+        if self._available:
+            try:
+                lock_acquired = self.client.set(lock_key, "1", nx=True, ex=60) is True
+            except Exception as e:
+                logger.warning("Redis lock failed for %s: %s", key, e)
+
+        if not lock_acquired:
+            hit = self.get_json(key)
+            if hit is not None:
+                return hit, True
+
+        value = producer()
+        self.set_json(key, value, ttl)
+        if lock_acquired and self._available:
+            try:
+                self.client.delete(lock_key)
+            except Exception:
+                pass
+        return value, False
+
 
 cache = RedisCache()

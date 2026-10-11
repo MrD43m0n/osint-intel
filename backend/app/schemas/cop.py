@@ -219,6 +219,9 @@ class OwnUnitCreate(BaseModel):
     equipment: list[str] = []
 
 class OwnUnitUpdate(BaseModel):
+    unit_type: Optional[str] = None
+    name: Optional[str] = None
+    call_sign: Optional[str] = None
     status: Optional[str] = None
     lat: Optional[float] = None
     lng: Optional[float] = None
@@ -228,6 +231,8 @@ class OwnUnitUpdate(BaseModel):
     distance_km: Optional[float] = None
     operator_name: Optional[str] = None
     operator_contact: Optional[str] = None
+    capacity: Optional[str] = None
+    equipment: Optional[list[str]] = None
     last_communication: Optional[datetime] = None
 
 class OwnUnitOut(BaseModel):
@@ -247,9 +252,113 @@ class OwnUnitOut(BaseModel):
     capacity: Optional[str] = None
     equipment: list[Any] = []
     last_communication: Optional[datetime] = None
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+    deleted_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
+
+class OperationalTaskCreate(BaseModel):
+    incident_id: str
+    unit_id: Optional[uuid.UUID] = None
+    title: str
+    description: Optional[str] = None
+    priority: str = "media"
+    status: str = "pendiente"
+    assigned_to: Optional[str] = None
+    created_by: Optional[str] = None
+    due_at: Optional[datetime] = None
+
+class OperationalTaskUpdate(BaseModel):
+    incident_id: Optional[str] = None
+    unit_id: Optional[uuid.UUID] = None
+    title: Optional[str] = None
+    description: Optional[str] = None
+    priority: Optional[str] = None
+    status: Optional[str] = None
+    assigned_to: Optional[str] = None
+    due_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+
+class OperationalTaskOut(BaseModel):
+    id: uuid.UUID
+    incident_id: str
+    unit_id: Optional[uuid.UUID] = None
+    title: str
+    description: Optional[str] = None
+    priority: str
+    status: str
+    assigned_to: Optional[str] = None
+    created_by: Optional[str] = None
+    due_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+    deleted_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+class RouteImpactCreate(BaseModel):
+    incident_id: Optional[uuid.UUID] = None
+    route_name: str
+    route_type: str = "carretera"
+    impact_level: str = "bajo"
+    description: Optional[str] = None
+    affected_from: Optional[str] = None
+    affected_to: Optional[str] = None
+    alternative_route: Optional[str] = None
+    geometry: Optional[str] = None
+
+class RouteImpactUpdate(BaseModel):
+    incident_id: Optional[uuid.UUID] = None
+    route_name: Optional[str] = None
+    route_type: Optional[str] = None
+    impact_level: Optional[str] = None
+    description: Optional[str] = None
+    affected_from: Optional[str] = None
+    affected_to: Optional[str] = None
+    alternative_route: Optional[str] = None
+    geometry: Optional[str] = None
+
+class RouteImpactOut(BaseModel):
+    id: uuid.UUID
+    incident_id: Optional[uuid.UUID] = None
+    route_name: str
+    route_type: str
+    impact_level: str
+    description: Optional[str] = None
+    affected_from: Optional[str] = None
+    affected_to: Optional[str] = None
+    alternative_route: Optional[str] = None
+    geometry: Optional[str] = None
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+    deleted_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+class RecommendationCreate(BaseModel):
+    incident_id: uuid.UUID
+    trigger_type: str
+    title: str
+    description: Optional[str] = None
+    priority: str = "media"
+    is_applied: bool = False
+    applied_by: Optional[str] = None
+    applied_at: Optional[datetime] = None
+
+class RecommendationUpdate(BaseModel):
+    incident_id: Optional[uuid.UUID] = None
+    trigger_type: Optional[str] = None
+    title: Optional[str] = None
+    description: Optional[str] = None
+    priority: Optional[str] = None
+    is_applied: Optional[bool] = None
+    applied_by: Optional[str] = None
+    applied_at: Optional[datetime] = None
 
 class DecisionRecommendationOut(BaseModel):
     id: uuid.UUID
@@ -262,6 +371,8 @@ class DecisionRecommendationOut(BaseModel):
     applied_by: Optional[str] = None
     applied_at: Optional[datetime] = None
     created_at: datetime
+    updated_at: Optional[datetime] = None
+    deleted_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True

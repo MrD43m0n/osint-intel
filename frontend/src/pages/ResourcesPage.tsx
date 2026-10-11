@@ -2,17 +2,19 @@ import { useState, useEffect } from "react"
 import { useResourceStore } from "../store/useResourceStore"
 import { useCopStore } from "../store/useCopStore"
 import { STATUS_BADGE } from "../types/status"
-import { Loader2, Plus, X, MapPin, AlertTriangle, CheckSquare } from "lucide-react"
+import type { Resource } from "../services/resources.service"
+import { Loader2, Plus, X, MapPin, AlertTriangle, CheckSquare, Pencil, Trash2, RotateCcw } from "lucide-react"
 
 export function ResourcesPage() {
   const {
     resources, isLoading, error, fetchResources, setFilter, filters,
-    createResource, assignResource,
+    createResource, updateResource, deleteResource, restoreResource, assignResource,
   } = useResourceStore()
   const { incidents } = useCopStore()
 
   const [showCreate, setShowCreate] = useState(false)
   const [showAssign, setShowAssign] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState({
     name: "", unit_type: "patrulla", call_sign: "",
     status: "disponible", region: "", operator_name: "", operator_contact: "",
@@ -23,23 +25,59 @@ export function ResourcesPage() {
     fetchResources()
   }, [filters])
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const EMPTY_FORM = {
+    name: "", unit_type: "patrulla", call_sign: "",
+    status: "disponible", region: "", operator_name: "", operator_contact: "",
+    capacity: "", equipment: "",
+  }
+
+  const payloadFromForm = () => ({
+    name: form.name,
+    unit_type: form.unit_type,
+    call_sign: form.call_sign || undefined,
+    status: form.status,
+    region: form.region || undefined,
+    operator_name: form.operator_name || undefined,
+    operator_contact: form.operator_contact || undefined,
+    capacity: form.capacity || undefined,
+    equipment: form.equipment ? form.equipment.split(",").map(s => s.trim()).filter(Boolean) : [],
+  })
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const ok = await createResource({
-      name: form.name,
-      unit_type: form.unit_type,
-      call_sign: form.call_sign || undefined,
-      status: form.status,
-      region: form.region || undefined,
-      operator_name: form.operator_name || undefined,
-      operator_contact: form.operator_contact || undefined,
-      capacity: form.capacity || undefined,
-      equipment: form.equipment ? form.equipment.split(",").map(s => s.trim()) : [],
-    })
+    const ok = editingId
+      ? await updateResource(editingId, payloadFromForm())
+      : await createResource(payloadFromForm())
     if (ok) {
       setShowCreate(false)
-      setForm({ name: "", unit_type: "patrulla", call_sign: "", status: "disponible", region: "", operator_name: "", operator_contact: "", capacity: "", equipment: "" })
+      setEditingId(null)
+      setForm(EMPTY_FORM)
     }
+  }
+
+  const handleEdit = (r: Resource) => {
+    setEditingId(r.id)
+    setShowCreate(true)
+    setForm({
+      name: r.name,
+      unit_type: r.unit_type,
+      call_sign: r.call_sign || "",
+      status: r.status,
+      region: r.region || "",
+      operator_name: r.operator_name || "",
+      operator_contact: r.operator_contact || "",
+      capacity: r.capacity || "",
+      equipment: (r.equipment || []).join(", "),
+    })
+  }
+
+  const handleDelete = async (r: Resource) => {
+    if (!window.confirm(`¿Eliminar "${r.name}"? Puedes restaurarlo desde la papelera.`)) return
+    await deleteResource(r.id)
+  }
+
+  const handleRestore = async (r: Resource) => {
+    await restoreResource(r.id)
   }
 
   const handleAssign = async (resourceId: string) => {
@@ -106,17 +144,28 @@ export function ResourcesPage() {
           aria-label="Buscar recurso"
           className="bg-bg-primary text-text-primary border border-border rounded-lg px-3 py-1.5 text-sm flex-1 max-w-xs"
         />
+        <label className="flex items-center gap-2 text-xs text-text-secondary cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={filters.showDeleted}
+            onChange={(e) => setFilter("showDeleted", e.target.checked)}
+            className="accent-red-500"
+          />
+          Ver eliminados
+        </label>
         <span className="text-xs text-text-secondary ml-auto">
           {isLoading ? <Loader2 className="w-3 h-3 animate-spin inline" /> : `${resources.length} recursos`}
         </span>
       </div>
 
-      {/* Create Form */}
+      {/* Create / Edit Form */}
       {showCreate && (
-        <form onSubmit={handleCreate} className="bg-card-primary border border-border rounded-xl p-4 space-y-3">
+        <form onSubmit={handleSubmit} className="bg-card-primary border border-border rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-text-primary">Nuevo Recurso</h3>
-            <button type="button" onClick={() => setShowCreate(false)} aria-label="Cerrar formulario" className="text-text-secondary hover:text-text-primary">
+            <h3 className="text-sm font-semibold text-text-primary">
+              {editingId ? "Editar Recurso" : "Nuevo Recurso"}
+            </h3>
+            <button type="button" onClick={() => { setShowCreate(false); setEditingId(null) }} aria-label="Cerrar formulario" className="text-text-secondary hover:text-text-primary">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -146,10 +195,12 @@ export function ResourcesPage() {
               className="col-span-2 bg-bg-primary border border-border rounded-lg px-3 py-2 text-sm text-text-primary outline-none focus:border-blue-500/50" />
           </div>
           <div className="flex gap-2 justify-end">
-            <button type="button" onClick={() => setShowCreate(false)}
+            <button type="button" onClick={() => { setShowCreate(false); setEditingId(null); setForm(EMPTY_FORM) }}
               className="px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary">Cancelar</button>
             <button type="submit"
-              className="px-4 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700">Crear Recurso</button>
+              className="px-4 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700">
+              {editingId ? "Guardar Cambios" : "Crear Recurso"}
+            </button>
           </div>
         </form>
       )}
@@ -161,11 +212,17 @@ export function ResourcesPage() {
         )}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {resources.map((r) => (
-            <div key={r.id} className="bg-card-primary rounded-xl border border-border p-4">
-              <div className="flex items-center justify-between mb-2">
+            <div key={r.id} className={`bg-card-primary rounded-xl border p-4 ${r.deleted_at ? "border-red-500/30 opacity-70" : "border-border"}`}>
+              <div className="flex items-center justify-between mb-2 gap-2">
                 <span className="text-sm font-semibold text-text-primary">{r.name}</span>
-                <span className={`text-[10px] px-2 py-0.5 rounded-full ${badge(r.status).colors}`}>{badge(r.status).label}</span>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full shrink-0 ${badge(r.status).colors}`}>{badge(r.status).label}</span>
               </div>
+              {r.deleted_at && (
+                <div className="mb-2 flex items-center gap-1.5 text-[10px] text-red-400 bg-red-500/10 rounded px-2 py-1">
+                  <Trash2 className="w-3 h-3" />
+                  Eliminado — recuperable desde papelera
+                </div>
+              )}
               <div className="space-y-1 text-xs text-text-secondary">
                 <div className="flex justify-between"><span>Tipo:</span><span className="text-text-primary">{r.unit_type}</span></div>
                 {r.call_sign && <div className="flex justify-between"><span>Callsign:</span><span className="text-text-primary">{r.call_sign}</span></div>}
@@ -192,7 +249,37 @@ export function ResourcesPage() {
                   </div>
                 )}
               </div>
-              {r.status === "disponible" && (
+              <div className="mt-3 flex gap-1 border-t border-border pt-3">
+                {r.deleted_at ? (
+                  <button
+                    onClick={() => handleRestore(r)}
+                    className="flex items-center gap-1 text-[10px] px-2 py-1 bg-green-600/20 text-green-400 rounded hover:bg-green-600/30"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Restaurar
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => handleEdit(r)}
+                      aria-label={`Editar ${r.name}`}
+                      className="flex items-center gap-1 text-[10px] px-2 py-1 bg-amber-600/20 text-amber-400 rounded hover:bg-amber-600/30"
+                    >
+                      <Pencil className="w-3 h-3" />
+                      Editar
+                    </button>
+                    <button
+                      onClick={() => handleDelete(r)}
+                      aria-label={`Eliminar ${r.name}`}
+                      className="flex items-center gap-1 text-[10px] px-2 py-1 bg-red-600/20 text-red-400 rounded hover:bg-red-600/30"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      Eliminar
+                    </button>
+                  </>
+                )}
+              </div>
+              {r.status === "disponible" && !r.deleted_at && (
                 <div className="mt-3 flex gap-1">
                   {showAssign === r.id ? (
                     <div className="flex gap-1 w-full">

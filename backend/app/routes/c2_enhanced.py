@@ -11,7 +11,8 @@ from app.core.rate_limiter import rate_limiter
 from app.models.user import User
 from app.schemas.c2_enhanced import (
     RiskEvaluationResponse, RiskDetailResponse, RiskSignalOut,
-    CorrelationGroupOut, CampaignDetectionOut,
+    CorrelationGroupOut, CorrelationGroupCreate, CorrelationGroupUpdate,
+    CampaignDetectionOut,
     EntityOut, RelationshipEdgeOut, GraphQueryResponse,
     DecisionLogOut, DecisionLogCreate, HotzoneOut,
     IncidentTimelineEntry,
@@ -21,7 +22,7 @@ from app.services.correlation_engine_v2 import run_correlation, consolidate_grou
 from app.services.graph_service import get_entity_graph, get_incident_graph
 from app.models.cop import (
     Incident, IncidentUpdate, IncidentSource, IncidentEvidence,
-    OwnUnit, OperationalTask,
+    OwnUnit,
 )
 from app.models.c2_graph import CorrelationGroup, CampaignDetectionResult, DecisionLog
 
@@ -174,6 +175,7 @@ def run_correlation_endpoint(
     distance_km: float = Query(10.0, ge=1),
     min_similarity: float = Query(0.45, ge=0.1, le=1.0),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     groups = run_correlation(db, time_window_minutes, distance_km, min_similarity)
     return {
@@ -194,25 +196,88 @@ def run_correlation_endpoint(
 def list_correlation_groups(
     is_consolidated: Optional[bool] = None,
     limit: int = Query(50, le=200),
+    include_deleted: bool = False,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     query = db.query(CorrelationGroup)
+    if not include_deleted:
+        query = query.filter(CorrelationGroup.deleted_at.is_(None))
     if is_consolidated is not None:
         query = query.filter(CorrelationGroup.is_consolidated == is_consolidated)
     groups = query.order_by(CorrelationGroup.correlation_score.desc()).limit(limit).all()
     return groups
 
 @router.get("/correlation/groups/{group_id}", response_model=CorrelationGroupOut)
-def get_correlation_group(group_id: uuid.UUID, db: Session = Depends(get_db)):
+def get_correlation_group(
+    group_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     group = db.query(CorrelationGroup).filter(CorrelationGroup.id == group_id).first()
     if not group:
         raise HTTPException(404, "Grupo de correlación no encontrado")
+    return group
+
+@router.post("/correlation/groups", response_model=CorrelationGroupOut, status_code=201)
+def create_correlation_group(
+    data: CorrelationGroupCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    group = CorrelationGroup(**data.model_dump())
+    db.add(group)
+    db.commit()
+    db.refresh(group)
+    return group
+
+@router.patch("/correlation/groups/{group_id}", response_model=CorrelationGroupOut)
+def update_correlation_group(
+    group_id: uuid.UUID,
+    data: CorrelationGroupUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    group = db.query(CorrelationGroup).filter(CorrelationGroup.id == group_id).first()
+    if not group:
+        raise HTTPException(404, "Grupo de correlación no encontrado")
+    for field, value in data.model_dump(exclude_none=True).items():
+        setattr(group, field, value)
+    db.commit()
+    db.refresh(group)
+    return group
+
+@router.delete("/correlation/groups/{group_id}", status_code=204)
+def delete_correlation_group(
+    group_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    group = db.query(CorrelationGroup).filter(CorrelationGroup.id == group_id).first()
+    if not group:
+        raise HTTPException(404, "Grupo de correlación no encontrado")
+    group.deleted_at = utcnow()
+    db.commit()
+
+@router.post("/correlation/groups/{group_id}/restore", response_model=CorrelationGroupOut)
+def restore_correlation_group(
+    group_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    group = db.query(CorrelationGroup).filter(CorrelationGroup.id == group_id).first()
+    if not group:
+        raise HTTPException(404, "Grupo de correlación no encontrado")
+    group.deleted_at = None
+    db.commit()
+    db.refresh(group)
     return group
 
 @router.post("/correlation/merge")
 def merge_correlation_group(
     group_id: uuid.UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     incident = consolidate_group_to_incident(group_id, db)
     if not incident:
@@ -230,6 +295,7 @@ def split_correlation_group(
     group_id: uuid.UUID,
     incident_ids: list[str],
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     group = db.query(CorrelationGroup).filter(CorrelationGroup.id == group_id).first()
     if not group:
@@ -315,128 +381,9 @@ def assign_resource(
 
 # ─── TASKS ─────────────────────────────────────────────────────────────
 
-@router.get("/tasks", response_model=list[dict])
-def list_tasks(
-    incident_id: Optional[str] = None,
-    status: Optional[str] = None,
-    priority: Optional[str] = None,
-    limit: int = Query(100, le=500),
-    db: Session = Depends(get_db),
-):
-    query = db.query(OperationalTask)
-    if incident_id:
-        query = query.filter(OperationalTask.incident_id == incident_id)
-    if status:
-        query = query.filter(OperationalTask.status == status)
-    if priority:
-        query = query.filter(OperationalTask.priority == priority)
-    tasks = query.order_by(OperationalTask.created_at.desc()).limit(limit).all()
-    return [
-        {
-            "id": str(t.id),
-            "incident_id": t.incident_id,
-            "title": t.title,
-            "description": t.description,
-            "priority": t.priority,
-            "status": t.status,
-            "assigned_to": t.assigned_to,
-            "created_by": t.created_by,
-            "due_at": str(t.due_at) if t.due_at else None,
-            "completed_at": str(t.completed_at) if t.completed_at else None,
-            "created_at": str(t.created_at) if t.created_at else None,
-        }
-        for t in tasks
-    ]
-
-def _assign_resource(db: Session, assigned_to: str):
-    unit = db.query(OwnUnit).filter(
-        (OwnUnit.call_sign == assigned_to) | (OwnUnit.name == assigned_to)
-    ).first()
-    if unit:
-        unit.status = "asignado"
-        unit.last_communication = utcnow()
-
-def _free_resource(db: Session, assigned_to: str):
-    if not assigned_to:
-        return
-    unit = db.query(OwnUnit).filter(
-        (OwnUnit.call_sign == assigned_to) | (OwnUnit.name == assigned_to)
-    ).first()
-    if unit:
-        unit.status = "disponible"
-        unit.last_communication = utcnow()
-
-@router.post("/tasks", response_model=dict)
-def create_task(
-    incident_id: str,
-    title: str,
-    description: Optional[str] = None,
-    priority: str = "media",
-    assigned_to: Optional[str] = None,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    task = OperationalTask(
-        id=uuid.uuid4(),
-        incident_id=incident_id,
-        title=title,
-        description=description,
-        priority=priority,
-        status="pendiente",
-        assigned_to=assigned_to,
-        created_by=current_user.username,
-    )
-    db.add(task)
-
-    if assigned_to:
-        _assign_resource(db, assigned_to)
-
-    db.commit()
-
-    from app.services.websocket_manager import ws_manager
-    try:
-        ws_manager.broadcast_sync({
-            "type": "task.assigned",
-            "data": {"id": str(task.id), "incident_id": incident_id, "title": title},
-        })
-    except Exception:
-        pass
-
-    return {"ok": True, "id": str(task.id)}
-
-@router.patch("/tasks/{task_id}", response_model=dict)
-def update_task(
-    task_id: uuid.UUID,
-    status: Optional[str] = None,
-    assigned_to: Optional[str] = None,
-    db: Session = Depends(get_db),
-):
-    task = db.query(OperationalTask).filter(OperationalTask.id == task_id).first()
-    if not task:
-        raise HTTPException(404, "Tarea no encontrada")
-    if status:
-        task.status = status
-    if assigned_to:
-        task.assigned_to = assigned_to
-    if status == "cancelada":
-        _free_resource(db, task.assigned_to)
-    db.commit()
-    return {"ok": True, "id": str(task_id)}
-
-@router.post("/tasks/{task_id}/complete", response_model=dict)
-def complete_task(
-    task_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    task = db.query(OperationalTask).filter(OperationalTask.id == task_id).first()
-    if not task:
-        raise HTTPException(404, "Tarea no encontrada")
-    task.status = "completada"
-    task.completed_at = utcnow()
-    _free_resource(db, task.assigned_to)
-    db.commit()
-    return {"ok": True, "id": str(task_id), "completed_by": current_user.username}
+# GET /tasks, POST /tasks, PATCH /tasks/{id}, DELETE /tasks/{id},
+# /tasks/{id}/complete y /tasks/{id}/restore viven en app/routes/cop.py,
+# que además sincroniza el estado de la unidad asignada.
 
 # ─── INCIDENT EXTRA ────────────────────────────────────────────────────
 

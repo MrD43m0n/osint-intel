@@ -48,6 +48,7 @@ class Incident(Base):
     confirmed_at = Column(DateTime, nullable=True)
     closed_at = Column(DateTime, nullable=True)
     created_by = Column(String, nullable=True)
+    deleted_at = Column(DateTime, nullable=True, index=True)
 
     __table_args__ = (
         Index("idx_incidents_status_risk", "status", "risk_score"),
@@ -148,6 +149,7 @@ class CriticalAsset(Base):
     contact = Column(String, nullable=True)
     tags = Column(JSON, default=list)
     created_at = Column(DateTime, default=utcnow)
+    deleted_at = Column(DateTime, nullable=True, index=True)
 
 class OwnUnit(Base):
     __tablename__ = "cop_own_units"
@@ -169,6 +171,8 @@ class OwnUnit(Base):
     equipment = Column(JSON, default=list)
     last_communication = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=utcnow)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
+    deleted_at = Column(DateTime, nullable=True, index=True)
 
 class OperationalTask(Base):
     __tablename__ = "cop_operational_tasks"
@@ -186,6 +190,8 @@ class OperationalTask(Base):
     due_at = Column(DateTime, nullable=True)
     completed_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=utcnow)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
+    deleted_at = Column(DateTime, nullable=True, index=True)
 
 class DecisionRecommendation(Base):
     __tablename__ = "cop_decision_recommendations"
@@ -201,6 +207,8 @@ class DecisionRecommendation(Base):
     applied_by = Column(String, nullable=True)
     applied_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=utcnow)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
+    deleted_at = Column(DateTime, nullable=True, index=True)
 
 class Geofence(Base):
     __tablename__ = "cop_geofences"
@@ -221,7 +229,7 @@ class RouteImpact(Base):
     __tablename__ = "cop_route_impacts"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    incident_id = Column(UUID(as_uuid=True), ForeignKey("cop_incidents.id", ondelete="CASCADE"), index=True)
+    incident_id = Column(UUID(as_uuid=True), ForeignKey("cop_incidents.id", ondelete="CASCADE"), nullable=True, index=True)
 
     route_name = Column(String)
     route_type = Column(String)
@@ -232,6 +240,8 @@ class RouteImpact(Base):
     alternative_route = Column(Text, nullable=True)
     geometry = Column(Text, nullable=True)
     created_at = Column(DateTime, default=utcnow)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
+    deleted_at = Column(DateTime, nullable=True, index=True)
 
 class CopSnapshot(Base):
     __tablename__ = "cop_snapshots"

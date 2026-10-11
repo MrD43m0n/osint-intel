@@ -1,7 +1,10 @@
-import { useEffect, useState, useCallback } from "react"
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
+import { useEffect, useState, useCallback, useMemo } from "react"
+import { MapContainer, Marker, Popup } from "react-leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
+import { MAP_PERF } from "../map/mapPerf"
+import { BaseTiles } from "../map/BaseTiles"
+import { FitBoundsOnce } from "../map/FitBoundsOnce"
 import { Flame, Search, PlusCircle } from "lucide-react"
 import { cn } from "../../utils/cn"
 import type { BomberoIncident, BomberoResponse } from "../../types/bomberos"
@@ -34,23 +37,17 @@ function createMarkerIcon(type: string): L.DivIcon {
   })
 }
 
-function FitBounds({ incidents }: { incidents: BomberoIncident[] }) {
-  const map = useMap()
-  useEffect(() => {
-    const valid = incidents.filter((i) => i.lat && i.lng)
-    if (valid.length === 0) return
-    const bounds = L.latLngBounds(valid.map((i) => [i.lat!, i.lng!]))
-    map.fitBounds(bounds, { padding: [30, 30], maxZoom: 12 })
-  }, [incidents, map])
-  return null
-}
-
 const STATUS_OPTIONS = ["Todos", "ATENDIENDO", "CERRADO"]
 const TYPE_OPTIONS = ["Todos", ...Object.keys(TYPE_ICONS)]
 
 export function BomberosPage() {
+
   const [incidents, setIncidents] = useState<BomberoIncident[]>([])
   const [filtered, setFiltered] = useState<BomberoIncident[]>([])
+  const incidentCoords = useMemo(
+    () => filtered.filter((i) => i.lat && i.lng).map((i) => [i.lat!, i.lng!] as [number, number]),
+    [filtered],
+  )
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("Todos")
@@ -229,17 +226,15 @@ export function BomberosPage() {
         <div className="lg:col-span-3">
           <div className="bg-card-primary border border-border rounded-2xl overflow-hidden h-[calc(100vh-18rem)]">
             <MapContainer
+        {...MAP_PERF}
               center={[-12.05, -77.05]}
               zoom={11}
               className="w-full h-full"
               zoomControl={true}
               scrollWheelZoom={true}
             >
-              <TileLayer
-                url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-                attribution='&copy; <a href="https://www.openstreetmap.org/">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>'
-              />
-              <FitBounds incidents={filtered} />
+              <BaseTiles />
+              <FitBoundsOnce points={incidentCoords} maxZoom={12} />
               {filtered.map((inc) => (
                 <Marker
                   key={inc.id}

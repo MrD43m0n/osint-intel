@@ -1,7 +1,10 @@
 import { useEffect, useState, useCallback, useMemo } from "react"
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
+import { MapContainer, Marker, Popup } from "react-leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
+import { MAP_PERF } from "../map/mapPerf"
+import { BaseTiles } from "../map/BaseTiles"
+import { FitBoundsOnce } from "../map/FitBoundsOnce"
 import {
   Activity, Waves, Search, MapPin, Clock, Compass, ArrowUpFromLine,
   ExternalLink, Globe, Droplets, PlusCircle,
@@ -89,17 +92,6 @@ const rippleStyle = document.createElement("style")
 rippleStyle.textContent = `@keyframes sismo-ripple{0%{transform:scale(0.5);opacity:0.8}100%{transform:scale(2);opacity:0}}@keyframes tsunami-wave{0%{transform:scale(0.3);opacity:0.9}50%{transform:scale(1.2);opacity:0.4}100%{transform:scale(2.2);opacity:0}}`
 document.head.appendChild(rippleStyle)
 
-function FitBounds({ items }: { items: Array<{ latitud: number; longitud: number }> }) {
-  const map = useMap()
-  useEffect(() => {
-    const valid = items.filter((a) => a.latitud && a.longitud)
-    if (valid.length === 0) return
-    const bounds = L.latLngBounds(valid.map((a) => [a.latitud, a.longitud]))
-    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 7 })
-  }, [items, map])
-  return null
-}
-
 function formatTime(isoStr: string): string {
   if (!isoStr) return "-"
   try {
@@ -121,6 +113,7 @@ function todayStr(): string {
 const HOY = todayStr()
 
 export function SismosCnatUnificadoPage() {
+
   const [viewMode, setViewMode] = useState<ViewMode>("sismos")
 
   // Sismos state
@@ -259,6 +252,15 @@ export function SismosCnatUnificadoPage() {
     }
     return result.sort((a, b) => b.magnitud - a.magnitud)
   }, [eventos, searchT])
+
+  const sismoCoords = useMemo(
+    () => filteredS.filter((s) => s.latitud && s.longitud).map((s) => [s.latitud, s.longitud] as [number, number]),
+    [filteredS],
+  )
+  const tsunamiCoords = useMemo(
+    () => filteredT.filter((e) => e.latitud && e.longitud).map((e) => [e.latitud, e.longitud] as [number, number]),
+    [filteredT],
+  )
 
   const magBuckets = useMemo(() => {
     const b: Record<string, number> = {}
@@ -405,9 +407,9 @@ export function SismosCnatUnificadoPage() {
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <div className="lg:col-span-3">
             <div className="bg-card-primary border border-border rounded-2xl overflow-hidden h-[calc(100vh-18rem)]">
-              <MapContainer center={[-9.7, -75.0]} zoom={5} className="w-full h-full" zoomControl={true} scrollWheelZoom={true}>
-                <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" attribution='&copy; <a href="https://www.openstreetmap.org/">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>' />
-                <FitBounds items={filteredS} />
+              <MapContainer {...MAP_PERF} center={[-9.7, -75.0]} zoom={5} className="w-full h-full" zoomControl={true} scrollWheelZoom={true}>
+                <BaseTiles />
+                <FitBoundsOnce points={sismoCoords} maxZoom={7} resetKey={viewMode} />
                 {filteredS.map((sismo) => (
                   <Marker key={sismo.codigo} position={[sismo.latitud, sismo.longitud]} icon={createSismoIcon(sismo.magnitud)} eventHandlers={{ click: () => setSelectedS(sismo) }}>
                     <Popup className="!bg-card-primary !border-border">
@@ -499,9 +501,9 @@ export function SismosCnatUnificadoPage() {
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
             <div className="lg:col-span-3">
               <div className="bg-card-primary border border-border rounded-2xl overflow-hidden h-[calc(100vh-18rem)]">
-                <MapContainer center={[-12, -77]} zoom={5} className="w-full h-full" zoomControl={true} scrollWheelZoom={true}>
-                  <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" attribution='&copy; <a href="https://www.openstreetmap.org/">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>' />
-                  <FitBounds items={filteredT} />
+                <MapContainer {...MAP_PERF} center={[-12, -77]} zoom={5} className="w-full h-full" zoomControl={true} scrollWheelZoom={true}>
+                  <BaseTiles />
+                  <FitBoundsOnce points={tsunamiCoords} maxZoom={7} resetKey={viewMode} />
                   {filteredT.map((evento) => (
                     <Marker key={evento.id} position={[evento.latitud, evento.longitud]} icon={createTsunamiIcon(evento)} eventHandlers={{ click: () => setSelectedT(evento) }}>
                       <Popup className="!bg-card-primary !border-border">

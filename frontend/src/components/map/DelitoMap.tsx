@@ -1,5 +1,7 @@
-import { MapContainer, TileLayer, CircleMarker, Popup, Tooltip } from "react-leaflet"
+import { MapContainer, CircleMarker, Popup, Tooltip } from "react-leaflet"
 import "leaflet/dist/leaflet.css"
+import { MAP_PERF } from "./mapPerf"
+import { BaseTiles } from "./BaseTiles"
 import type { DelitoPoint } from "../../types/delito"
 import { MapPin, Clock, Layers } from "lucide-react"
 
@@ -30,6 +32,7 @@ function getCrimeColor(specific: string): string {
 }
 
 export function DelitoMap({ points, total, containerClassName = "h-[70vh]" }: DelitoMapProps) {
+
   return (
     <div className={`bg-card-primary border border-border rounded-2xl overflow-hidden flex flex-col ${containerClassName}`}>
       <div className="p-4 border-b border-border flex items-center justify-between">
@@ -57,16 +60,14 @@ export function DelitoMap({ points, total, containerClassName = "h-[70vh]" }: De
 
       <div className="flex-1 min-h-0">
         <MapContainer
+        {...MAP_PERF}
           center={[-12.05, -75.5]}
           zoom={6}
           className="w-full h-full"
           zoomControl={true}
           scrollWheelZoom={true}
         >
-          <TileLayer
-            url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-            attribution='&copy; <a href="https://www.openstreetmap.org/">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>'
-          />
+          <BaseTiles />
 
           {points.map((p, idx) => {
             const color = getCrimeColor(p.specific || p.generic)

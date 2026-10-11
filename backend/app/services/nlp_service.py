@@ -165,7 +165,7 @@ def build_nlp_pipeline(text: str, sources: list[str] = None) -> dict:
 
 # ── Backward compatibility ──────────────────────────────────
 
-def analyze(text: str, sources: list[str] = None) -> dict:
+def analyze(text: str, sources: list[str] = None, title: str = None) -> dict:
     """Wrapper backward-compatible con la función analyze original."""
     return nlp_analyze(text, sources)
 

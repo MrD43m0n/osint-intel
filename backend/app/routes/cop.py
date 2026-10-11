@@ -15,6 +15,9 @@ from app.schemas.cop import (
     CriticalAssetCreate, CriticalAssetUpdate,
     GeofenceCreate, GeofenceUpdate, GeofenceOut, CopKpiOut,
     LayerItemCreate, LayerItemUpdate, LayerItemOut,
+    OperationalTaskCreate, OperationalTaskUpdate, OperationalTaskOut,
+    RouteImpactCreate, RouteImpactUpdate, RouteImpactOut,
+    RecommendationCreate, RecommendationUpdate,
 )
 from app.services import cop_service
 
@@ -30,8 +33,7 @@ def get_kpis(db: Session = Depends(get_db)):
 
 @router.get("/incidents", response_model=IncidentListResponse)
 def list_incidents(
-    skip: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=500),
+    skip: int = Query(0, ge=0),    limit: int = Query(100, ge=1, le=500),
     incident_type: Optional[str] = None,
     severity: Optional[str] = None,
     status: Optional[str] = None,
@@ -48,6 +50,12 @@ def list_incidents(
         "page": skip // limit + 1,
         "page_size": limit,
     }
+
+
+@router.get("/incidents/deleted", response_model=IncidentListResponse)
+def list_deleted_incidents(limit: int = 100, db: Session = Depends(get_db)):
+    items = cop_service.list_deleted_incidents(db, limit)
+    return IncidentListResponse(incidents=items, total=len(items), page=1, page_size=limit)
 
 
 @router.get("/incidents/{incident_id}", response_model=IncidentDetail)
@@ -86,6 +94,14 @@ def update_incident(incident_id: uuid.UUID, data: IncidentUpdateSchema, current_
 def delete_incident(incident_id: uuid.UUID, db: Session = Depends(get_db)):
     if not cop_service.delete_incident(incident_id, db):
         raise HTTPException(status_code=404, detail="Incidente no encontrado")
+
+
+@router.post("/incidents/{incident_id}/restore", response_model=IncidentOut)
+def restore_incident(incident_id: uuid.UUID, db: Session = Depends(get_db)):
+    incident = cop_service.restore_incident(incident_id, db)
+    if not incident:
+        raise HTTPException(status_code=404, detail="Incidente no encontrado")
+    return incident
 
 
 @router.post("/incidents/{incident_id}/confirm", response_model=IncidentOut)
@@ -176,9 +192,10 @@ def delete_layer_item(layer_id: str, item_id: uuid.UUID, db: Session = Depends(g
 def list_resources(
     unit_type: Optional[str] = None,
     status: Optional[str] = None,
+    include_deleted: bool = False,
     db: Session = Depends(get_db),
 ):
-    return cop_service.list_own_units(db, unit_type, status)
+    return cop_service.list_own_units(db, unit_type, status, include_deleted)
 
 
 @router.post("/resources", response_model=OwnUnitOut, status_code=201)
@@ -194,9 +211,114 @@ def update_resource(resource_id: uuid.UUID, data: OwnUnitUpdate, db: Session = D
     return unit
 
 
+@router.delete("/resources/{resource_id}", status_code=204)
+def delete_resource(resource_id: uuid.UUID, db: Session = Depends(get_db)):
+    if not cop_service.delete_own_unit(resource_id, db):
+        raise HTTPException(status_code=404, detail="Recurso no encontrado")
+
+
+@router.post("/resources/{resource_id}/restore", response_model=OwnUnitOut)
+def restore_resource(resource_id: uuid.UUID, db: Session = Depends(get_db)):
+    unit = cop_service.restore_own_unit(resource_id, db)
+    if not unit:
+        raise HTTPException(status_code=404, detail="Recurso no encontrado")
+    return unit
+
+
+@router.get("/tasks", response_model=list[OperationalTaskOut])
+def list_tasks(
+    incident_id: Optional[str] = None,
+    status: Optional[str] = None,
+    priority: Optional[str] = None,
+    include_deleted: bool = False,
+    db: Session = Depends(get_db),
+):
+    return cop_service.list_operational_tasks(db, incident_id, status, priority, include_deleted)
+
+
+@router.post("/tasks", response_model=OperationalTaskOut, status_code=201)
+def create_task(data: OperationalTaskCreate, db: Session = Depends(get_db)):
+    return cop_service.create_operational_task(data, db)
+
+
+@router.patch("/tasks/{task_id}", response_model=OperationalTaskOut)
+def update_task(task_id: uuid.UUID, data: OperationalTaskUpdate, db: Session = Depends(get_db)):
+    task = cop_service.update_operational_task(task_id, data, db)
+    if not task:
+        raise HTTPException(status_code=404, detail="Tarea no encontrada")
+    return task
+
+
+@router.post("/tasks/{task_id}/complete", response_model=OperationalTaskOut)
+def complete_task(task_id: uuid.UUID, db: Session = Depends(get_db)):
+    task = cop_service.update_operational_task(
+        task_id, OperationalTaskUpdate(status="completada"), db
+    )
+    if not task:
+        raise HTTPException(status_code=404, detail="Tarea no encontrada")
+    return task
+
+
+@router.delete("/tasks/{task_id}", status_code=204)
+def delete_task(task_id: uuid.UUID, db: Session = Depends(get_db)):
+    if not cop_service.delete_operational_task(task_id, db):
+        raise HTTPException(status_code=404, detail="Tarea no encontrada")
+
+
+@router.post("/tasks/{task_id}/restore", response_model=OperationalTaskOut)
+def restore_task(task_id: uuid.UUID, db: Session = Depends(get_db)):
+    task = cop_service.restore_operational_task(task_id, db)
+    if not task:
+        raise HTTPException(status_code=404, detail="Tarea no encontrada")
+    return task
+
+
+@router.get("/recommendations", response_model=list[DecisionRecommendationOut])
+def list_all_recommendations(
+    incident_id: Optional[uuid.UUID] = None,
+    include_deleted: bool = False,
+    limit: int = Query(200, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    return cop_service.list_recommendations(
+        db, incident_id=incident_id, include_deleted=include_deleted, limit=limit
+    )
+
+
 @router.get("/recommendations/{incident_id}", response_model=list[DecisionRecommendationOut])
 def get_recommendations(incident_id: uuid.UUID, db: Session = Depends(get_db)):
     return cop_service.get_recommendations(incident_id, db)
+
+
+@router.post("/recommendations", response_model=DecisionRecommendationOut, status_code=201)
+def create_recommendation(data: RecommendationCreate, db: Session = Depends(get_db)):
+    return cop_service.create_recommendation(data, db)
+
+
+@router.patch("/recommendations/{recommendation_id}", response_model=DecisionRecommendationOut)
+def update_recommendation(
+    recommendation_id: uuid.UUID,
+    data: RecommendationUpdate,
+    db: Session = Depends(get_db),
+):
+    rec = cop_service.update_recommendation(recommendation_id, data, db)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Recomendacion no encontrada")
+    return rec
+
+
+@router.delete("/recommendations/{recommendation_id}", status_code=204)
+def delete_recommendation(recommendation_id: uuid.UUID, db: Session = Depends(get_db)):
+    if not cop_service.delete_recommendation(recommendation_id, db):
+        raise HTTPException(status_code=404, detail="Recomendacion no encontrada")
+
+
+@router.post("/recommendations/{recommendation_id}/restore", response_model=DecisionRecommendationOut)
+def restore_recommendation(recommendation_id: uuid.UUID, db: Session = Depends(get_db)):
+    rec = cop_service.restore_recommendation(recommendation_id, db)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Recomendacion no encontrada")
+    return rec
 
 
 @router.post("/recommendations/{recommendation_id}/dismiss", response_model=DecisionRecommendationOut)
@@ -276,12 +398,40 @@ def get_timeline(
     return cop_service.get_timeline(db, incident_id, limit)
 
 
-@router.get("/route-impacts")
+@router.get("/route-impacts", response_model=list[RouteImpactOut])
 def get_route_impacts(
     impact_level: Optional[str] = None,
+    include_deleted: bool = False,
     db: Session = Depends(get_db),
 ):
-    return cop_service.get_route_impacts(db, impact_level)
+    return cop_service.get_route_impacts(db, impact_level, include_deleted)
+
+
+@router.post("/route-impacts", response_model=RouteImpactOut, status_code=201)
+def create_route_impact(data: RouteImpactCreate, db: Session = Depends(get_db)):
+    return cop_service.create_route_impact(data, db)
+
+
+@router.patch("/route-impacts/{impact_id}", response_model=RouteImpactOut)
+def update_route_impact(impact_id: uuid.UUID, data: RouteImpactUpdate, db: Session = Depends(get_db)):
+    impact = cop_service.update_route_impact(impact_id, data, db)
+    if not impact:
+        raise HTTPException(status_code=404, detail="Impacto de ruta no encontrado")
+    return impact
+
+
+@router.delete("/route-impacts/{impact_id}", status_code=204)
+def delete_route_impact(impact_id: uuid.UUID, db: Session = Depends(get_db)):
+    if not cop_service.delete_route_impact(impact_id, db):
+        raise HTTPException(status_code=404, detail="Impacto de ruta no encontrado")
+
+
+@router.post("/route-impacts/{impact_id}/restore", response_model=RouteImpactOut)
+def restore_route_impact(impact_id: uuid.UUID, db: Session = Depends(get_db)):
+    impact = cop_service.restore_route_impact(impact_id, db)
+    if not impact:
+        raise HTTPException(status_code=404, detail="Impacto de ruta no encontrado")
+    return impact
 
 
 @router.post("/snapshot")

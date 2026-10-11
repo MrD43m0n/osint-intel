@@ -37,8 +37,9 @@ export const filesService = {
     return api.delete<void>(`/files/${id}`)
   },
 
-  downloadUrl(id: string): string {
-    return `/api/files/${id}/download`
+  async open(fileId: string, variant?: "thumb"): Promise<void> {
+    const params = variant === "thumb" ? "?variant=thumb" : ""
+    return api.downloadFile(`/files/${fileId}/download${params}`)
   },
 
   getThumbnailUrl(file: FileOut): string | null {

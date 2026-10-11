@@ -1,7 +1,10 @@
 import { useEffect, useState, useCallback, useMemo } from "react"
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
+import { MapContainer, Marker, Popup } from "react-leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
+import { MAP_PERF } from "../map/mapPerf"
+import { BaseTiles } from "../map/BaseTiles"
+import { FitBoundsOnce } from "../map/FitBoundsOnce"
 import {
   Route,
   Search,
@@ -43,20 +46,10 @@ function createMarkerIcon(motivo: string, tipoEstado: string): L.DivIcon {
   })
 }
 
-function FitBounds({ items }: { items: SutranAlerta[] }) {
-  const map = useMap()
-  useEffect(() => {
-    const valid = items.filter((a) => a.latitud && a.longitud)
-    if (valid.length === 0) return
-    const bounds = L.latLngBounds(valid.map((a) => [a.latitud, a.longitud]))
-    map.fitBounds(bounds, { padding: [30, 30], maxZoom: 10 })
-  }, [items, map])
-  return null
-}
-
 const MOTIVOS = ["Todos", "HUMANO", "CLIMATOLOGICO", "ACCIDENTES", "INFRAESTRUCTURA"]
 
 export function SutranPage() {
+
   const [data, setData] = useState<SutranAlertasResponse | null>(null)
   const [search, setSearch] = useState("")
   const [motivoFilter, setMotivoFilter] = useState("Todos")
@@ -131,6 +124,11 @@ export function SutranPage() {
     }
     return result
   }, [allAlertas, search, motivoFilter])
+
+  const alertCoords = useMemo(
+    () => filtered.filter((a) => a.latitud && a.longitud).map((a) => [a.latitud, a.longitud] as [number, number]),
+    [filtered],
+  )
 
   const countsByMotivo: Record<string, { total: number; interrumpido: number }> = {}
   allAlertas.forEach((a) => {
@@ -231,17 +229,15 @@ export function SutranPage() {
         <div className="lg:col-span-3">
           <div className="bg-card-primary border border-border rounded-2xl overflow-hidden h-[calc(100vh-18rem)]">
             <MapContainer
+        {...MAP_PERF}
               center={[-9.7, -75.0]}
               zoom={6}
               className="w-full h-full"
               zoomControl={true}
               scrollWheelZoom={true}
             >
-              <TileLayer
-                url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-                attribution='&copy; <a href="https://www.openstreetmap.org/">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>'
-              />
-              <FitBounds items={filtered} />
+              <BaseTiles />
+              <FitBoundsOnce points={alertCoords} maxZoom={10} />
               {filtered.map((alerta) => (
                 <Marker
                   key={alerta.id}

@@ -65,6 +65,7 @@ class CorrelationGroup(Base):
     is_consolidated = Column(Boolean, default=False)
     created_at = Column(DateTime, default=utcnow)
     updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
+    deleted_at = Column(DateTime, nullable=True, index=True)
 
 class CampaignDetectionResult(Base):
     __tablename__ = "c2_campaign_detections"

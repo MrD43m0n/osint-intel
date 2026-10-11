@@ -79,25 +79,27 @@ export function FileUpload({ incidentId }: FileUploadProps) {
           {files.map((file) => (
             <div key={file.id} className="flex items-center gap-2 text-[10px] text-text-secondary bg-bg-primary rounded-md p-1.5 group">
               {file.mime_type.startsWith("image/") ? (
-                <a href={filesService.downloadUrl(file.id)} target="_blank" rel="noopener noreferrer" className="shrink-0">
+                <button
+                  onClick={() => filesService.open(file.id)}
+                  className="shrink-0 cursor-pointer"
+                  aria-label={`Abrir ${file.original_filename}`}
+                >
                   <img
-                    src={filesService.downloadUrl(file.id)}
+                    src={file.thumbnail_url || `/api/files/${file.id}/download?variant=thumb`}
                     alt={file.original_filename}
                     className="w-8 h-8 rounded object-cover"
                   />
-                </a>
+                </button>
               ) : (
                 <FileText className="w-4 h-4 shrink-0 text-text-secondary" />
               )}
               <div className="flex-1 min-w-0">
-                <a
-                  href={filesService.downloadUrl(file.id)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="truncate block text-text-primary hover:text-blue-400 transition-colors"
+                <button
+                  onClick={() => filesService.open(file.id)}
+                  className="truncate block text-text-primary hover:text-blue-400 transition-colors cursor-pointer text-left w-full"
                 >
                   {file.original_filename}
-                </a>
+                </button>
                 <span className="text-[8px]">{formatSize(file.size_bytes)}</span>
               </div>
               <button

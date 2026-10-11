@@ -11,6 +11,10 @@ const RiskAnalyticsPage = lazy(() => import("./pages/RiskAnalyticsPage").then((m
 const SitrepPage = lazy(() => import("./pages/SitrepPage").then((m) => ({ default: m.SitrepPage })))
 const ResourcesPage = lazy(() => import("./pages/ResourcesPage").then((m) => ({ default: m.ResourcesPage })))
 const TasksPage = lazy(() => import("./pages/TasksPage").then((m) => ({ default: m.TasksPage })))
+const RouteImpactsPage = lazy(() => import("./pages/CopResourcePages").then((m) => ({ default: m.RouteImpactsPage })))
+const AlertsPage = lazy(() => import("./pages/CopResourcePages").then((m) => ({ default: m.AlertsPage })))
+const RecommendationsPage = lazy(() => import("./pages/CopResourcePages").then((m) => ({ default: m.RecommendationsPage })))
+const CorrelationGroupsPage = lazy(() => import("./pages/CopResourcePages").then((m) => ({ default: m.CorrelationGroupsPage })))
 const DelitoUnificadoPage = lazy(() => import("./components/pages/DelitoUnificadoPage").then((m) => ({ default: m.DelitoUnificadoPage })))
 const BomberosPage = lazy(() => import("./components/pages/BomberosPage").then((m) => ({ default: m.BomberosPage })))
 const SutranPage = lazy(() => import("./components/pages/SutranPage").then((m) => ({ default: m.SutranPage })))
@@ -43,6 +47,10 @@ export default function App() {
                   <Route path="/sitrep" element={<SitrepPage />} />
                   <Route path="/resources" element={<ResourcesPage />} />
                   <Route path="/tasks" element={<TasksPage />} />
+                  <Route path="/route-impacts" element={<RouteImpactsPage />} />
+                  <Route path="/alerts" element={<AlertsPage />} />
+                  <Route path="/recommendations" element={<RecommendationsPage />} />
+                  <Route path="/correlation-groups" element={<CorrelationGroupsPage />} />
                   <Route path="/mapadelito" element={<DelitoUnificadoPage />} />
                   <Route path="/bomberos" element={<BomberosPage />} />
                   <Route path="/sutran" element={<SutranPage />} />

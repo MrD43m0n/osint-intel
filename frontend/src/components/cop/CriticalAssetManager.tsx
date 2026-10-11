@@ -162,6 +162,7 @@ export function CriticalAssetManager({ open, onClose, initialEditAsset }: Props)
                 className="w-full bg-card-primary border border-border rounded-lg px-3 py-1.5 text-xs text-text-primary"
                 aria-label="Estado del activo"
               >
+                <option value="activo">Activo</option>
                 <option value="operativo">Operativo</option>
                 <option value="limitado">Limitado</option>
                 <option value="no_operativo">No operativo</option>

@@ -39,6 +39,14 @@ tokens/
 credentials.json
 service-account*.json
 
+# ─── Backups locales (Fase 0) ──────────────────────────────────────────────
+backups/
+
+# ─── Subidas de usuarios y caché de tiles ──────────────────────────────────
+upload/
+uploads/
+.tilecache/
+
 # ─── Logs ───────────────────────────────────────────────────────────────────
 *.log
 logs/

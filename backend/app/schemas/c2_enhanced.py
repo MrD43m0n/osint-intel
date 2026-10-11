@@ -63,9 +63,37 @@ class CorrelationGroupOut(BaseModel):
     time_span_minutes: Optional[float] = None
     is_consolidated: bool
     created_at: datetime
+    updated_at: Optional[datetime] = None
+    deleted_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
+
+
+class CorrelationGroupCreate(BaseModel):
+    correlation_score: float = 0.0
+    event_ids: list[str] = []
+    incident_ids: list[str] = []
+    main_incident_id: Optional[UUID] = None
+    primary_type: Optional[str] = None
+    primary_location: Optional[str] = None
+    narrative_keywords: list[str] = []
+    source_count: int = 0
+    time_span_minutes: Optional[float] = None
+    is_consolidated: bool = False
+
+
+class CorrelationGroupUpdate(BaseModel):
+    correlation_score: Optional[float] = None
+    event_ids: Optional[list[str]] = None
+    incident_ids: Optional[list[str]] = None
+    main_incident_id: Optional[UUID] = None
+    primary_type: Optional[str] = None
+    primary_location: Optional[str] = None
+    narrative_keywords: Optional[list[str]] = None
+    source_count: Optional[int] = None
+    time_span_minutes: Optional[float] = None
+    is_consolidated: Optional[bool] = None
 
 
 class CampaignDetectionOut(BaseModel):

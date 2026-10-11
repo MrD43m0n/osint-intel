@@ -52,6 +52,8 @@ export const c2Service = {
 
   updateIncident: (id: string, data: Partial<CopIncident>) => api.patch<CopIncident>(`/c2/incidents/${id}`, data),
   deleteIncident: (id: string) => api.delete(`/c2/incidents/${id}`),
+  restoreIncident: (id: string) => api.post(`/c2/incidents/${id}/restore`),
+  listDeletedIncidents: () => api.get<{ incidents: CopIncident[]; total: number }>('/c2/incidents/deleted'),
 
   confirmIncident: (id: string) => api.post<CopIncident>(`/c2/incidents/${id}/confirm`),
 

@@ -2,7 +2,7 @@
 
 > **Plataforma de Inteligencia de Fuentes Abiertas (OSINT)**  
 > Monitoreo, análisis y gestión de incidentes en Perú  
-> **Versión:** 1.1.0 | **Última actualización:** Julio 2026
+> **Versión:** 1.2.0 | **Última actualización:** Octubre 2026
 
 ---
 
@@ -24,13 +24,16 @@
    - 4.10 Sistema SITREP
    - 4.11 Scrapers y Fuentes Externas
    - 4.12 RAG Agent (Retrieval-Augmented Generation)
-   - 4.13 Utilidades
+   - 4.13 Borrado Lógico (Soft Delete) y CRUD de Recursos COP
+   - 4.14 Proxy de Tiles y Basemaps de Mapas
+   - 4.15 Utilidades
 5. [FRONTEND (React/TypeScript)](#5-frontend-reacttypescript)
    - 5.1 Estructura General
    - 5.2 Gestión de Estado (Zustand)
    - 5.3 Servicios/APIs
    - 5.4 Componentes y Páginas
    - 5.5 Sistema COP - Componentes de Mapa
+   - 5.6 Mapas Base, Rótulos y Rendimiento
 6. [INFRAESTRUCTURA DOCKER](#6-infraestructura-docker)
 7. [PIPELINE DE PROCESAMIENTO](#7-pipeline-de-procesamiento)
 8. [SEGURIDAD Y AUTENTICACIÓN](#8-seguridad-y-autenticación)
@@ -39,7 +42,8 @@
 11. [SCRIPTS DE UTILIDAD](#11-scripts-de-utilidad)
 12. [DIAGRAMA DE ARQUITECTURA](#12-diagrama-de-arquitectura)
 13. [MÉTRICAS DEL PROYECTO](#13-métricas-del-proyecto)
-14. [MEJORAS v1.1](#14-mejoras-v11)
+14. [MEJORAS v1.2](#14-mejoras-v12-octubre-2026)
+15. [AUDITORÍA QA Y DEUDA TÉCNICA](#15-auditoría-qa-y-deuda-técnica)
 
 ---
 
@@ -56,8 +60,12 @@
 - **Detección de picos**: Algoritmo de ventana temporal para identificar anomalías en menciones
 - **Pipeline de streaming**: Kafka con 3 consumidores (NLP, eventos, riesgos)
 - **COP (Common Operating Picture)**: Gestión de incidentes, activos críticos, unidades propias, geocercas, rutas afectadas, capas operacionales
+- **CRUD completo de recursos COP**: Interfaz unificada para impactos de ruta, alertas, recomendaciones y grupos de correlación
+- **Borrado lógico (soft delete)**: Recursos COP, incidentes, activos, tareas, alertas y grupos de correlación son restaurables (no se pierde el historial auditable)
 - **SITREP**: Generación automatizada de informes de situación con distribución de riesgo
 - **RAG Agent**: Consultas en lenguaje natural sobre datos OSINT usando búsqueda semántica con pgvector
+- **Mapas base conmutable**: Satélite, calles, topográfico y oscuro (Esri) con rótulos superpuestos y proxy de tiles con caché en disco
+- **Caché de fuentes externas**: Redis (TTL 5 min) con lock anti-estampida para scrapers lentos (Bomberos, Sismos, SUTRAN, Noticias, Militares, CNAT)
 - **Dashboard en tiempo real**: KPIs, mapas de calor, WebSockets, gráficos interactivos
 - **Autenticación JWT**: Roles (admin/analyst/viewer), auditoría de acciones, brute-force protection
 - **CI/CD**: Pipeline GitHub Actions con lint, test, build Docker e integration tests
@@ -81,7 +89,7 @@
 │                    BACKEND (FastAPI - Python 3.12)                   │
 │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ │
 │  │  Routes  │ │ Services │ │  Core    │ │  Models  │ │ Schemas  │ │
-│  │  (27)    │ │  (25+)   │ │  (13)    │ │  (12)    │ │  (9)     │ │
+│  │  (30)    │ │  (28)    │ │  (13)    │ │  (12)    │ │  (9)     │ │
 │  └────┬─────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘ │
 │       └────────────┴────────────┴────────────┴────────────┘       │
 │                            │                                        │
@@ -127,14 +135,18 @@
 | feedparser | - | Parsing de RSS |
 | beautifulsoup4 | - | Scraping HTML |
 | tenacity | 8.2+ | Reintentos |
+| httpx | 0.27+ | Cliente HTTP (proxy de tiles, scrapers) |
+| Alembic | 1.13+ | Migraciones de base de datos |
+| Pillow | 10+ | Miniaturas de archivos |
 
 ### Frontend (TypeScript/React)
 
 | Tecnología | Versión | Propósito |
 |------------|---------|-----------|
 | React | 19.2.5 | UI Framework |
-| TypeScript | 5.4.5 | Tipado estático |
+| TypeScript | 5.9 | Tipado estático |
 | Vite | 8.0+ | Build tool |
+| React Router | 7.18 | Enrutamiento SPA |
 | Tailwind CSS | 4.2.4 | Estilos |
 | Leaflet | 1.9.4 | Mapas interactivos |
 | react-leaflet | 5.0.0 | Integración React-Leaflet |
@@ -218,6 +230,8 @@ Clase `Settings` (pydantic-settings) con todas las variables de entorno:
   - `increment_metric()` — Contadores
   - `track_recent_event()` — Eventos recientes (máx 1000)
   - `update/get_entity_graph()` — Graph de entidades (sets)
+  - `get_json()/set_json()` — Serialización JSON genérica (NUEVO v1.2)
+  - `cached_json(key, ttl, producer, force=False)` — Cache-aside con **lock Redis `SET NX`** (NUEVO v1.2): evita que N peticiones concurrentes disparen N llamadas al upstream lento (anti-estampida / cache stampede)
 
 #### `app/core/rate_limiter.py` — Rate Limiting con Brute-Force Protection
 - Dual: Redis (si disponible) + InMemory fallback
@@ -231,6 +245,7 @@ Clase `Settings` (pydantic-settings) con todas las variables de entorno:
   - Default: 60/min por IP
 - `check_login_failed_limit()`: Bloquea tras 3 intentos fallidos (15min)
 - `record_failure()`: Registra intento fallido para tracking
+- **`EXEMPT_PREFIXES = ("/tiles/",)`** (NUEVO v1.2): el proxy de tiles queda exento del límite global (una vista de mapa pide 16-30 tiles; sin la exención devolvía 429 y los distritos aparecían en blanco)
 
 #### `app/core/ws_auth.py` — Autenticación WebSocket (NUEVO v1.1)
 - `authenticate_ws()`: Valida token JWT de query params + verifica roles
@@ -314,8 +329,28 @@ Clase `Settings` (pydantic-settings) con todas las variables de entorno:
 | `evidence_urls` | JSON | URLs de evidencia |
 | `tags` | JSON | Tags |
 | `created_at/updated_at/confirmed_at/closed_at` | DateTime | Timestamps |
+| `deleted_at` | DateTime | Borrado lógico (restaurable) |
 
-#### Modelos COP Adicionales (8 tablas)
+#### Borrado lógico (soft delete) — NUEVO v1.2
+
+A partir de v1.2, las entidades operativas no se eliminan físicamente: se marca `deleted_at` y se filtran por defecto (`deleted_at IS NULL`). Cada recurso expone `DELETE /{id}` (marca) y `POST /{id}/restore` (desmarca). Columnas añadidas vía Alembic:
+
+| Tabla | Columnas añadidas | Migración |
+|-------|-------------------|-----------|
+| `cop_incidents` | `deleted_at` | `b7c4e1a9d2f6` |
+| `cop_critical_assets` | `deleted_at` | `b7c4e1a9d2f6` |
+| `cop_own_units` | `deleted_at`, `updated_at` | `a3f9b2c1d7e4` |
+| `cop_operational_tasks` | `deleted_at`, `updated_at` | `a3f9b2c1d7e4` |
+| `cop_decision_recommendations` | `deleted_at`, `updated_at` | `a3f9b2c1d7e4` |
+| `cop_route_impacts` | `deleted_at`, `updated_at` | `a3f9b2c1d7e4` |
+| `alerts` | `deleted_at`, `updated_at` | `a3f9b2c1d7e4` |
+| `c2_correlation_groups` | `deleted_at` | `a3f9b2c1d7e4` |
+
+> **Motivo:** `delete_incident` y `delete_critical_asset` hacían `db.delete()` físico, y las FK `ON DELETE CASCADE` de `cop_incident_updates`/`evidence`/`sources` se llevaban el historial auditable. El soft delete preserva la trazabilidad y permite restaurar.
+
+Además, `RouteImpact.incident_id` pasa a ser **nullable** (permite registrar impactos de ruta sin incidente asociado).
+
+#### Modelos COP Adicionales (12 tablas)
 | Modelo | Tabla | Propósito |
 |--------|-------|-----------|
 | `IncidentUpdate` | `cop_incident_updates` | Historial de cambios en incidentes |
@@ -362,48 +397,69 @@ Clase `Settings` (pydantic-settings) con todas las variables de entorno:
 | `user.py` | `UserCreate`, `UserLogin`, `UserResponse`, `Token` |
 | `raw_item.py` | `RawItemCreate`, `RawItemResponse` |
 | `nlp.py` | `NLPAnalyzeRequest`, `NLPAnalyzeResponse` |
-| `cop.py` | `IncidentCreate/Update`, `OperationalLayerCreate/Update`, `CriticalAssetCreate/Update`, `OwnUnitCreate/Update`, `GeofenceCreate/Update`, `SnapshotResponse`, etc. |
+| `cop.py` | `IncidentCreate/Update`, `OperationalLayerCreate/Update`, `CriticalAssetCreate/Update`, `OwnUnitCreate/Update`, `GeofenceCreate/Update`, `SnapshotResponse`, **`OperationalTaskCreate/Update/Out`**, **`RouteImpactCreate/Update/Out`**, **`RecommendationCreate/Update`**, etc. (v1.2) |
+| `alert.py` | `AlertCreate`, `AlertUpdate`, `AlertOut`, `AlertListResponse` (CRUD ampliado en v1.2) |
 | `sitrep.py` | `SitrepCreate`, `SitrepResponse`, `Source`, `Watchlist`, `AlertRule`, `OperatorAction` |
-| `c2_enhanced.py` | Schemas para risk assessment, correlation, campaigns, entity graph, hotzones, timelines, decision logs |
+| `c2_enhanced.py` | Schemas para risk assessment, correlation, campaigns, entity graph, hotzones, timelines, decision logs + **`CorrelationGroupCreate/Update`** (v1.2) |
 
 ---
 
-### 4.4 Rutas/Endpoints (28 routers)
+### 4.4 Rutas/Endpoints (30 routers)
 
 | Router | Endpoints | Propósito |
 |--------|-----------|-----------|
-| `health` | `GET /health` | Health check del sistema |
+| `health` | `GET /health`, `/health/detailed`, `/health/ready` | Health check del sistema |
 | `auth` | `POST /auth/register`, `POST /auth/login`, `GET /auth/check`, `GET /auth/users` | Autenticación |
 | `users` | CRUD `/users/*` | Gestión de usuarios (admin) |
+| `admin` | `/admin/*` | Administración del sistema (admin) |
 | `audit` | `GET /audit/logs` | Logs de auditoría |
 | `events` | CRUD `/events/*`, búsqueda, filtros geo | Gestión de eventos |
-| `alerts` | `GET /alerts` (todas/activas) | Alertas |
+| `alerts` | **CRUD completo** `GET/POST /alerts`, `GET/PATCH/DELETE /alerts/{id}`, `POST /alerts/{id}/restore`, `PATCH /alerts/{id}/review`, `include_deleted` | Alertas (v1.2) |
 | `raw_items` | CRUD, `POST /raw-items/ingest-demo`, `POST /raw-items/ingest-stream`, `GET /raw-items/alerts/realtime`, `GET /raw-items/events/{id}/risk` | Items crudos |
 | `nlp` | `POST /nlp/analyze`, `POST /nlp/sentiment` | Análisis NLP |
 | `kpis` | `GET /kpis` | KPIs del dashboard |
-| `dashboard` | `GET /dashboard` | Datos completos del dashboard |
-| `mapa` | `GET /mapa/events` | Eventos georreferenciados |
+| `dashboard` | `GET /dashboard` | Datos completos del dashboard (usa caché externa) |
+| `mapa` | `GET /mapa/events`, `GET /mapa/marcadores` | Eventos/marcadores georreferenciados (caché externa v1.2) |
+| `tiles` | `GET /tiles/{style}/{z}/{x}/{y}.png`, `GET /tiles/cache/stats` | **Proxy de tiles con caché en disco (NUEVO v1.2, sin auth)** |
 | `activity` | `GET /activity` | Feed de actividad reciente |
 | `event_types` | `GET /event-types` | Agregación por tipo |
 | `sources` | `GET /sources` | Estadísticas de fuentes |
 | `entities` | `GET /entities` | Extracción de entidades |
-| `bomberos` | `GET /bomberos/incidents` | Scraper Bomberos Perú |
+| `bomberos` | `GET /bomberos/incidents` (`refresh=true` bypass caché) | Scraper Bomberos Perú |
 | `sismos` | `GET /sismos/reportes` | IGP Sismos |
 | `cnat` | `GET /cnat/eventos` | DHN Tsunamis |
 | `sutran` | `GET /sutran/alertas` | SUTRAN Tráfico |
 | `noticias` | `GET /noticias` | Google News RSS |
 | `militares` | `GET /militares` | Noticias militares |
 | `datacrim` | `GET /datacrim/*` | INEI Datacrim crimen |
-| `cop` | CRUD `/cop/*` (incidents, layers, units, assets, geofences, routes, kpis, snapshots, timeline) | COP completo |
+| `cop` | CRUD `/c2/*` (incidents, layers, units, assets, geofences, routes, kpis, snapshots, timeline) + **soft delete/restore, tasks, route-impacts, recommendations** (v1.2) | COP completo |
 | `sitrep` | CRUD `/sitrep/*` (reports, sources, watchlists, alert-rules, actions) | SITREP |
-| `c2_enhanced` | `/c2/*` (risk-assessment, correlation, campaigns, entity-graph, hotzones, timeline, decisions) | C2 avanzado |
+| `c2_enhanced` | `/c2/*` (risk-assessment, correlation, campaigns, entity-graph, hotzones, timeline, decisions) + **CRUD de grupos de correlación** (v1.2) | C2 avanzado |
 | `ai` | `POST /ai/query`, `GET /ai/suggestions` | RAG Agent: consultas en lenguaje natural |
 | `ml` | `GET /ml/*` | Estado de modelos ML |
-| `files` | `POST/GET /files/*` | Upload/download de archivos |
+| `files` | `POST/GET/DELETE /files/*`, `GET /files/{id}/download?variant=thumb` | Upload/download de archivos (miniatura v1.2) |
+
+**Nuevos endpoints COP v1.2 (`/c2`):**
+
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| `GET` | `/c2/incidents/deleted` | Incidentes eliminados lógicamente |
+| `POST` | `/c2/incidents/{id}/restore` | Restaurar incidente |
+| `GET` | `/c2/tasks` | Listar tareas (`include_deleted`) |
+| `POST` | `/c2/tasks` | Crear tarea (body JSON) |
+| `PATCH` | `/c2/tasks/{id}` | Actualizar tarea |
+| `POST` | `/c2/tasks/{id}/complete` | Completar tarea |
+| `DELETE` | `/c2/tasks/{id}` / `POST .../restore` | Borrado lógico / restaurar |
+| `GET` | `/c2/route-impacts` | Listar impactos de ruta (`include_deleted`) |
+| `POST/PATCH/DELETE` | `/c2/route-impacts[/{id}]` + `POST .../restore` | CRUD impacto de ruta |
+| `GET` | `/c2/recommendations` | Listar recomendaciones (`incident_id`, `include_deleted`, `limit`) |
+| `POST/PATCH/DELETE` | `/c2/recommendations[/{id}]` + `POST .../restore` | CRUD recomendaciones |
+| `POST/PATCH/DELETE` | `/c2/resources/{id}` + `POST .../restore` | Borrado lógico de unidades propias |
+| `POST/PATCH/DELETE` | `/c2/correlation/groups[/{id}]` + `POST .../restore` | CRUD grupos de correlación |
 
 ---
 
-### 4.5 Servicios (25+ módulos)
+### 4.5 Servicios (28 módulos + subpaquetes)
 
 #### `nlp_service.py` — Pipeline de NLP
 - `nlp_analyze()`: Análisis completo (keywords, entidades peruanas, impacto, rumor, prioridad operacional)
@@ -577,13 +633,28 @@ Estructura en `services/risk_engine/`:
 
 ### 4.9 Sistema COP (Common Operating Picture)
 
-#### `cop_service.py` — Servicio central COP (583 líneas)
+#### `cop_service.py` — Servicio central COP (v1.2)
 
 **Gestión de incidentes:**
 - CRUD completo (crear, actualizar, confirmar, descartar, cerrar, eliminar)
 - Filtros por tipo, severidad, estado, región, búsqueda, rango temporal
 - Ordenamiento por severidad (crítico primero)
 - KPIs en tiempo real: incidentes activos, alertas críticas, eventos última hora, rutas afectadas, recursos disponibles
+- **Soft delete**: `delete_incident()` marca `deleted_at` (antes hacía DELETE físico con cascada), `restore_incident()` restaura, `list_deleted_incidents()` lista la papelera
+
+**Tareas operacionales (`cop_operational_tasks`) — NUEVO v1.2:**
+- `list_operational_tasks()` / `create_operational_task()` / `update_operational_task()` / `delete_operational_task()` / `restore_operational_task()`
+- `_sync_unit_status()`: sincroniza el estado de la unidad asignada (`asignado`/`disponible`) al crear, reasignar, completar o cancelar tareas
+- Broadcast WebSocket: `task_created`, `task_updated`, `task_deleted`
+
+**Impactos de ruta (`cop_route_impacts`) — NUEVO v1.2:**
+- CRUD + soft delete/restore, broadcast `route_impact_created/updated/deleted`
+
+**Recomendaciones (`cop_decision_recommendations`) — NUEVO v1.2:**
+- CRUD + soft delete/restore, listado global o por incidente, broadcast `recommendation_created/updated/deleted`
+
+**Unidades propias y activos críticos:**
+- `delete_own_unit()`/`restore_own_unit()`, `delete_critical_asset()` (ahora soft delete)/`restore_critical_asset()`
 
 **Recomendaciones automáticas:**
 - 9 tipos de incidente con recomendaciones específicas (bloqueo_vial, sismo, incendio, inundación, accidente_tránsito, protesta, criminalidad, huaico, accidente_aéreo)
@@ -655,6 +726,8 @@ Estructura en `services/risk_engine/`:
 | `datacrim_service.py` | INEI ArcGIS | Datos de criminalidad | 15 min |
 | `scrapers.py` | Múltiples sitios | Scraping general | 15 min |
 
+**Caché de fuentes externas (NUEVO v1.2):** los endpoints de fuentes y el dashboard comparten *fetchers* cacheados en Redis (`routes/mapa.py`: `fetch_bomberos_raw`, `fetch_sismos_raw`, `fetch_cnat_raw`, `fetch_sutran_raw`, `fetch_noticias_raw`, `fetch_militares_raw`). TTL de 300 s con `cached_json()` y lock anti-estampida, de modo que el dashboard no vuelve a scrapear lo que una página acaba de pedir. `/bomberos/incidents?refresh=true` fuerza la recarga.
+
 ---
 
 ### 4.12 RAG Agent (Retrieval-Augmented Generation) — NUEVO v1.1
@@ -719,7 +792,66 @@ Para activar: configurar `LLM_API_KEY` y `LLM_API_URL` en `.env`.
 
 ---
 
-### 4.13 Utilidades
+### 4.13 Borrado Lógico (Soft Delete) y CRUD de Recursos COP — NUEVO v1.2
+
+El sistema incorpora un patrón uniforme de **borrado lógico** y **CRUD genérico** para los recursos operativos del COP. La lógica se centraliza en `cop_service.py` y `c2_enhanced.py`, exponiendo siempre el par `DELETE` + `POST /restore` y el parámetro `include_deleted` en los listados.
+
+**Recursos con ciclo de vida completo (crear / editar / eliminar lógico / restaurar):**
+
+| Recurso | Endpoint base | Servicio frontend |
+|---------|---------------|-------------------|
+| Incidentes | `/c2/incidents` | `c2.service.ts` |
+| Unidades propias | `/c2/resources` | `resources.service.ts` |
+| Tareas operacionales | `/c2/tasks` | `tasks.service.ts` |
+| Impactos de ruta | `/c2/route-impacts` | `copCrud.service.ts` |
+| Alertas | `/alerts` | `copCrud.service.ts` |
+| Recomendaciones | `/c2/recommendations` | `copCrud.service.ts` |
+| Grupos de correlación | `/c2/correlation/groups` | `copCrud.service.ts` |
+| Activos críticos | `/c2/assets` | — |
+
+**Convenciones:**
+- Listados filtran `deleted_at IS NULL` por defecto; `?include_deleted=true` muestra la papelera.
+- Eliminar = marcar `deleted_at = utcnow()` (no borra filas; preserva el historial y las FK).
+- Restaurar = `deleted_at = None`.
+- Cada mutación emite un evento WebSocket (`*_deleted`, `*_updated`, `*_created`, `*_restored`).
+
+**Endurecimiento de la ingesta (v1.2):** `auth.register` ya **no acepta el rol enviado por el cliente**; todo registro público se crea como `viewer` (evita auto-escalada de privilegios).
+
+---
+
+### 4.14 Proxy de Tiles y Basemaps de Mapas — NUEVO v1.2
+
+#### `routes/tiles.py` — Proxy de tiles con caché en disco
+
+**Motivación medida:** desde la red de operación, cada tile de Esri tarda ~350 ms; servido desde disco tarda ~1 ms. El proxy descarga el tile la primera vez y luego lo sirve localmente.
+
+**Estilos (whitelist estricta para no ser proxy abierto):**
+
+| Estilo | Servicio Esri | Max zoom |
+|--------|---------------|----------|
+| `streets` | World_Street_Map | 19 |
+| `satellite` | World_Imagery | 19 |
+| `satellite-labels` | World_Boundaries_and_Places | 19 |
+| `topo` | World_Topo_Map | 19 |
+| `dark` | Canvas/World_Dark_Gray_Base | 16 |
+| `dark-labels` | Canvas/World_Dark_Gray_Reference | 16 |
+
+**Características:**
+- Caché en `.tilecache/` (TTL 30 días, `Cache-Control: max-age=86400`), tamaño máximo de tile 4 MB.
+- **Un solo fetch por tile**: lock por clave (`threading.Lock`) para que N pestañas no lancen N peticiones a Esri.
+- Endpoint **sin autenticación a propósito**: Leaflet carga tiles como `<img src>`, que no puede enviar el header `Authorization`.
+- Exento de rate limit global (`EXEMPT_PREFIXES`).
+- `GET /tiles/cache/stats`: tamaño del caché y tiles por estilo.
+- **Limitación conocida:** los estilos vectoriales de Esri no tienen datos de calle a z≥17 en la costa de Lima (Miraflores, San Isidro, Barranco, etc.); es una limitación del proveedor, no del proxy.
+
+#### `scripts/preseed_tiles.py` — Precarga del caché
+
+- Descarga masiva reanudable (ThreadPoolExecutor, 10 workers) de Lima (bounds por defecto) o Perú.
+- Uso: `python -m scripts.preseed_tiles [--max-zoom 17] [--styles streets,satellite] [--bounds lima|peru|"lat0,lon0,lat1,lon1"]`.
+
+---
+
+### 4.15 Utilidades
 
 | Archivo | Propósito |
 |---------|-----------|
@@ -736,10 +868,12 @@ Para activar: configurar `LLM_API_KEY` y `LLM_API_URL` en `.env`.
 ```
 frontend/src/
 ├── main.tsx                    # Entry point React 19
-├── App.tsx                     # Root component (ruteo por estado, theme toggle)
+├── App.tsx                     # Root component (React Router 7 + lazy, ErrorBoundary, Suspense)
 ├── index.css                   # Tailwind v4, custom properties, Leaflet overrides
+├── config/
+│   └── basemaps.ts             # Definición de basemaps Esri + persistencia en localStorage
 ├── utils/
-│   ├── api.ts                  # API_BASE, ApiClient, authHeaders, token refresh
+│   ├── api.ts                  # API_BASE, ApiClient, authHeaders, token refresh, downloadFile
 │   └── cn.ts                   # Classnames utility
 ├── types/                      # 13 archivos de tipos TypeScript
 │   ├── index.ts                # Re-exports
@@ -750,29 +884,36 @@ frontend/src/
 │   └── leaflet.heat.d.ts      # Declaraciones leaflet.heat
 ├── store/                      # 8 stores Zustand
 │   ├── useAuthStore.ts         # Auth + persist
-│   ├── useCopStore.ts          # COP completo
+│   ├── useCopStore.ts          # COP completo (soft delete/restore, clearError)
 │   ├── useDelitoStore.ts       # Datos crimen
 │   ├── useRiskStore.ts         # Riesgo, hotzones, campañas
 │   ├── useWebSocketStore.ts    # WebSocket auto-reconnect
-│   ├── useResourceStore.ts     # Recursos CRUD
+│   ├── useResourceStore.ts     # Recursos CRUD + delete/restore + showDeleted
 │   ├── useSitrepStore.ts       # SITREP
 │   └── useStore.ts             # Hook genérico
-├── services/                   # 8 API clients
-│   ├── c2.service.ts           # COP API
+├── services/                   # 10 API clients
+│   ├── c2.service.ts           # COP API (+ restoreIncident, listDeletedIncidents)
+│   ├── copCrud.service.ts      # CRUD genérico: route-impacts, alerts, recommendations, correlation groups
 │   ├── risk.service.ts         # Riesgo/correlación
-│   ├── resources.service.ts    # Recursos
+│   ├── resources.service.ts    # Recursos (+ remove/restore)
 │   ├── layerData.service.ts    # Capas
 │   ├── datacrim.service.ts     # Datacrim INEI
 │   ├── sitrep.service.ts       # SITREP
 │   ├── importToCop.ts          # Importación a COP
-│   └── tasks.service.ts        # Tareas
+│   ├── files.service.ts        # Archivos (+ open/thumbnail)
+│   └── tasks.service.ts        # Tareas (CRUD JSON + setStatus)
 ├── components/
 │   ├── ProtectedRoute.tsx      # Guard de autenticación
-│   ├── header/Header.tsx       # Navbar superior
-│   ├── sidebar/Sidebar.tsx     # Navegación lateral
+│   ├── header/Header.tsx       # Navbar superior (+ BasemapSwitcher)
+│   ├── sidebar/Sidebar.tsx     # Navegación lateral (+4 items COP)
 │   ├── ui/ConfirmModal.tsx     # Modal de confirmación
-│   ├── map/CrimeHeatmap.tsx    # Mapa de calor crimen
-│   ├── map/DelitoMap.tsx       # Mapa de delitos
+│   ├── map/
+│   │   ├── BaseTiles.tsx       # Capa base + rótulos del basemap activo
+│   │   ├── BasemapSwitcher.tsx # Selector de mapa base y toggle de rótulos
+│   │   ├── FitBoundsOnce.tsx   # Encuadre único (no resetea el zoom del usuario)
+│   │   ├── mapPerf.ts          # Ajustes de rendimiento compartidos
+│   │   ├── CrimeHeatmap.tsx    # Mapa de calor crimen
+│   │   └── DelitoMap.tsx       # Mapa de delitos
 │   ├── pages/                  # 12 páginas principales
 │   │   ├── LoginPage.tsx
 │   │   ├── CopPage.tsx         # Centro de comando
@@ -798,11 +939,13 @@ frontend/src/
 │       ├── RecommendationsPanel.tsx, ResourcesPanel.tsx
 │       ├── TimelinePanel.tsx, CorrelationPanel.tsx
 │       ├── DecisionLogPanel.tsx, LiveAlertToast.tsx
-└── pages/                      # 4 páginas adicionales
+└── pages/                      # 8 páginas adicionales
     ├── SitrepPage.tsx
     ├── RiskAnalyticsPage.tsx
-    ├── ResourcesPage.tsx
-    └── TasksPage.tsx
+    ├── ResourcesPage.tsx        # + editar/eliminar/restaurar
+    ├── TasksPage.tsx            # + editar/eliminar/restaurar
+    ├── CopResourcePage.tsx      # CRUD genérico configurable (v1.2)
+    └── CopResourcePages.tsx     # RouteImpacts, Alerts, Recommendations, CorrelationGroups
 ```
 
 ### 5.2 Gestión de Estado (Zustand)
@@ -810,11 +953,11 @@ frontend/src/
 | Store | Estado | Acciones |
 |-------|--------|----------|
 | `useAuthStore` | token, user, loading | login, logout, checkAuth, refreshAuth |
-| `useCopStore` | incidents, layers, resources, assets, geofences, routes, kpis, timeline, recommendations | CRUD completo + fetch |
+| `useCopStore` | incidents, layers, resources, assets, geofences, routes, kpis, timeline, recommendations | CRUD completo + fetch, deleteIncident/restoreIncident, clearError |
 | `useDelitoStore` | crimes, filters, pagination, heatmap | fetch with filters |
 | `useRiskStore` | risk evaluation, hotzones, campaigns, correlations | evaluate, detect campaigns |
 | `useWebSocketStore` | socket, connected, reconnect | connect, disconnect, dispatch events |
-| `useResourceStore` | resources (personnel, vehicles, equipment) | CRUD |
+| `useResourceStore` | resources (personnel, vehicles, equipment), filters.showDeleted | CRUD + delete/restore, búsqueda local |
 | `useSitrepStore` | reports, loading | generate, list, preview |
 | `useStore` | Generic reactive state slices | - |
 
@@ -827,11 +970,13 @@ frontend/src/
 - `ApiClient` class: get/post/patch/delete/upload/download
 
 **Services específicos** (todos usan `ApiClient`):
-- `c2.service.ts`: Endpoints COP (/cop/*)
+- `c2.service.ts`: Endpoints COP (/c2/*), incluye `restoreIncident` y `listDeletedIncidents`
+- `copCrud.service.ts` (v1.2): CRUD genérico para `/c2/route-impacts`, `/alerts`, `/c2/recommendations` y `/c2/correlation/groups`; `unwrap()` normaliza las respuestas con forma `{ alerts: [...] }`
 - `risk.service.ts`: Evaluación de riesgo, hotzones, campañas
 - `sitrep.service.ts`: Generación y listado de SITREP
-- `resources.service.ts`: CRUD de recursos
-- `tasks.service.ts`: CRUD de tareas
+- `resources.service.ts`: CRUD de recursos + `remove`/`restore`
+- `tasks.service.ts`: CRUD de tareas (JSON body), `setStatus`, `complete`, `remove`, `restore`
+- `files.service.ts`: subida/descarga, `open()` y miniaturas
 - `datacrim.service.ts`: Datos INEI
 - `layerData.service.ts`: Datos de capas
 - `importToCop.ts`: Importación de fuentes externas a COP
@@ -839,8 +984,9 @@ frontend/src/
 ### 5.4 Componentes y Páginas
 
 **App.tsx**: Componente raíz con:
-- Ruteo por estado (sin React Router) mediante `pageMap`
-- 16 páginas registradas: config, profile, users, audit, cop, sitrep, risk, resources, tasks, mapadelito, bomberos, sutran, sismos, noticias, militares
+- **React Router 7** (`react-router-dom`) con `Routes`/`Route`, `Navigate` y `lazy()` + `Suspense` para code-splitting
+- 20 rutas registradas: `/cop`, `/mapadelito` (default), `/risk`, `/sitrep`, `/resources`, `/tasks`, `/route-impacts`, `/alerts`, `/recommendations`, `/correlation-groups`, `/bomberos`, `/sutran`, `/sismos`, `/noticias`, `/militares`, `/config`, `/users`, `/audit`, `/profile`
+- `ProtectedRoute` (auth) + `ErrorBoundary` envolviendo el contenido
 - Theme toggle (dark/light) con persistencia en localStorage
 - Layout: Sidebar + Header + Main content
 
@@ -857,9 +1003,15 @@ frontend/src/
 | **SismosCnatUnificadoPage** | Sismos + tsunamis unificados, auto-refresh 2min |
 | **NoticiasPage** | Feed de noticias con búsqueda, filtros, valor scoring |
 | **MilitaresPage** | Visor de inteligencia militar |
-| **ResourcesPage** | Gestión de recursos con tabla, CRUD, asignación |
-| **TasksPage** | Kanban de tareas operacionales |
+| **ResourcesPage** | Gestión de recursos con tabla, CRUD, asignación, edición, borrado lógico y restauración |
+| **TasksPage** | Lista/kanban de tareas operacionales con edición, borrado lógico y restauración |
+| **RouteImpactsPage** (v1.2) | CRUD de impactos de ruta (vía `CopResourcePage`) |
+| **AlertsPage** (v1.2) | CRUD de alertas con severidad, estado y score |
+| **RecommendationsPage** (v1.2) | CRUD de recomendaciones de decisión |
+| **CorrelationGroupsPage** (v1.2) | CRUD de grupos de correlación |
 | **LoginPage** | Formulario de autenticación |
+
+> Las 4 páginas v1.2 reutilizan el componente genérico `CopResourcePage`, que genera tabla + modal de alta/edición a partir de una `ResourceConfig` declarativa (campos, columnas, defaults) y expone acciones de crear/editar/eliminar/restaurar.
 
 ### 5.5 Sistema COP - Componentes de Mapa
 
@@ -885,6 +1037,25 @@ frontend/src/
 | `CorrelationPanel.tsx` | Análisis de correlación |
 | `DecisionLogPanel.tsx` | Log de decisiones con auditoría |
 | `LiveAlertToast.tsx` | Notificaciones toast en tiempo real |
+
+### 5.6 Mapas Base, Rótulos y Rendimiento — NUEVO v1.2
+
+Anteriormente cada mapa incrustaba su propio `TileLayer` de CARTO dark. Ahora todos los mapas (COP, Delito, Bomberos, SUTRAN, Sismos/CNAT) comparten la misma infraestructura de mapas.
+
+| Archivo | Función |
+|---------|---------|
+| `config/basemaps.ts` | Catálogo de basemaps (satellite, streets, topo, dark) con `url`, `labelsUrl`, atribución y `maxZoom`; persistencia de selección y rótulos en `localStorage`; evento `basemapchange` |
+| `components/map/BaseTiles.tsx` | Renderiza la capa base del basemap activo + capa de rótulos opcional; `useBasemap()` reactivo |
+| `components/map/BasemapSwitcher.tsx` | Selector de mapa base + botón de mostrar/ocultar rótulos (en el Header) |
+| `components/map/FitBoundsOnce.tsx` | Encuadra una sola vez (evita que el polling resetee el encuadre del usuario); `resetKey` fuerza re-encuadre al cambiar de vista |
+| `components/map/mapPerf.ts` | `MAP_PERF` (`preferCanvas`, `fadeAnimation:false`, `worldCopyJump`), `BASE_TILE_PERF` y `LABEL_TILE_PERF` (los rótulos se piden solo cuando el mapa queda quieto) |
+
+**Basemaps disponibles** (servidos por el proxy `/tiles/`): Satélite (+rótulos), Calles, Topográfico y Oscuro (+rótulos). Por defecto: **Calles con rótulos** (es el proveedor que mantiene nombres de calle hasta z19).
+
+**Rendimiento de mapas:**
+- `MapResizer` usa un único `requestAnimationFrame` por lote de redimensionados (`invalidateSize({ pan: false })`).
+- `preferCanvas` dibuja vectores/polilíneas en canvas en vez de nodos DOM.
+- `FitBoundsOnce` reemplaza a los antiguos `FitBounds` que re-encuadraban en cada refresh por polling.
 
 ---
 
@@ -919,6 +1090,11 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
 ### Red
 - Red bridge: `osint_network`
 - Volumen persistente: `postgres_data`
+
+### Caché de tiles (v1.2)
+- Directorio `.tilecache/` (configurable con `TILE_CACHE_DIR`), ignorado por git.
+- Se recomienda montarlo como volumen persistente en producción para no perder la precarga entre reinicios.
+- `GET /tiles/cache/stats` reporta tamaño total y por estilo.
 
 ---
 
@@ -1002,6 +1178,7 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
 - **Jerarquía de roles**: admin(3) > analyst(2) > viewer(1)
 - **Protección de rutas**: `require_role()` decorator
 - **Auditoría**: `log_audit()` registra todas las acciones
+- **Registro público restringido (v1.2)**: `POST /auth/register` ignora el rol enviado por el cliente y siempre asigna `viewer` (evita auto-escalada de privilegios)
 
 ### Rate Limiting (v1.1 Reforzado)
 - Dual: Redis (si disponible) + InMemory fallback
@@ -1112,30 +1289,38 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 ## 10. PRUEBAS
 
-### Backend Tests (11 archivos)
+### Backend Tests (28 archivos)
 
-| Archivo | Pruebas | Descripción |
-|---------|---------|-------------|
-| `conftest.py` | - | Fixtures: mock_db, mock_user, client, auth_client, db_session (real DB), auth_headers |
-| `test_config.py` | 4 | Validación de settings, thresholds, pool |
-| `test_auth.py` | 6 | Hashing, JWT, jerarquía de roles, salting |
-| `test_nlp_service.py` | 8 | Keywords, clasificación, normalización de ubicaciones |
-| `test_risk_engine.py` | 10 | Clasificación, señales individuales, cálculo, alertas |
-| `test_aggregator.py` | 5 | Pesos, cero, máximo, parcial, mixto |
-| `test_text_cleaner.py` | 7 | HTML, español, whitespace, summary |
-| `test_vector_utils.py` | 3 | Roundtrip vector-JSON, empty, null |
-| `test_e2e.py` | 8 | End-to-end: health, auth, NLP, ingest, streaming, alerts |
-| **`test_integration.py`** (NUEVO) | 6 | Event CRUD, User CRUD, health endpoints, auth flow con DB real |
-| **`test_rag_service.py`** (NUEVO) | 12 | Parsing embeddings, format context, cosine similarity, RAG query |
+Estructura: tests raíz + subdirectorios `core/`, `routes/`, `services/` y `utils/`.
+
+| Archivo | Descripción |
+|---------|-------------|
+| `conftest.py` | Fixtures: mock_db, mock_user, client, auth_client, db_session (real DB), auth_headers |
+| `test_config.py` | Validación de settings, thresholds, pool |
+| `test_auth.py` | Hashing, JWT, jerarquía de roles, salting |
+| `test_nlp_service.py` | Keywords, clasificación, normalización de ubicaciones |
+| `test_risk_engine.py` | Clasificación, señales individuales, cálculo, alertas |
+| `test_risk_unified.py`, `test_aggregator.py`, `test_aggregator_unified.py` | Motor de riesgo unificado y agregación de señales |
+| `test_correlation_unified.py` | Correlación multi-señal unificada |
+| `test_classifier_trainer.py`, `test_event_classifier.py` | Entrenamiento y clasificación de eventos |
+| `test_text_cleaner.py`, `test_vector_utils.py` | Utilidades de texto y vectores |
+| `test_e2e.py` | End-to-end: health, auth, NLP, ingest, streaming, alerts |
+| `test_integration.py` | Event CRUD, User CRUD, health endpoints, auth flow con DB real |
+| `test_rag_service.py` | Parsing embeddings, format context, cosine similarity, RAG query |
+| `core/test_cached.py`, `core/test_rate_limiter.py` | Decorador de caché y rate limiter |
+| `routes/test_alerts.py`, `routes/test_auth.py`, `routes/test_cop.py`, `routes/test_events.py`, `routes/test_health.py`, `routes/test_kpis.py` | Pruebas por router |
+| `services/test_embedding_service.py`, `services/test_spike_detector.py`, `services/test_websocket_manager.py` | Pruebas de servicios |
+| `utils/test_coords.py`, `utils/test_time_utils.py` | Utilidades de coordenadas y tiempo |
 
 ### Cobertura de pruebas
 - Autenticación y autorización
 - Procesamiento NLP
 - Motor de riesgo (señales, agregación, clasificación, alertas)
-- Utilidades (texto, vectores)
+- Utilidades (texto, vectores, coordenadas, tiempo)
 - Integración end-to-end vía HTTP
-- **NUEVO**: Integración con PostgreSQL real
-- **NUEVO**: Servicio RAG con mocks
+- Integración con PostgreSQL real
+- Servicio RAG con mocks
+- Caché y rate limiter
 
 ### Ejecución de tests
 
@@ -1163,7 +1348,19 @@ cd frontend && npm run lint
 | `backend/seed_c2_data.py` | Población inicial: 19 activos críticos, 8 unidades, 4 geocercas, 4 rutas, 14 capas |
 | `backend/update_coords.py` | Actualiza coordenadas lat/lng de eventos existentes |
 | `backend/migrate.py` | Migración de esquema DB (tablas C2, external_events, columnas nuevas) |
+| `backend/scripts/preseed_tiles.py` | **v1.2:** precarga reanudable del caché de tiles (Lima/Perú, multi-estilo, multihilo) |
+| `backend/scripts/import_critical_assets.py` | **v1.2:** importa activos críticos desde TSV (idempotente por nombre+coordenadas) |
+| `backend/data/activos_criticos_lima.tsv` | **v1.2:** dataset de activos críticos de Lima para el importador |
 | `run.sh` | Script integral de despliegue (385 líneas): verifica dependencias, inicia Docker, crea topics Kafka, instala dependencias Python/Node, inicia backend y frontend |
+
+### Migraciones (Alembic)
+
+| Revisión | Descripción |
+|----------|-------------|
+| `71175197a3d9` | Esquema inicial |
+| `fd8e2c1a4b5f` | Tabla `uploaded_files` |
+| `a3f9b2c1d7e4` | **v1.2:** soft delete (`deleted_at`) y `updated_at` en recursos COP, alertas y grupos de correlación |
+| `b7c4e1a9d2f6` | **v1.2:** soft delete en `cop_incidents` y `cop_critical_assets` |
 
 ---
 
@@ -1190,7 +1387,7 @@ cd frontend && npm run lint
                             │
 ┌───────────────────────────┼────────────────────────────────────────────┐
 │                    BACKEND (FastAPI - uvicorn)                          │
-│  Port: 8000/8001 | Python 3.12 | 25 routers | 25+ services             │
+│  Port: 8000/8001 | Python 3.12 | 30 routers | 28 services              │
 │                                                                         │
 │  ┌──────────────────────────────────────────────────────────────────┐   │
 │  │                      PIPELINE KAFKA                              │   │
@@ -1227,27 +1424,28 @@ cd frontend && npm run lint
 
 | Métrica | Valor |
 |---------|-------|
-| Archivos Python | 117 |
-| Líneas de código backend | ~12,500+ |
+| Archivos Python | 120 |
+| Líneas de código backend | ~14,300 |
 | Modelos ORM | 30+ (Event, Alert, User, COP 12 tablas, C2 Graph 6 tablas, SITREP 6 tablas) |
-| Routers FastAPI | 28 |
-| Schemas Pydantic | 30+ |
-| Servicios | 32+ |
-| Tests | 11 archivos, 70+ tests |
+| Routers FastAPI | 30 |
+| Schemas Pydantic | 30+ (9 archivos) |
+| Servicios | 28 módulos (+ subpaquetes risk, risk_engine, correlation, streaming) |
+| Tests | 28 archivos (unit, integración, rutas, servicios) |
 | Dependencias Python | 37 (requirements.txt consolidado) |
+| Migraciones Alembic | 4 versiones |
 | WebSocket endpoints | 3 (/ws, /c2/ws, /c2/cop/ws/{id}) |
 
 ### Frontend
 
 | Métrica | Valor |
 |---------|-------|
-| Archivos TypeScript/TSX | 75 |
-| Líneas de código frontend | ~8,000+ |
+| Archivos TypeScript/TSX | 94 |
+| Líneas de código frontend | ~12,800 |
 | Stores Zustand | 8 |
-| API Services | 8 |
-| Páginas/Componentes | 16 páginas + 23 componentes COP + 6 componentes generales |
+| API Services | 10 |
+| Páginas/Componentes | 20 rutas + 23 componentes COP + 5 componentes de mapa + genéricos |
 | Tipos TypeScript | 13 archivos |
-| Dependencias Node | 14 producción + 9 desarrollo |
+| Dependencias Node | 13 producción + 12 desarrollo |
 
 ### Infraestructura
 
@@ -1256,7 +1454,8 @@ cd frontend && npm run lint
 | Servicios Docker | 6 |
 | Topics Kafka | 5 |
 | Tablas PostgreSQL | 30+ |
-| Endpoints API | 100+ |
+| Endpoints API | 110+ |
+| Basemaps de mapa | 4 (satélite, calles, topográfico, oscuro) |
 
 ### Cobertura funcional
 
@@ -1273,9 +1472,13 @@ cd frontend && npm run lint
 | Detección de picos | Implementado (ventana temporal) |
 | Motor de riesgo v1/v2 | Implementado (21/10 señales) |
 | COP completo | Implementado (12 modelos) |
+| **Soft delete / restaurar** | **Implementado (v1.2)** |
+| **CRUD de recursos COP (rutas, alertas, recomendaciones, correlación)** | **Implementado (v1.2)** |
+| **Proxy de tiles + basemaps conmutables** | **Implementado (v1.2)** |
+| **Caché de fuentes externas (Redis + lock)** | **Implementado (v1.2)** |
 | SITREP automatizado | Implementado |
 | WebSocket en tiempo real | Implementado (con verificación de roles) |
-| Mapas interactivos (Leaflet) | Implementado |
+| Mapas interactivos (Leaflet + React Router 7) | Implementado |
 | Mapa de calor | Implementado |
 | Geocercas | Implementado |
 | Scrapers externos | Implementado (7 fuentes) |
@@ -1292,43 +1495,64 @@ cd frontend && npm run lint
 
 ---
 
-## 14. MEJORAS v1.1 (Julio 2026)
+## 14. MEJORAS v1.2 (Octubre 2026)
 
-### Bug Fixes
-- **Typo `undero_review`**: Corregido en `status.py:18` y `c2_enhanced.py:484` → `under_review`
-- **`@cached` async**: Decorador ahora detecta funciones async con `inspect.iscoroutinefunction()` y genera wrappers separados
-- **Dockerfile**: Consolidado de 3 archivos requirements (`base`, `ml`, `main`) a 1 solo con versiones pinned
-- **`.coveragerc`**: Eliminadas referencias a archivos inexistentes (`rate_limit.py`, `cop_engine/`)
+### Borrado lógico y CRUD de recursos
+- **Soft delete universal**: `deleted_at` + `updated_at` en recursos COP (`own_units`, `operational_tasks`, `decision_recommendations`, `route_impacts`), `alerts`, `c2_correlation_groups`, `cop_incidents` y `cop_critical_assets`.
+- **Restauración**: endpoint `POST /{id}/restore` y UI con checkbox "Ver eliminados" en Resources, Tasks y las páginas de recursos COP.
+- **Preservación de historial**: `delete_incident` ya no ejecuta DELETE físico (evita la cascada que borraba `incident_updates`/`evidence`/`sources`).
+- **CRUD JSON de tareas**: `/c2/tasks` migrado de query params a body JSON; se centraliza en `cop.py`/`cop_service` y sincroniza el estado de la unidad asignada.
+- **Nuevas páginas CRUD genéricas**: `CopResourcePage` + `CopResourcePages` (Impactos de Ruta, Alertas, Recomendaciones, Grupos de Correlación).
+- **`RouteImpact.incident_id` nullable**: permite impactos sin incidente asociado.
+
+### Mapas y rendimiento
+- **Proxy de tiles con caché en disco** (`/tiles/`): ~350 ms → ~1 ms por tile; whitelist de estilos, lock por tile y estadísticas de caché.
+- **Basemaps conmutables** (satélite, calles, topográfico, oscuro) con rótulos superpuestos y preferencia persistida (`BasemapSwitcher`, `BaseTiles`, `basemaps.ts`).
+- **`FitBoundsOnce`**: el encuadre del mapa ya no se resetea en cada ciclo de polling.
+- **`MAP_PERF`**: `preferCanvas`, sin fade de tiles, rótulos diferidos (`updateWhenIdle`), `MapResizer` agrupado por rAF.
+- **`scripts/preseed_tiles.py`**: precarga reanudable del caché de tiles.
+
+### Caché de fuentes externas
+- **`RedisCache.cached_json()`**: cache-aside con TTL 300 s y lock `SET NX` (anti-estampida).
+- Fetchers compartidos en `routes/mapa.py` reutilizados por el dashboard (`fetch_*_raw`), evitando scraping duplicado.
+- `/bomberos/incidents?refresh=true` fuerza la actualización.
 
 ### Seguridad
-- **`ws_auth.py`**: Nuevo módulo para autenticación WebSocket con verificación de roles
-- **Rate limiting reforzado**: Login 5/60s, Register 2/600s, Password 3/300s
-- **Brute-force protection**: Tracking por username+IP con bloqueo tras 3 fallos (15min)
-- **Security headers**: HSTS, CSP, X-Frame-Options en producción
-- **Audit logging**: Intentos de login fallidos registrados
+- **`auth.register`**: fuerza siempre el rol `viewer` (no acepta el rol del cliente; cierra una vía de auto-escalada).
+- Los apartados de seguridad de v1.1 (JWT, rate limiting, brute-force, security headers, WebSocket auth) se mantienen.
 
-### CI/CD
-- **`.github/workflows/ci.yml`**: Pipeline completo con 5 jobs
-- **Backend**: ruff lint + mypy + pytest con PostgreSQL/Redis services
-- **Frontend**: eslint + TypeScript check + build
-- **Docker Build**: BuildX con cache de capas (GHA backend)
-- **Integration tests**: Docker Compose completo + health checks
+### Datos / importación
+- **`scripts/import_critical_assets.py`** + `data/activos_criticos_lima.tsv`: importación idempotente de activos críticos (nombre+coordenadas, validación de rangos).
+- **Miniaturas de archivos**: `GET /files/{id}/download?variant=thumb` y `FileOut.from_orm_file` con URLs calculadas.
 
-### AI / RAG Agent
-- **`rag_service.py`**: Búsqueda semántica con pgvector + fallback cosine similarity
-- **`routes/ai.py`**: `POST /ai/query` y `GET /ai/suggestions`
-- **Filtros**: Ubicación (ILIKE) y nivel mínimo de riesgo
-- **Respuesta**: Formateada para LLM o respuesta basada en reglas
+### Frontend
+- Migración a **React Router 7** (rutas nombradas, `lazy` + `Suspense`, `ErrorBoundary`).
+- 4 rutas nuevas: `/route-impacts`, `/alerts`, `/recommendations`, `/correlation-groups`.
+- Feedback de error en `useCopStore` (`deleteIncident`/`restoreIncident`) y `clearError`.
 
-### Testing
-- **`test_integration.py`**: Tests con DB real (Event, User, Health, Auth)
-- **`test_rag_service.py`**: 12 tests del servicio RAG
-- **`conftest.py`**: Fixtures para DB real + auth headers
+---
 
-### Código Limpio
-- Eliminado `rate_limit.py` (deprecated re-export)
-- Eliminado `cop_engine/` (directorio vacío)
-- Consolidado `requirements.txt` (3 archivos → 1)
+## 15. AUDITORÍA QA Y DEUDA TÉCNICA
+
+El archivo `QA_AUDIT_REPORT.md` (13/08/2026) documenta una auditoría del frontend + integración con el backend: **44 hallazgos (0 CRITICAL, 9 HIGH, 20 MEDIUM, 11 LOW, 4 INFO)** y un score global de **~51/100 ("no apto para producción")**.
+
+### Hallazgos clave aún vigentes (a verificar antes de desplegar)
+- **SEC-01 (HIGH)**: `CORS_ORIGINS=*` con `allow_credentials=true` en dev; `validate_production()` lo bloquea en producción, pero no debe desplegarse con `ENV=development`.
+- **SEC-02 (HIGH)**: tokens JWT en `localStorage` (access 24 h + refresh 168 h) sin rotación ni revocación real.
+- **FUN-07 (HIGH)**: "Descargar PDF" del SITREP entrega `text/plain` (`.txt`).
+- **AI-01 (MEDIUM)**: el endpoint RAG `/ai/query` no tiene UI consumidora.
+- **PERF-01 (HIGH)**: búsqueda sin debounce en Noticias/Militares (1–2 requests por tecla).
+- **ST-01/ST-02 (HIGH)**: estados de error vacíos/engañosos en varias páginas de fuentes y en el mapa de delitos.
+- **FUN-01 (HIGH)**: `ConfigPage` era 100 % mock (verificar estado actual).
+
+### Áreas ya atendidas en v1.2
+- Feedback de errores de borrado/restauración (`useCopStore`, páginas CRUD).
+- Encuadre de mapa estable (`FitBoundsOnce`) — mitiga la pérdida de zoom por polling.
+- Rendimiento de mapas (`MAP_PERF`) y tiles servidos desde caché local.
+- Reutilización de scraping con caché (reduce saturación del backend).
+- `datacrim.service.ts` mantiene `getStats()` apuntando a `/datacrim/stats` (404, código muerto — pendiente).
+
+> La auditoría es una **foto de agosto 2026**; parte del código evaluado (páginas de fuentes, COP, mapa) cambió después. Se recomienda re-ejecutarla tras la migración a React Router 7 y el soft delete.
 
 ---
 

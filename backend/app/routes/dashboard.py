@@ -1,5 +1,10 @@
 from fastapi import APIRouter, Query
-from app.services import bomberos_service, sismos_service, cnat_service, noticias_service, militares_service, sutran_service
+from app.core.redis_cache import cache as external_cache
+from app.routes.mapa import (
+    EXTERNAL_CACHE_TTL,
+    fetch_bomberos_raw, fetch_cnat_raw, fetch_militares_raw,
+    fetch_noticias_raw, fetch_sismos_raw, fetch_sutran_raw,
+)
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
@@ -12,9 +17,9 @@ def get_dashboard_resumen(
 ):
     def fetch_bomberos():
         try:
-            incidents = bomberos_service.fetch_incidents()
+            incidents = fetch_bomberos_raw()
             with_coords = [i for i in incidents if i.get("lat")]
-            activos = [i for i in with_coords if i.get("situacion_incidente", "").upper() not in ("ANULADO", "FINALIZADO", "CANCELADO")]
+            activos = [i for i in with_coords if i.get("estado", "").upper() not in ("ANULADO", "FINALIZADO", "CANCELADO", "CERRADO")]
             return {
                 "total": len(incidents),
                 "con_coordenadas": len(with_coords),
@@ -29,10 +34,7 @@ def get_dashboard_resumen(
 
     def fetch_sismos():
         try:
-            reportes = sismos_service.fetch_reportes(
-                fecha_desde=fecha_desde or "",
-                fecha_hasta=fecha_hasta or "",
-            )
+            reportes = fetch_sismos_raw()
             fuertes = [r for r in reportes if r.get("magnitud", 0) >= 4]
             return {
                 "total": len(reportes),
@@ -47,11 +49,7 @@ def get_dashboard_resumen(
 
     def fetch_tsunamis():
         try:
-            eventos = cnat_service.fetch_eventos(
-                solo_peru=True,
-                fecha_desde=fecha_desde,
-                fecha_hasta=fecha_hasta,
-            )
+            eventos = fetch_cnat_raw()
             alertas = [e for e in eventos if "ALARMA" in (e.get("evaluacion", "") or "").upper() or "ALERTA" in (e.get("evaluacion", "") or "").upper()]
             return {
                 "total": len(eventos),
@@ -66,7 +64,7 @@ def get_dashboard_resumen(
 
     def fetch_noticias():
         try:
-            all_n = noticias_service.fetch_noticias(desde=fecha_desde, hasta=fecha_hasta)
+            all_n = fetch_noticias_raw(fecha_desde, fecha_hasta)
             high_n = [n for n in all_n if (n.get("valor", 0) or 0) >= 25]
             return {
                 "total": len(all_n),
@@ -81,7 +79,7 @@ def get_dashboard_resumen(
 
     def fetch_militares():
         try:
-            all_m = militares_service.fetch_noticias_militares(desde=fecha_desde, hasta=fecha_hasta)
+            all_m = fetch_militares_raw(fecha_desde, fecha_hasta)
             high_m = [m for m in all_m if (m.get("valor", 0) or 0) >= 25]
             return {
                 "total": len(all_m),
@@ -96,10 +94,10 @@ def get_dashboard_resumen(
 
     def fetch_sutran():
         try:
-            data = sutran_service.fetch_alertas()
-            interrumpido = data.get("interrumpido", [])
-            restringido = data.get("restringido", [])
-            normal = data.get("normal", [])
+            data = fetch_sutran_raw()
+            interrumpido = data.get("interrumpido") or []
+            restringido = data.get("restringido") or []
+            normal = data.get("normal") or []
             items = interrumpido + restringido + normal
             return {
                 "total": len(items),

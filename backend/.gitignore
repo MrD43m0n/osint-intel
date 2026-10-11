@@ -5,3 +5,6 @@ __pycache__/
 .pytest_cache/
 dist/
 *.egg-info/
+
+# ─── Cache de tiles del proxy de mapas ─────────────────────────────────────
+.tilecache/

@@ -4,7 +4,7 @@ import { cn } from "../../utils/cn"
 import {
   Settings, Shield, ClipboardList, LogOut, UserCircle,
   Truck, Route, Newspaper, Activity, Crosshair, Monitor,
-  BarChart3, FileText, Target, CheckSquare,
+  BarChart3, FileText, Target, CheckSquare, Bell, Link2, Lightbulb,
 } from "lucide-react"
 
 const navItems = [
@@ -13,6 +13,10 @@ const navItems = [
   { icon: FileText, label: "SITREP", id: "sitrep" },
   { icon: Target, label: "Recursos", id: "resources" },
   { icon: CheckSquare, label: "Tareas", id: "tasks" },
+  { icon: Route, label: "Impactos de Ruta", id: "route-impacts" },
+  { icon: Bell, label: "Alertas", id: "alerts" },
+  { icon: Lightbulb, label: "Recomendaciones", id: "recommendations" },
+  { icon: Link2, label: "Grupos de Correlación", id: "correlation-groups" },
   { icon: Crosshair, label: "Mapa del Delito", id: "mapadelito" },
   { icon: Truck, label: "Bomberos - 24h", id: "bomberos" },
   { icon: Activity, label: "Sismos y Tsunamis", id: "sismos" },

@@ -29,7 +29,7 @@ def register(data: UserCreate, _rl: bool = Depends(rate_limit("register")), db: 
         username=data.username,
         email=data.email,
         hashed_password=hash_password(data.password),
-        role=data.role if data.role in ("admin", "analyst", "viewer") else "viewer",
+        role="viewer",
     )
     db.add(user)
     db.commit()

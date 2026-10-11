@@ -1,6 +1,9 @@
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
+import { MapContainer, Marker, Popup, useMap } from "react-leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
+import { MAP_PERF } from "../map/mapPerf"
+import { BaseTiles } from "./../map/BaseTiles"
+import { FitBoundsOnce } from "../map/FitBoundsOnce"
 import { useEffect, useMemo } from "react"
 import { Trash2 } from "lucide-react"
 import type { CopIncident, CopCriticalAsset, Severity } from "../../types/cop"
@@ -33,27 +36,22 @@ function createIcon(severity: Severity, incidentType: string): L.DivIcon {
   })
 }
 
-function FitBounds({ incidents }: { incidents: CopIncident[] }) {
-  const map = useMap()
-  const coords = useMemo(
-    () => incidents.filter((i) => i.lat != null && i.lng != null).map((i) => [i.lat!, i.lng!] as [number, number]),
-    [incidents]
-  )
-  useEffect(() => {
-    if (coords.length === 0) return
-    const bounds = L.latLngBounds(coords)
-    map.fitBounds(bounds, { padding: [50, 50], maxZoom: 10 })
-  }, [coords, map])
-  return null
-}
-
 function MapResizer() {
   const map = useMap()
   useEffect(() => {
     const container = map.getContainer()
-    const observer = new ResizeObserver(() => { map.invalidateSize() })
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      // invalidateSize recalcula el tamano de todos los tiles: si se dispara
+      // varias veces por frame se nota. Se agrupa en un solo rAF.
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => map.invalidateSize({ pan: false }))
+    })
     observer.observe(container)
-    return () => observer.disconnect()
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
   }, [map])
   return null
 }
@@ -65,11 +63,16 @@ interface Props {
 }
 
 export function CopMap({ incidents, height = "100%", onEditAsset }: Props) {
+
   const fetchIncidentDetail = useCopStore((s) => s.fetchIncidentDetail)
-  const discardIncident = useCopStore((s) => s.discardIncident)
+  const deleteIncident = useCopStore((s) => s.deleteIncident)
   const activeLayers = useCopStore((s) => s.activeLayers)
   const layers = useCopStore((s) => s.layers)
   const valid = useMemo(() => incidents.filter((i) => i.lat != null && i.lng != null), [incidents])
+  const incidentCoords = useMemo(
+    () => valid.map((i) => [i.lat!, i.lng!] as [number, number]),
+    [valid],
+  )
   const dynamicLayers = useMemo(
     () => layers.filter((l) => activeLayers.has(l.id)),
     [layers, activeLayers]
@@ -78,17 +81,15 @@ export function CopMap({ incidents, height = "100%", onEditAsset }: Props) {
   return (
     <div style={{ height }}>
       <MapContainer
+        {...MAP_PERF}
         center={[-9.2, -75.0]}
         zoom={6}
         className="w-full h-full"
         zoomControl={true}
         scrollWheelZoom={true}
       >
-        <TileLayer
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>'
-        />
-        <FitBounds incidents={valid} />
+        <BaseTiles />
+        <FitBoundsOnce points={incidentCoords} maxZoom={10} />
         <MapResizer />
         {valid.map((inc) => (
           <Marker
@@ -121,7 +122,13 @@ export function CopMap({ incidents, height = "100%", onEditAsset }: Props) {
                     Ver detalle
                   </button>
                   <button
-                    onClick={() => { if (confirm("¿Eliminar este incidente?")) discardIncident(inc.id) }}
+                    onClick={() => {
+                      // Antes este boton llamaba a discardIncident, que solo
+                      // ponia status="descartado": el incidente seguia en el
+                      // mapa y el usuario pensaba "no se puede borrar".
+                      if (confirm("¿Eliminar este incidente? Se oculta del mapa y se puede restaurar."))
+                        deleteIncident(inc.id)
+                    }}
                     className="px-2 py-1 text-[10px] bg-red-600/20 text-red-400 rounded-lg hover:bg-red-600/30 transition-colors"
                     aria-label="Eliminar incidente"
                   >

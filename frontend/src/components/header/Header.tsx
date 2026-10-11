@@ -3,6 +3,7 @@ import { useState, useEffect } from "react"
 import { useStore } from "../../store/useStore"
 import { useTheme } from "../../context/ThemeContext"
 import { cn } from "../../utils/cn"
+import { BasemapSwitcher } from "../map/BasemapSwitcher"
 
 export function Header() {
   const { darkMode, toggleDark } = useTheme()
@@ -32,6 +33,7 @@ export function Header() {
       </div>
 
       <div className="flex items-center gap-2">
+        <BasemapSwitcher />
         <button
           onClick={toggleDark}
           className="p-2 rounded-lg hover:bg-card-primary text-text-secondary hover:text-text-primary transition-colors"

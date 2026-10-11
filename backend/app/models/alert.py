@@ -17,3 +17,5 @@ class Alert(Base):
     status = Column(String, default="active", index=True)
     created_at = Column(DateTime, default=utcnow, index=True)
     reviewed_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
+    deleted_at = Column(DateTime, nullable=True, index=True)

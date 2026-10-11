@@ -1,10 +1,49 @@
 from fastapi import APIRouter, Query
 import logging
-from app.services import bomberos_service, sismos_service, cnat_service, sutran_service
+from app.core.redis_cache import cache as external_cache
+from app.services import (
+    bomberos_service, cnat_service, militares_service,
+    noticias_service, sismos_service, sutran_service,
+)
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
 logger = logging.getLogger(__name__)
+
+
+EXTERNAL_CACHE_TTL = 300
+
+
+def _cached(name, producer):
+    data, _ = external_cache.cached_json(f"ext:{name}", EXTERNAL_CACHE_TTL, producer)
+    return data or []
+
+
+def fetch_bomberos_raw():
+    return _cached("bomberos", lambda: bomberos_service.fetch_incidents())
+
+
+def fetch_sismos_raw():
+    return _cached("sismos", lambda: sismos_service.fetch_reportes())
+
+
+def fetch_cnat_raw():
+    return _cached("cnat", lambda: cnat_service.fetch_eventos(solo_peru=True))
+
+
+def fetch_sutran_raw():
+    data, _ = external_cache.cached_json(
+        "ext:sutran", EXTERNAL_CACHE_TTL, lambda: sutran_service.fetch_alertas()
+    )
+    return data or {}
+
+
+def fetch_noticias_raw(desde=None, hasta=None):
+    return _cached("noticias", lambda: noticias_service.fetch_noticias(desde=desde, hasta=hasta))
+
+
+def fetch_militares_raw(desde=None, hasta=None):
+    return _cached("militares", lambda: militares_service.fetch_noticias_militares(desde=desde, hasta=hasta))
 
 
 router = APIRouter(prefix="/mapa", tags=["Mapa"])
@@ -55,7 +94,7 @@ def get_marcadores(
 ):
     def fetch_bomberos():
         try:
-            incidents = bomberos_service.fetch_incidents()
+            incidents = fetch_bomberos_raw()
             items = []
             for i in incidents:
                 lat = i.get("lat")
@@ -82,7 +121,7 @@ def get_marcadores(
 
     def fetch_sismos():
         try:
-            reportes = sismos_service.fetch_reportes()
+            reportes = fetch_sismos_raw()
             items = []
             for r in reportes:
                 lat = r.get("latitud")
@@ -109,7 +148,7 @@ def get_marcadores(
 
     def fetch_cnat():
         try:
-            eventos = cnat_service.fetch_eventos(solo_peru=True)
+            eventos = fetch_cnat_raw()
             items = []
             for e in eventos:
                 lat = e.get("latitud")
@@ -136,10 +175,10 @@ def get_marcadores(
 
     def fetch_sutran():
         try:
-            data = sutran_service.fetch_alertas()
+            data = fetch_sutran_raw()
             items = []
             for cat in ("interrumpido", "restringido", "normal"):
-                for a in data.get(cat, []):
+                for a in (data.get(cat) or []):
                     lat = a.get("latitud")
                     lng = a.get("longitud")
                     if not lat or not lng:

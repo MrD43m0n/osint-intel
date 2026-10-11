@@ -54,6 +54,8 @@ interface CopState {
   confirmIncident: (incidentId: string) => Promise<void>
   discardIncident: (incidentId: string) => Promise<void>
   closeIncident: (incidentId: string) => Promise<void>
+  deleteIncident: (incidentId: string) => Promise<void>
+  restoreIncident: (incidentId: string) => Promise<void>
   updateIncident: (incidentId: string, data: Partial<CopIncident>) => Promise<void>
   assignIncident: (incidentId: string, assignedTo: string) => Promise<void>
   setLayer: (layerId: string, active: boolean) => void
@@ -61,6 +63,7 @@ interface CopState {
   setSelectedIncident: (incident: CopIncidentDetail | null) => void
   setWsConnected: (connected: boolean) => void
   addNotification: () => void
+  clearError: () => void
   addLayer: (data: Partial<CopOperationalLayer>) => Promise<void>
   updateLayer: (id: string, data: Partial<CopOperationalLayer>) => Promise<void>
   removeLayer: (id: string) => Promise<void>
@@ -267,9 +270,23 @@ export const useCopStore = create<CopState>((set, get) => ({
   deleteIncident: async (incidentId) => {
     try {
       await c2Service.deleteIncident(incidentId)
-      get().fetchIncidents()
-      set({ selectedIncident: null })
-    } catch { /* ignore */ }
+      await get().fetchIncidents()
+      set({ selectedIncident: null, error: null })
+    } catch (e) {
+      // Antes hacia catch { /* ignore */ } y el fallo era invisible: el
+      // incidente no se borraba y no habia aviso de nada.
+      set({ error: `No se pudo eliminar: ${(e as { detail?: string }).detail || (e as Error).message}` })
+    }
+  },
+
+  restoreIncident: async (incidentId) => {
+    try {
+      await c2Service.restoreIncident(incidentId)
+      await get().fetchIncidents()
+      set({ error: null })
+    } catch (e) {
+      set({ error: `No se pudo restaurar: ${(e as { detail?: string }).detail || (e as Error).message}` })
+    }
   },
 
   assignIncident: async (incidentId, assignedTo) => {
@@ -322,6 +339,8 @@ export const useCopStore = create<CopState>((set, get) => ({
   setWsConnected: (connected) => set({ wsConnected: connected }),
 
   addNotification: () => set((state) => ({ notifications: state.notifications + 1 })),
+
+  clearError: () => set({ error: null }),
 
   fetchAll: async () => {
     const store = get()
