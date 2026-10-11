@@ -6,7 +6,7 @@ from app.utils.time_utils import utcnow
 import uuid
 
 from app.core.database import get_db
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, require_role
 from app.core.rate_limiter import rate_limiter
 from app.models.user import User
 from app.schemas.c2_enhanced import (
@@ -26,7 +26,7 @@ from app.models.cop import (
 )
 from app.models.c2_graph import CorrelationGroup, CampaignDetectionResult, DecisionLog
 
-router = APIRouter(prefix="/c2", tags=["C2 - Enhanced"])
+router = APIRouter(prefix="/c2", tags=["C2 - Enhanced"], dependencies=[Depends(get_current_user)])
 
 # ─── RISK ──────────────────────────────────────────────────────────────
 
@@ -175,7 +175,7 @@ def run_correlation_endpoint(
     distance_km: float = Query(10.0, ge=1),
     min_similarity: float = Query(0.45, ge=0.1, le=1.0),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("analyst")),
 ):
     groups = run_correlation(db, time_window_minutes, distance_km, min_similarity)
     return {
@@ -223,7 +223,7 @@ def get_correlation_group(
 def create_correlation_group(
     data: CorrelationGroupCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("analyst")),
 ):
     group = CorrelationGroup(**data.model_dump())
     db.add(group)
@@ -236,7 +236,7 @@ def update_correlation_group(
     group_id: uuid.UUID,
     data: CorrelationGroupUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("analyst")),
 ):
     group = db.query(CorrelationGroup).filter(CorrelationGroup.id == group_id).first()
     if not group:
@@ -251,7 +251,7 @@ def update_correlation_group(
 def delete_correlation_group(
     group_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("analyst")),
 ):
     group = db.query(CorrelationGroup).filter(CorrelationGroup.id == group_id).first()
     if not group:
@@ -263,7 +263,7 @@ def delete_correlation_group(
 def restore_correlation_group(
     group_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("analyst")),
 ):
     group = db.query(CorrelationGroup).filter(CorrelationGroup.id == group_id).first()
     if not group:
@@ -277,7 +277,7 @@ def restore_correlation_group(
 def merge_correlation_group(
     group_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("analyst")),
 ):
     incident = consolidate_group_to_incident(group_id, db)
     if not incident:
@@ -295,7 +295,7 @@ def split_correlation_group(
     group_id: uuid.UUID,
     incident_ids: list[str],
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("analyst")),
 ):
     group = db.query(CorrelationGroup).filter(CorrelationGroup.id == group_id).first()
     if not group:
@@ -352,7 +352,7 @@ def get_nearby_resources(
 def assign_resource(
     resource_id: uuid.UUID,
     incident_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("analyst")),
     db: Session = Depends(get_db),
 ):
     unit = db.query(OwnUnit).filter(OwnUnit.id == resource_id).first()
@@ -422,7 +422,7 @@ def get_incident_evidence(
 def assign_incident(
     incident_id: uuid.UUID,
     assigned_to: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("analyst")),
     db: Session = Depends(get_db),
 ):
     incident = db.query(Incident).filter(Incident.id == incident_id).first()
@@ -483,7 +483,7 @@ def list_decisions(
 @router.post("/decisions", response_model=DecisionLogOut)
 def create_decision(
     data: DecisionLogCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("analyst")),
     db: Session = Depends(get_db),
 ):
     from app.services.cop_service import _broadcast_ws
@@ -530,7 +530,7 @@ def create_alert_rule(
     severity: str = "medio",
     notify_channels: list[str] = ["websocket"],
     cooldown_minutes: int = 30,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("analyst")),
     db: Session = Depends(get_db),
 ):
     from app.models.sitrep import AlertRule
@@ -555,6 +555,7 @@ def update_alert_rule(
     is_active: Optional[bool] = None,
     severity: Optional[str] = None,
     cooldown_minutes: Optional[int] = None,
+    current_user: User = Depends(require_role("analyst")),
     db: Session = Depends(get_db),
 ):
     from app.models.sitrep import AlertRule
@@ -624,7 +625,10 @@ def get_ingestion_status(db: Session = Depends(get_db)):
     }
 
 @router.post("/seed-risk-demo")
-def seed_risk_demo_endpoint(db: Session = Depends(get_db)):
+def seed_risk_demo_endpoint(
+    current_user: User = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
     if not rate_limiter.check("seed-risk-demo", max_requests=3, window_seconds=300):
         raise HTTPException(status_code=429, detail="Demasiadas solicitudes. Espere 5 minutos.")
 

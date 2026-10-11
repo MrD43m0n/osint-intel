@@ -9,7 +9,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.auth import (
     hash_password, verify_password, create_access_token,
-    create_refresh_token, get_current_user, log_audit,
+    create_refresh_token, get_current_user, get_jwt_secret, log_audit,
 )
 from app.core.rate_limiter import rate_limit, check_login_failed_limit, record_login_failure
 from app.models.user import User
@@ -107,7 +107,7 @@ def change_password(
 @router.post("/refresh")
 def refresh(data: RefreshRequest, db: Session = Depends(get_db)):
     try:
-        payload = jwt.decode(data.refresh_token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+        payload = jwt.decode(data.refresh_token, get_jwt_secret(), algorithms=[settings.JWT_ALGORITHM])
     except JWTError:
         raise HTTPException(status_code=401, detail="Refresh token inválido o expirado")
 

@@ -1,6 +1,7 @@
 import { Upload, FileText, Loader2, Trash2 } from "lucide-react"
 import { useRef, useState, useEffect } from "react"
 import { filesService, type FileOut } from "../../services/files.service"
+import { useCanMutate } from "../../utils/roles"
 
 interface FileUploadProps {
   incidentId: string
@@ -11,6 +12,7 @@ export function FileUpload({ incidentId }: FileUploadProps) {
   const [files, setFiles] = useState<FileOut[]>([])
   const [uploading, setUploading] = useState(false)
   const [loading, setLoading] = useState(true)
+  const canMutate = useCanMutate()
 
   useEffect(() => {
     if (incidentId) {
@@ -58,7 +60,8 @@ export function FileUpload({ incidentId }: FileUploadProps) {
         <h4 className="text-[10px] font-semibold text-text-primary uppercase tracking-wider">Archivos adjuntos</h4>
         <button
           onClick={() => inputRef.current?.click()}
-          disabled={uploading}
+          disabled={uploading || !canMutate}
+          title={canMutate ? undefined : "Se requiere rol analyst o superior"}
           className="flex items-center gap-1 text-[10px] text-blue-400 hover:text-blue-300 transition-colors disabled:opacity-50"
           aria-label="Subir archivo"
         >
@@ -102,13 +105,15 @@ export function FileUpload({ incidentId }: FileUploadProps) {
                 </button>
                 <span className="text-[8px]">{formatSize(file.size_bytes)}</span>
               </div>
-              <button
-                onClick={() => handleDelete(file.id)}
-                className="opacity-0 group-hover:opacity-100 transition-opacity text-red-400 hover:text-red-300"
-                aria-label={`Eliminar ${file.original_filename}`}
-              >
-                <Trash2 className="w-3 h-3" />
-              </button>
+              {canMutate && (
+                <button
+                  onClick={() => handleDelete(file.id)}
+                  className="opacity-0 group-hover:opacity-100 transition-opacity text-red-400 hover:text-red-300"
+                  aria-label={`Eliminar ${file.original_filename}`}
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              )}
             </div>
           ))}
         </div>

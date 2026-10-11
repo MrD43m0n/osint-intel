@@ -5,6 +5,7 @@ import { Header } from "./components/header/Header"
 import { ProtectedRoute } from "./components/ProtectedRoute"
 import { ErrorBoundary } from "./components/ui/ErrorBoundary"
 import { LoadingSpinner } from "./components/ui/LoadingSpinner"
+import { ForbiddenToast } from "./components/ui/ForbiddenToast"
 
 const CopPage = lazy(() => import("./components/pages/CopPage").then((m) => ({ default: m.CopPage })))
 const RiskAnalyticsPage = lazy(() => import("./pages/RiskAnalyticsPage").then((m) => ({ default: m.RiskAnalyticsPage })))
@@ -34,6 +35,7 @@ export default function App() {
   return (
     <ProtectedRoute>
       <div className="flex min-h-screen bg-bg-primary">
+        <ForbiddenToast />
         <Sidebar />
         <div className="flex-1 flex flex-col min-w-0">
           <Header />

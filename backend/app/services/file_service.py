@@ -54,6 +54,34 @@ def _generate_thumbnail(stored_path: Path, thumb_dir: Path) -> str | None:
         return None
 
 
+def _is_admin(user) -> bool:
+    role = getattr(user, "role", None)
+    return role == "admin"
+
+
+def _can_access(db_file: UploadedFile, user) -> bool:
+    if user is None:
+        return False
+    if _is_admin(user):
+        return True
+    return db_file.uploaded_by_id is not None and db_file.uploaded_by_id == getattr(user, "id", None)
+
+
+def safe_storage_path(raw_path: str | None) -> str | None:
+    """Resolve a stored path and ensure it stays inside UPLOAD_DIR."""
+    if not raw_path:
+        return None
+    base = Path(settings.UPLOAD_DIR).resolve()
+    candidate = Path(raw_path)
+    if not candidate.is_absolute():
+        candidate = base / candidate
+    resolved = candidate.resolve()
+    if base == resolved or base in resolved.parents:
+        return str(resolved)
+    logger.warning("Rejected path outside UPLOAD_DIR: %s", raw_path)
+    return None
+
+
 def save_file(file: UploadFile, db: Session, user_id: int | None = None,
               incident_id: str | None = None, event_id: int | None = None,
               description: str | None = None) -> UploadedFile:
@@ -91,38 +119,53 @@ def save_file(file: UploadFile, db: Session, user_id: int | None = None,
     return db_file
 
 
-def delete_file(file_id: str, db: Session) -> bool:
+def delete_file(file_id: str, db: Session, user=None) -> bool:
     db_file = db.query(UploadedFile).filter(UploadedFile.id == file_id).first()
     if not db_file:
         return False
+    if user is not None and not _can_access(db_file, user):
+        return False
     for path_attr in ("storage_path", "thumbnail_path"):
         p = getattr(db_file, path_attr, None)
-        if p:
+        safe = safe_storage_path(p)
+        if safe:
             try:
-                Path(p).unlink(missing_ok=True)
+                Path(safe).unlink(missing_ok=True)
             except Exception as e:
-                logger.warning("Failed to delete %s: %s", p, e)
+                logger.warning("Failed to delete %s: %s", safe, e)
     db.delete(db_file)
     db.commit()
     return True
 
 
-def get_file_path(file_id: str, db: Session, variant: str | None = None) -> str | None:
+def get_file_record(file_id: str, db: Session, user=None) -> UploadedFile | None:
     db_file = db.query(UploadedFile).filter(UploadedFile.id == file_id).first()
     if not db_file:
         return None
+    if user is not None and not _can_access(db_file, user):
+        return None
+    return db_file
+
+
+def get_file_path(file_id: str, db: Session, variant: str | None = None, user=None) -> str | None:
+    db_file = get_file_record(file_id, db, user=user)
+    if not db_file:
+        return None
     if variant == "thumb" and db_file.thumbnail_path:
-        return db_file.thumbnail_path
-    return db_file.storage_path
+        return safe_storage_path(db_file.thumbnail_path)
+    return safe_storage_path(db_file.storage_path)
 
 
 def list_files(db: Session, incident_id: str | None = None,
-               event_id: int | None = None, skip: int = 0, limit: int = 50) -> tuple[list[UploadedFile], int]:
+               event_id: int | None = None, skip: int = 0, limit: int = 50,
+               user=None) -> tuple[list[UploadedFile], int]:
     q = db.query(UploadedFile)
     if incident_id:
         q = q.filter(UploadedFile.incident_id == incident_id)
     if event_id:
         q = q.filter(UploadedFile.event_id == event_id)
+    if user is not None and not _is_admin(user):
+        q = q.filter(UploadedFile.uploaded_by_id == getattr(user, "id", None))
     total = q.count()
     files = q.order_by(UploadedFile.created_at.desc()).offset(skip).limit(limit).all()
     return files, total

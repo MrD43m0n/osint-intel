@@ -59,6 +59,40 @@ class Settings(BaseSettings):
     MAX_UPLOAD_SIZE_MB: int = 20
     ALLOWED_EXTENSIONS: str = "jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,mp4,mp3"
 
+    # ─── Fase 1 (SACCOE) ───────────────────────────────────────────────────
+    # Sirve /uploads como archivos estáticos sin autenticación. Mantener en
+    # true solo si algo depende del montaje público (el frontend actual NO lo usa).
+    UPLOADS_PUBLIC: bool = True
+
+    # ─── Fase 2 (SACCOE): pipeline Kafka ───────────────────────────────────
+    # Nivel mínimo de riesgo para crear alertas. "informativo" reproduce el
+    # comportamiento actual (alertar todo). Valores: informativo|bajo|medio|alto|critico
+    ALERT_MIN_RISK_LEVEL: str = "informativo"
+    # Commit manual de offsets en los consumidores Kafka.
+    KAFKA_MANUAL_COMMIT: bool = False
+
+    # ─── Fase 3 (SACCOE): spaCy ───────────────────────────────────────────
+    NLP_USE_SPACY: bool = False
+
+    # ─── Fase 4 (SACCOE): puente external_events ───────────────────────────
+    EXTERNAL_BRIDGE_ENABLED: bool = False
+    EXTERNAL_BRIDGE_INTERVAL_MINUTES: int = 30
+    EXTERNAL_BRIDGE_MAX_ROWS: int = 200
+    EXTERNAL_BRIDGE_SINCE_HOURS: int = 48
+
+    # ─── Fase 5 (SACCOE): geocercas ────────────────────────────────────────
+    GEOFENCE_ALERTS_ENABLED: bool = False
+    GEOFENCE_EVAL_EVENTS_ENABLED: bool = False
+
+    # ─── Fase 6 (SACCOE): RAG / LLM ────────────────────────────────────────
+    RAG_RECENT_EVENTS_LIMIT: int = 200
+    # none | ollama | openai_compatible | anthropic
+    LLM_PROVIDER: str = "none"
+    LLM_BASE_URL: str = "http://localhost:11434"
+    LLM_MODEL: str = "llama3.1"
+    LLM_API_KEY: str = ""
+    LLM_TIMEOUT_SECONDS: int = 20
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"

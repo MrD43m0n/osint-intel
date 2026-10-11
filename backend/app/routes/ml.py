@@ -2,7 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from app.services.classifier_trainer import classify, train
 from app.services.event_classifier import classify_event, zero_shot_classify
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, require_role
+from app.models.user import User
 
 router = APIRouter(prefix="/ml", tags=["ML"], dependencies=[Depends(get_current_user)])
 
@@ -38,7 +39,7 @@ def zero_shot(data: ClassifyRequest):
 
 
 @router.post("/train")
-def train_classifier(data: TrainRequest):
+def train_classifier(data: TrainRequest, current_user: User = Depends(require_role("admin"))):
     examples = [{"text": e.text, "category": e.category} for e in data.examples]
     if not examples:
         raise HTTPException(status_code=400, detail="No examples provided")

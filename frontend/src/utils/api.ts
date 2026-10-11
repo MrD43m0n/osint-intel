@@ -2,6 +2,18 @@ import { useAuthStore } from "../store/useAuthStore"
 
 export const API_BASE = "/api"
 
+export const FORBIDDEN_EVENT = "osint:forbidden"
+
+export function notifyForbidden(detail?: string): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent(FORBIDDEN_EVENT, {
+        detail: detail || "No tienes permisos para realizar esta acción.",
+      }),
+    )
+  }
+}
+
 export function authHeaders(): Record<string, string> {
   const token = useAuthStore.getState().token
   return {
@@ -20,6 +32,9 @@ export async function apiFetch(url: string, options?: RequestInit): Promise<Resp
       ...options?.headers,
     },
   })
+  if (res.status === 403) {
+    notifyForbidden()
+  }
   if (res.status === 401 && useAuthStore.getState().refreshToken) {
     const refreshed = await useAuthStore.getState().refreshAuth()
     if (refreshed) {
@@ -78,6 +93,9 @@ class ApiClient {
         } catch {
           /* ignore */
         }
+      }
+      if (res.status === 403) {
+        notifyForbidden(detail)
       }
       const error: ApiError = { status: res.status, detail, raw: res }
       throw error

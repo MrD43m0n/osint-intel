@@ -4,7 +4,7 @@ from datetime import timedelta
 from app.utils.time_utils import utcnow
 from typing import Optional
 import bcrypt as _bcrypt
-from fastapi import Depends, HTTPException, status, Header
+from fastapi import Depends, HTTPException, status, Header, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
@@ -83,6 +83,17 @@ async def get_current_user(
 ) -> User:
     if credentials:
         payload = decode_token(credentials.credentials)
+        token_type = payload.get("type")
+        if token_type == "refresh":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Se requiere un token de acceso (no refresh)",
+            )
+        if token_type is None:
+            logger.warning(
+                "Token sin campo 'type' aceptado como access (compatibilidad). "
+                "Emite tokens nuevos para eliminar este aviso."
+            )
         user = db.query(User).filter(User.id == int(payload["sub"])).first()
         if user and user.is_active:
             return user
@@ -108,6 +119,20 @@ def require_role(*roles: str):
             )
         return current_user
     return role_checker
+
+
+async def write_requires_analyst(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """Allow any authenticated user to read, but require analyst+ for writes."""
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        if ROLE_HIERARCHY.get(current_user.role, 0) < ROLE_HIERARCHY["analyst"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Se requiere rol: analyst o superior",
+            )
+    return current_user
 
 def log_audit(
     db: Session,

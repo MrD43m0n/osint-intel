@@ -8,6 +8,7 @@ import {
 } from "../services/copCrud.service"
 
 import type { CrudRow } from "../services/copCrud.service"
+import { useCanMutate } from "../utils/roles"
 
 export interface FieldConfig {
   key: string
@@ -62,6 +63,7 @@ function fromFormValue(f: FieldConfig, v: unknown): unknown {
 
 export function CopResourcePage({ config }: { config: ResourceConfig }) {
   const { service, fields, columns } = config
+  const canMutate = useCanMutate()
   const [rows, setRows] = useState<CrudRow[]>([])
   const [loading, setLoading] = useState(true)
   const [showDeleted, setShowDeleted] = useState(false)
@@ -186,7 +188,9 @@ export function CopResourcePage({ config }: { config: ResourceConfig }) {
           </label>
           <button
             onClick={openCreate}
-            className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-lg transition-colors"
+            disabled={!canMutate}
+            title={canMutate ? undefined : "Se requiere rol analyst o superior"}
+            className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm rounded-lg transition-colors"
           >
             <Plus className="w-4 h-4" /> Nuevo
           </button>
@@ -235,7 +239,9 @@ export function CopResourcePage({ config }: { config: ResourceConfig }) {
                 ))}
                 <td className="px-3 py-2.5">
                   <div className="flex items-center justify-end gap-1">
-                    {row.deleted_at ? (
+                    {!canMutate ? (
+                      <span className="text-[11px] text-text-secondary">Solo lectura</span>
+                    ) : row.deleted_at ? (
                       <button
                         onClick={() => void restore(row)}
                         title="Restaurar"

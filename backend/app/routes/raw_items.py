@@ -3,8 +3,9 @@ from sqlalchemy.orm import Session
 import uuid
 
 from app.core.database import get_db
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, require_role
 from app.core.rate_limiter import rate_limiter
+from app.models.user import User
 from app.core.kafka_producer import produce
 from app.core.redis_cache import cache
 from app.services.ingestion_service import generate_demo_items, save_items, ingest_real_to_kafka
@@ -16,7 +17,7 @@ router = APIRouter(prefix="/raw-items", tags=["Raw Items"], dependencies=[Depend
 
 
 @router.post("/ingest-demo", response_model=dict)
-def ingest_demo(db: Session = Depends(get_db)):
+def ingest_demo(current_user: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
     if not rate_limiter.check("ingest-demo", max_requests=5, window_seconds=60):
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Demasiadas solicitudes")
 
@@ -58,7 +59,7 @@ def ingest_demo(db: Session = Depends(get_db)):
 
 
 @router.post("/ingest-stream", response_model=dict)
-def ingest_stream():
+def ingest_stream(current_user: User = Depends(require_role("admin"))):
     if not rate_limiter.check("ingest-stream", max_requests=5, window_seconds=60):
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Demasiadas solicitudes")
 
@@ -79,7 +80,7 @@ def ingest_stream():
 
 
 @router.post("/ingest-real", response_model=dict)
-def ingest_real():
+def ingest_real(current_user: User = Depends(require_role("admin"))):
     if not rate_limiter.check("ingest-real", max_requests=2, window_seconds=60):
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Demasiadas solicitudes")
     return ingest_real_to_kafka()

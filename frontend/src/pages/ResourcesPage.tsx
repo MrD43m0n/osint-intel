@@ -4,6 +4,7 @@ import { useCopStore } from "../store/useCopStore"
 import { STATUS_BADGE } from "../types/status"
 import type { Resource } from "../services/resources.service"
 import { Loader2, Plus, X, MapPin, AlertTriangle, CheckSquare, Pencil, Trash2, RotateCcw } from "lucide-react"
+import { useCanMutate } from "../utils/roles"
 
 export function ResourcesPage() {
   const {
@@ -11,6 +12,7 @@ export function ResourcesPage() {
     createResource, updateResource, deleteResource, restoreResource, assignResource,
   } = useResourceStore()
   const { incidents } = useCopStore()
+  const canMutate = useCanMutate()
 
   const [showCreate, setShowCreate] = useState(false)
   const [showAssign, setShowAssign] = useState<string | null>(null)
@@ -94,7 +96,9 @@ export function ResourcesPage() {
         <h2 className="text-lg font-bold text-text-primary uppercase tracking-wider">Gestión de Recursos</h2>
         <button
           onClick={() => setShowCreate(!showCreate)}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors"
+          disabled={!canMutate}
+          title={canMutate ? undefined : "Se requiere rol analyst o superior"}
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <Plus className="w-4 h-4" />
           Nuevo Recurso
@@ -250,7 +254,9 @@ export function ResourcesPage() {
                 )}
               </div>
               <div className="mt-3 flex gap-1 border-t border-border pt-3">
-                {r.deleted_at ? (
+                {!canMutate ? (
+                  <span className="text-[10px] text-text-secondary">Solo lectura</span>
+                ) : r.deleted_at ? (
                   <button
                     onClick={() => handleRestore(r)}
                     className="flex items-center gap-1 text-[10px] px-2 py-1 bg-green-600/20 text-green-400 rounded hover:bg-green-600/30"
@@ -279,7 +285,7 @@ export function ResourcesPage() {
                   </>
                 )}
               </div>
-              {r.status === "disponible" && !r.deleted_at && (
+              {canMutate && r.status === "disponible" && !r.deleted_at && (
                 <div className="mt-3 flex gap-1">
                   {showAssign === r.id ? (
                     <div className="flex gap-1 w-full">

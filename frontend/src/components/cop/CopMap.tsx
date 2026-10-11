@@ -10,6 +10,7 @@ import type { CopIncident, CopCriticalAsset, Severity } from "../../types/cop"
 import { SEVERITY_COLORS, INCIDENT_TYPE_ICONS } from "../../types/cop"
 import { useCopStore } from "../../store/useCopStore"
 import { SeverityBadge } from "./SeverityBadge"
+import { useCanMutate } from "../../utils/roles"
 import { GeofenceLayer } from "./GeofenceLayer"
 import { CriticalAssetsLayer } from "./CriticalAssetsLayer"
 import { RouteImpactLayer } from "./RouteImpactLayer"
@@ -66,6 +67,7 @@ export function CopMap({ incidents, height = "100%", onEditAsset }: Props) {
 
   const fetchIncidentDetail = useCopStore((s) => s.fetchIncidentDetail)
   const deleteIncident = useCopStore((s) => s.deleteIncident)
+  const canMutate = useCanMutate()
   const activeLayers = useCopStore((s) => s.activeLayers)
   const layers = useCopStore((s) => s.layers)
   const valid = useMemo(() => incidents.filter((i) => i.lat != null && i.lng != null), [incidents])
@@ -129,7 +131,9 @@ export function CopMap({ incidents, height = "100%", onEditAsset }: Props) {
                       if (confirm("¿Eliminar este incidente? Se oculta del mapa y se puede restaurar."))
                         deleteIncident(inc.id)
                     }}
-                    className="px-2 py-1 text-[10px] bg-red-600/20 text-red-400 rounded-lg hover:bg-red-600/30 transition-colors"
+                    disabled={!canMutate}
+                    title={canMutate ? undefined : "Se requiere rol analyst o superior"}
+                    className="px-2 py-1 text-[10px] bg-red-600/20 text-red-400 rounded-lg hover:bg-red-600/30 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                     aria-label="Eliminar incidente"
                   >
                     <Trash2 className="w-3 h-3" />

@@ -5,6 +5,7 @@ import type { Task } from "../services/tasks.service"
 import { Loader2, Plus, X, AlertTriangle, UserCheck, Trash2, RotateCcw, Pencil } from "lucide-react"
 import { resourcesService } from "../services/resources.service"
 import type { Resource } from "../services/resources.service"
+import { useCanMutate } from "../utils/roles"
 
 export function TasksPage() {
   const [tasks, setTasks] = useState<Task[]>([])
@@ -18,6 +19,7 @@ export function TasksPage() {
   const [availableResources, setAvailableResources] = useState<Resource[]>([])
   const [showDeleted, setShowDeleted] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const canMutate = useCanMutate()
   const [form, setForm] = useState({
     incident_id: "", title: "", description: "", priority: "media", assigned_to: "",
   })
@@ -135,7 +137,9 @@ export function TasksPage() {
         <h2 className="text-lg font-bold text-text-primary uppercase tracking-wider">Tareas Operacionales</h2>
         <button
           onClick={() => { setShowCreate(!showCreate); setCreateError(null) }}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors"
+          disabled={!canMutate}
+          title={canMutate ? undefined : "Se requiere rol analyst o superior"}
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <Plus className="w-4 h-4" />
           Nueva Tarea
@@ -258,7 +262,9 @@ export function TasksPage() {
                 </div>
               </div>
               <div className="flex gap-1 ml-4 shrink-0 flex-wrap justify-end">
-                {t.deleted_at ? (
+                {!canMutate ? (
+                  <span className="text-[10px] text-text-secondary">Solo lectura</span>
+                ) : t.deleted_at ? (
                   <button onClick={() => handleRestore(t)}
                     className="flex items-center gap-1 px-3 py-1 text-[10px] bg-green-600/20 text-green-400 rounded-lg hover:bg-green-600/30 transition-colors">
                     <RotateCcw className="w-3 h-3" />

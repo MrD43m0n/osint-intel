@@ -202,8 +202,11 @@ app.include_router(admin.router)
 app.include_router(ai.router)
 
 upload_dir = os.path.abspath(settings.UPLOAD_DIR)
-if os.path.isdir(upload_dir):
+if settings.UPLOADS_PUBLIC and os.path.isdir(upload_dir):
     app.mount("/uploads", StaticFiles(directory=upload_dir), name="uploads")
+    logger.warning("UPLOADS_PUBLIC=true: /uploads se sirve sin autenticación. Use la descarga autenticada /api/files/{id}/download.")
+elif not settings.UPLOADS_PUBLIC:
+    logger.info("UPLOADS_PUBLIC=false: /uploads no se sirve como estático; use /api/files/{id}/download.")
 else:
     logger.warning("Upload directory '%s' does not exist. Static file serving for uploads disabled.", upload_dir)
 

@@ -4,7 +4,7 @@ from typing import Optional
 import uuid
 
 from app.core.database import get_db
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, write_requires_analyst
 from app.core.cached import cached
 from app.models.user import User
 from app.schemas.cop import (
@@ -21,7 +21,7 @@ from app.schemas.cop import (
 )
 from app.services import cop_service
 
-router = APIRouter(prefix="/c2", tags=["C2 / COP"], dependencies=[Depends(get_current_user)])
+router = APIRouter(prefix="/c2", tags=["C2 / COP"], dependencies=[Depends(get_current_user), Depends(write_requires_analyst)])
 ws_router = APIRouter()
 
 
