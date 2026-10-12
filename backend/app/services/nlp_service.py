@@ -1,13 +1,66 @@
 import re
 import logging
+from functools import lru_cache
 from typing import Optional
 
+from app.core.config import settings
 from app.services.geo_service import (
     extract_peru_named_entities, extract_impact, detect_rumor,
     generate_summary, extract_keywords, operational_ranking,
 )
 
 logger = logging.getLogger(__name__)
+
+
+@lru_cache(maxsize=1)
+def _get_spacy_nlp():
+    """Carga perezosa del modelo spaCy. Devuelve ``None`` si no está disponible.
+
+    Nunca lanza: si el flag está apagado, spaCy no está instalado o el modelo
+    falta, el NLP cae al motor de expresiones regulares/diccionarios.
+    """
+    if not settings.NLP_USE_SPACY:
+        return None
+    try:
+        import spacy
+
+        return spacy.load(settings.SPACY_MODEL)
+    except Exception as exc:  # pragma: no cover - depende del entorno
+        logger.warning(
+            "spaCy no disponible (modelo=%s, flag=%s): %s. Se usará regex.",
+            settings.SPACY_MODEL, settings.NLP_USE_SPACY, exc,
+        )
+        return None
+
+
+def extract_spacy_entities(text: str) -> dict:
+    """Extrae entidades nombradas con spaCy usando ``nlp.pipe``.
+
+    Devuelve ``{"language": str, "entities": list[dict], "engine": str}``.
+    Si spaCy no está disponible, ``entities`` queda vacío y ``engine="regex"``.
+    """
+    nlp = _get_spacy_nlp()
+    if nlp is None or not text:
+        return {"language": "es", "entities": [], "engine": "regex"}
+
+    doc = next(iter(nlp.pipe([text])))
+    entities = [
+        {"text": ent.text, "label": ent.label_}
+        for ent in doc.ents
+    ]
+    language = getattr(doc, "lang_", None) or "es"
+    return {"language": language, "entities": entities, "engine": "spacy"}
+
+
+def _classify_event_type(text: str, nlp_result: dict) -> str:
+    """Tipo de evento usando el clasificador existente (import diferido)."""
+    try:
+        from app.services.event_classifier import classify_event
+
+        return classify_event(text, nlp_result)
+    except Exception as exc:  # pragma: no cover - clasificador opcional
+        logger.warning("No se pudo clasificar el evento: %s", exc)
+        return "general"
 
 
 def nlp_analyze(text: str, sources: list[str] = None, max_keywords: int = 10) -> dict:
@@ -20,6 +73,10 @@ def nlp_analyze(text: str, sources: list[str] = None, max_keywords: int = 10) ->
             "impact": {"fatalities": 0, "injuries": 0, "material_damage": False},
             "rumor": {"is_rumor": False, "confidence": 0.0, "reasons": []},
             "operational_priority": {"priority": "routine", "score": 0.0, "factors": []},
+            "language": "es",
+            "entities_spacy": [],
+            "event_type": "general",
+            "nlp_engine": "regex",
         }
 
     summary = generate_summary(text, max_words=40)
@@ -29,7 +86,7 @@ def nlp_analyze(text: str, sources: list[str] = None, max_keywords: int = 10) ->
     rumor = detect_rumor(text, sources)
     operational = operational_ranking(text)
 
-    return {
+    result = {
         "summary": summary,
         "keywords": keywords,
         "entities": peru_entities,
@@ -38,6 +95,14 @@ def nlp_analyze(text: str, sources: list[str] = None, max_keywords: int = 10) ->
         "rumor": rumor,
         "operational_priority": operational,
     }
+
+    spacy_result = extract_spacy_entities(text)
+    result["entities_spacy"] = spacy_result["entities"]
+    result["language"] = spacy_result["language"]
+    result["nlp_engine"] = spacy_result["engine"]
+    result["event_type"] = _classify_event_type(text, result)
+
+    return result
 
 
 def analyze_entity_sentiment(text: str, entity: str) -> dict:

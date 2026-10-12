@@ -36,9 +36,11 @@ class NlpResultMessage(BaseModel):
     url: Optional[str] = None
     language: str = "es"
     entities: dict = Field(default_factory=dict)
+    entities_spacy: list = Field(default_factory=list)
     keywords: list = Field(default_factory=list)
     summary: str = ""
     event_type: str = "general"
+    nlp_engine: str = "regex"
     location: Optional[str] = None
     region: Optional[str] = None
     district: Optional[str] = None
