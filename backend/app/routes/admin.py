@@ -150,6 +150,21 @@ def export_alerts(
     }
 
 
+@router.post("/bridge/external-events")
+def bridge_external_events_endpoint(
+    since: str | None = None,
+    limit: int = 200,
+    source: str | None = None,
+    dry_run: bool = True,
+    db: Session = Depends(get_db),
+):
+    from app.services.external_bridge_service import bridge_external_events
+
+    return bridge_external_events(
+        db, since=since, limit=limit, source=source, dry_run=dry_run,
+    )
+
+
 @router.get("/backup/status")
 def get_backup_status():
     import os
