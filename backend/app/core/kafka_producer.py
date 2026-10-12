@@ -74,6 +74,20 @@ def produce(topic_key: str, message: dict) -> bool:
         return False
 
 
+def produce_raw(topic: str, message: dict) -> bool:
+    """Produce a un topic con nombre explícito (p. ej. una DLQ)."""
+    producer = get_producer()
+    if producer is None:
+        return False
+    try:
+        producer.send(topic, value=message)
+        producer.flush()
+        return True
+    except Exception as e:
+        logger.error("Error producing to '%s': %s", topic, e)
+        return False
+
+
 def flush_producer():
     global _producer
     if _producer is not None:

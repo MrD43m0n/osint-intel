@@ -13,6 +13,16 @@ from app.services.risk_engine.aggregator import aggregate_v1, aggregate_operatio
 from app.models.alert import Alert
 from app.services.websocket_manager import ws_manager
 
+ALERT_LEVELS = ["informativo", "bajo", "medio", "alto", "critico"]
+
+
+def level_ge(level: str, min_level: str) -> bool:
+    """True si ``level`` es igual o más grave que ``min_level``."""
+    try:
+        return ALERT_LEVELS.index(level) >= ALERT_LEVELS.index(min_level)
+    except ValueError:
+        return True
+
 TYPE_SCORE = {
     "security": 0.85, "natural_disaster": 0.90, "social_event": 0.70,
     "organizational_event": 0.40, "general": 0.20,
@@ -130,11 +140,44 @@ def generate_alert_if_needed(db, event, nlp_data=None, sources=None,
                               response_minutes=None):
     risk_result = calculate_risk(event, nlp_data, sources, similar_count,
                                  nearest_unit_km, response_minutes)
+    return maybe_generate_alert(
+        db, event, risk_result=risk_result,
+        min_level="informativo", dedupe=False,
+    )
+
+
+def maybe_generate_alert(db, event, risk_result=None, min_level="informativo",
+                         dedupe=False):
+    """Crea la alerta de un evento respetando umbral y deduplicación.
+
+    - ``risk_result``: resultado de ``calculate_risk``; si no se pasa, se
+      recalcula.
+    - ``min_level``: nivel mínimo (informativo|bajo|medio|alto|critico).
+      ``informativo`` reproduce el comportamiento original (alertar todo).
+    - ``dedupe``: si True, no crea una alerta si ya existe una con el mismo
+      ``event_id`` y severidad (idempotencia del pipeline).
+    Devuelve la Alert creada o ``None`` si se omitió.
+    """
+    if risk_result is None:
+        risk_result = calculate_risk(event)
+
     score = risk_result["score"]
     level = classify_risk(score)
 
     event.risk_score = score
     event.risk_level = level
+
+    if not level_ge(level, min_level):
+        return None
+
+    if dedupe:
+        existing = db.query(Alert).filter(
+            Alert.event_id == event.id,
+            Alert.severity == level,
+            Alert.deleted_at.is_(None),
+        ).first()
+        if existing is not None:
+            return None
 
     message = build_alert_message(event, risk_result)
 
@@ -157,4 +200,4 @@ def generate_alert_if_needed(db, event, nlp_data=None, sources=None,
         "components": risk_result.get("components"),
     })
 
-    return event, risk_result
+    return alert

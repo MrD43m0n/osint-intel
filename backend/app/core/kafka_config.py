@@ -14,3 +14,16 @@ TOPIC_PARTITIONS = 3
 TOPIC_REPLICATION_FACTOR = 1
 
 CONSUMER_GROUP = "osint-intel-pipeline"
+
+# Tiempo de espera de mensajes antes de ceder el hilo del consumidor.
+# Valores muy bajos provocan recreación constante del consumidor (~1 s).
+CONSUMER_TIMEOUT_MS = 30000
+
+# Sufijo de la cola de descartes (Dead Letter Queue) por topic.
+DLQ_SUFFIX = ".dlq"
+
+
+def dlq_topic(topic: str) -> str:
+    """Nombre del topic DLQ asociado a ``topic`` (p. ej. ``raw-items.dlq``)."""
+    return f"{topic}{DLQ_SUFFIX}"
+
