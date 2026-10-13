@@ -165,6 +165,13 @@ def bridge_external_events_endpoint(
     )
 
 
+@router.post("/geofences/evaluate")
+def evaluate_geofences_endpoint(broadcast: bool = True, db: Session = Depends(get_db)):
+    from app.services.geofence_service import evaluate_geofences
+
+    return evaluate_geofences(db, broadcast=broadcast)
+
+
 @router.get("/backup/status")
 def get_backup_status():
     import os

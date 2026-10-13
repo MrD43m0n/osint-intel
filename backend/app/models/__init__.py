@@ -6,7 +6,7 @@ from .alert import Alert  # noqa: F401
 from .cop import (  # noqa: F401
     Incident, IncidentUpdate, IncidentSource, IncidentEvidence,
     OperationalLayer, CriticalAsset, OwnUnit, OperationalTask,
-    DecisionRecommendation, Geofence, RouteImpact, CopSnapshot,
+    DecisionRecommendation, Geofence, GeofenceState, RouteImpact, CopSnapshot,
 )
 from .sitrep import (  # noqa: F401
     Source, SourceReliability, Watchlist, AlertRule, OperatorAction, SituationReport,

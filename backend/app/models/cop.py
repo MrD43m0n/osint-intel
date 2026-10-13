@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, Float, DateTime, Boolean, ForeignKey, JSON, Index
+from sqlalchemy import Column, Integer, String, Text, Float, DateTime, Boolean, ForeignKey, JSON, Index, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 
 from app.utils.time_utils import utcnow
@@ -224,6 +224,21 @@ class Geofence(Base):
     alert_on_exit = Column(Boolean, default=False)
     color = Column(String, nullable=True)
     created_at = Column(DateTime, default=utcnow)
+
+class GeofenceState(Base):
+    __tablename__ = "cop_geofence_states"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    geofence_id = Column(UUID(as_uuid=True), ForeignKey("cop_geofences.id", ondelete="CASCADE"), index=True, nullable=False)
+    entity_type = Column(String, index=True, nullable=False)
+    entity_id = Column(String, index=True, nullable=False)
+    inside = Column(Boolean, default=False, nullable=False)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
+    created_at = Column(DateTime, default=utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("geofence_id", "entity_type", "entity_id", name="uq_geofence_state_entity"),
+    )
 
 class RouteImpact(Base):
     __tablename__ = "cop_route_impacts"
