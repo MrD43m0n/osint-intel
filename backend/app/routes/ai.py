@@ -22,6 +22,9 @@ class RagResponseSchema(BaseModel):
     incidents_found: int
     alerts_found: int
     sources: list[str]
+    modo: str = "plantilla"
+    fuentes: list[str] = []
+    aviso: Optional[str] = None
 
 
 @router.post("/query", response_model=RagResponseSchema)
@@ -50,6 +53,9 @@ def ai_query(
         incidents_found=len(result.context.incidents),
         alerts_found=len(result.context.alerts),
         sources=result.sources,
+        modo=result.mode,
+        fuentes=result.fuentes,
+        aviso=result.notice,
     )
 
 

@@ -12,9 +12,32 @@ import numpy as np
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.services.embedding_service import get_embedding, cosine_similarity
 
 logger = logging.getLogger(__name__)
+
+# Presencia de pgvector (no se instala: sólo se detecta). Se resuelve una vez.
+_VECTOR_EXT_CACHE: Optional[bool] = None
+
+
+def _vector_extension_available(db: Session) -> bool:
+    """True si la extensión ``vector`` existe en Postgres. Nunca lanza."""
+    global _VECTOR_EXT_CACHE
+    if _VECTOR_EXT_CACHE is not None:
+        return _VECTOR_EXT_CACHE
+    try:
+        row = db.execute(
+            text("SELECT 1 FROM pg_extension WHERE extname = 'vector'")
+        ).fetchone()
+        _VECTOR_EXT_CACHE = row is not None
+    except Exception:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        _VECTOR_EXT_CACHE = False
+    return _VECTOR_EXT_CACHE
 
 
 @dataclass
@@ -30,6 +53,9 @@ class RagResponse:
     answer: str
     context: RagContext
     sources: list[str] = field(default_factory=list)
+    fuentes: list[str] = field(default_factory=list)
+    mode: str = "plantilla"
+    notice: Optional[str] = None
 
 
 def _parse_embedding(raw: str) -> Optional[np.ndarray]:
@@ -47,6 +73,9 @@ def search_similar_events(
     location_filter: Optional[str] = None,
 ) -> list[dict]:
     """Search events by semantic similarity using pgvector."""
+    if not _vector_extension_available(db):
+        return _fallback_search_events(db, query_embedding, limit)
+
     try:
         emb_list = query_embedding.tolist()
         emb_str = "[" + ",".join(str(v) for v in emb_list) + "]"
@@ -102,6 +131,10 @@ def search_similar_events(
         ]
     except Exception as e:
         logger.warning("pgvector search failed, falling back to in-memory: %s", e)
+        try:
+            db.rollback()
+        except Exception:
+            pass
         return _fallback_search_events(db, query_embedding, limit)
 
 
@@ -118,8 +151,8 @@ def _fallback_search_events(
         FROM events
         WHERE embedding IS NOT NULL
         ORDER BY created_at DESC
-        LIMIT 500
-    """)).fetchall()
+        LIMIT :scan_limit
+    """), {"scan_limit": settings.RAG_RECENT_EVENTS_LIMIT}).fetchall()
 
     scored = []
     for row in rows:
@@ -175,22 +208,23 @@ def search_recent_alerts(db: Session, limit: int = 5) -> list[dict]:
 
 def search_active_incidents(db: Session, limit: int = 5) -> list[dict]:
     rows = db.execute(text("""
-        SELECT id, title, status, priority, severity, location_name,
+        SELECT id, incident_type, title, status, severity, location_text,
                risk_score, created_at
-        FROM incidents
-        WHERE status NOT IN ('closed', 'discarded', 'resolved')
+        FROM cop_incidents
+        WHERE deleted_at IS NULL
+          AND status NOT IN ('cerrado', 'descartado', 'resuelto', 'closed', 'discarded', 'resolved')
         ORDER BY
-            CASE priority WHEN 'alta' THEN 0 WHEN 'media' THEN 1 ELSE 2 END,
-            risk_score DESC
+            CASE severity WHEN 'critico' THEN 0 WHEN 'alto' THEN 1 WHEN 'medio' THEN 2 ELSE 3 END,
+            risk_score DESC NULLS LAST
         LIMIT :limit
     """), {"limit": limit}).fetchall()
 
     return [
         {
             "id": str(row[0]),
-            "title": row[1],
-            "status": row[2],
-            "priority": row[3],
+            "type": row[1],
+            "title": row[2],
+            "status": row[3],
             "severity": row[4],
             "location": row[5],
             "risk_score": row[6],
@@ -207,14 +241,35 @@ def build_rag_context(
     risk_filter: Optional[str] = None,
 ) -> RagContext:
     """Build RAG context by searching all relevant data sources."""
-    query_embedding = get_embedding(query)
+    try:
+        query_embedding = get_embedding(query)
+    except Exception as e:
+        logger.warning("Embedding generation failed, using zero vector: %s", e)
+        query_embedding = np.zeros(384)
 
-    events = search_similar_events(
-        db, query_embedding, limit=5,
-        min_risk=risk_filter, location_filter=location_filter,
-    )
-    alerts = search_recent_alerts(db, limit=5)
-    incidents = search_active_incidents(db, limit=5)
+    try:
+        events = search_similar_events(
+            db, query_embedding, limit=5,
+            min_risk=risk_filter, location_filter=location_filter,
+        )
+    except Exception as e:
+        logger.warning("Event search failed: %s", e)
+        _safe_rollback(db)
+        events = []
+
+    try:
+        alerts = search_recent_alerts(db, limit=5)
+    except Exception as e:
+        logger.warning("Alert search failed: %s", e)
+        _safe_rollback(db)
+        alerts = []
+
+    try:
+        incidents = search_active_incidents(db, limit=5)
+    except Exception as e:
+        logger.warning("Incident search failed: %s", e)
+        _safe_rollback(db)
+        incidents = []
 
     return RagContext(
         events=events,
@@ -222,6 +277,13 @@ def build_rag_context(
         alerts=alerts,
         total_results=len(events) + len(incidents) + len(alerts),
     )
+
+
+def _safe_rollback(db: Session) -> None:
+    try:
+        db.rollback()
+    except Exception:
+        pass
 
 
 def format_context_for_llm(context: RagContext) -> str:
@@ -232,7 +294,7 @@ def format_context_for_llm(context: RagContext) -> str:
         parts.append("=== EVENTOS RELACIONADOS ===")
         for i, ev in enumerate(context.events, 1):
             parts.append(
-                f"{i}. [{ev.get('risk_level', '?').upper()}] {ev.get('title', 'Sin título')}\n"
+                f"{i}. [{str(ev.get('risk_level') or '?').upper()}] {ev.get('title', 'Sin título')}\n"
                 f"   Tipo: {ev.get('type', 'N/A')} | Ubicación: {ev.get('location', 'N/A')}\n"
                 f"   Riesgo: {ev.get('risk_score', 0)} | Menciones: {ev.get('mentions_count', 0)}\n"
                 f"   Resumen: {ev.get('summary', 'N/A')}\n"
@@ -243,8 +305,8 @@ def format_context_for_llm(context: RagContext) -> str:
         parts.append("\n=== INCIDENTES ACTIVOS ===")
         for i, inc in enumerate(context.incidents, 1):
             parts.append(
-                f"{i}. [{inc.get('priority', '?').upper()}] {inc.get('title', 'Sin título')}\n"
-                f"   Estado: {inc.get('status', 'N/A')} | Severidad: {inc.get('severity', 'N/A')}\n"
+                f"{i}. [{str(inc.get('severity', '?')).upper()}] {inc.get('title', 'Sin título')}\n"
+                f"   Tipo: {inc.get('type', 'N/A')} | Estado: {inc.get('status', 'N/A')}\n"
                 f"   Ubicación: {inc.get('location', 'N/A')} | Riesgo: {inc.get('risk_score', 0)}"
             )
 
@@ -252,7 +314,7 @@ def format_context_for_llm(context: RagContext) -> str:
         parts.append("\n=== ALERTAS RECIENTES ===")
         for i, al in enumerate(context.alerts, 1):
             parts.append(
-                f"{i}. [{al.get('severity', '?').upper()}] {al.get('message', 'Sin mensaje')}\n"
+                f"{i}. [{str(al.get('severity') or '?').upper()}] {al.get('message', 'Sin mensaje')}\n"
                 f"   Estado: {al.get('status', 'N/A')} | Riesgo: {al.get('risk_score', 0)}\n"
                 f"   Fecha: {al.get('created_at', 'N/A')}"
             )
@@ -278,7 +340,7 @@ def generate_answer_from_context(query: str, context_str: str) -> str:
     high_risk_events = []
 
     for line in lines:
-        if "[CRITO]" in line or "[ALTO]" in line:
+        if "[CRITICO]" in line or "[ALTO]" in line:
             high_risk_events.append(line.strip())
         if line.startswith("=== EVENTOS"):
             event_count = sum(1 for l in lines[lines.index(line)+1:] if l.startswith("===") is False and l.strip().startswith(("1.", "2.", "3.", "4.", "5.")))
@@ -310,20 +372,31 @@ def rag_query(
     risk_filter: Optional[str] = None,
 ) -> RagResponse:
     """Execute a RAG query: retrieve context + generate answer."""
+    from app.services.llm_client import generate_with_llm
+
     context = build_rag_context(db, query, location_filter, risk_filter)
     context_str = format_context_for_llm(context)
-    answer = generate_answer_from_context(query, context_str)
+    fallback_answer = generate_answer_from_context(query, context_str)
+    llm_result = generate_with_llm(query, context_str, fallback_answer)
 
     sources = []
+    fuentes = []
     for ev in context.events:
         if ev.get("title"):
             sources.append(f"Evento #{ev['id']}: {ev['title']}")
+        if ev.get("id") is not None:
+            fuentes.append(f"evento:{ev['id']}")
     for inc in context.incidents:
         if inc.get("title"):
             sources.append(f"Incidente #{inc['id']}: {inc['title']}")
+        if inc.get("id") is not None:
+            fuentes.append(f"incidente:{inc['id']}")
 
     return RagResponse(
-        answer=answer,
+        answer=llm_result.answer,
         context=context,
         sources=sources,
+        fuentes=fuentes,
+        mode=llm_result.mode,
+        notice=llm_result.notice,
     )
