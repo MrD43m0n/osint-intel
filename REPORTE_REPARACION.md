@@ -428,3 +428,45 @@ consciente (no forma parte de esta reparación).
 > `git checkout --` antes de cada commit y **no** forman parte de los cambios.
 
 **No se hizo `push` de la rama.**
+
+---
+
+## 14. Cómo levantar el entorno (estado verificado)
+
+Infraestructura en Docker y aplicación en local (útil cuando el build de la
+imagen del backend es lento por red):
+
+```bash
+# 1) Infraestructura (db, redis, zookeeper, kafka)
+docker compose up -d redis zookeeper kafka
+# (la DB osint_db puede estar ya arriba; `docker compose up -d` levanta todo lo demás)
+
+# 2) Backend (puerto 8001 para coincidir con el proxy de Vite)
+cd backend
+./venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8001
+
+# 3) Frontend (puerto 3000)
+cd frontend
+npm run dev -- --host 0.0.0.0
+```
+
+- `backend/.env` apunta a `localhost:5433` (DB), `localhost:9092` (Kafka) y
+  `localhost:6379` (Redis), por lo que funciona con la infra en Docker.
+- Accesos: frontend en `http://localhost:3000`, backend en
+  `http://localhost:8001`, health en `http://localhost:8001/health`.
+- Login por defecto (según `backend/.env`): `admin` / `OsintIntel2026!`.
+
+**Notas del entorno**
+- Alternativa Docker completa: `docker compose up -d` construye las imágenes
+  (backend instala `torch`/`sentence-transformers` y descarga el modelo spaCy).
+  En redes lentas ese build puede tardar horas; por eso se recomienda el modo
+  local con la infra en Docker.
+- **WebSocket en dev**: el proxy de Vite (`vite.config.ts`) sólo reenvía `/api`.
+  El frontend abre el WS en `/c2/ws`, que **no** queda proxeado; para alertas en
+  vivo en desarrollo hay que añadir un proxy `'/c2'` en `vite.config.ts` o usar
+  el despliegue Docker (mismo host para frontend y WS).
+- Los flags nuevos están apagados por defecto; el backend registra en el arranque
+  "Streaming pipeline started", "Auto-ingestion disabled via INGESTION_ENABLED=False"
+  y "External bridge disabled via EXTERNAL_BRIDGE_ENABLED=False".
+- `test_integration.py` requiere una base de pruebas `osint_db_test` separada
+  (nunca la principal).

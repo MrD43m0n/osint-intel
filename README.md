@@ -19,7 +19,7 @@ Plataforma de inteligencia de fuentes abiertas (OSINT) enfocada en monitoreo y a
 ### Backend (Python 3.12)
 - FastAPI - Framework de API REST
 - SQLAlchemy - ORM para base de datos
-- PostgreSQL 15 - Base de datos relacional (con pgvector para embeddings)
+- PostgreSQL 15 - Base de datos relacional (pgvector **opcional** para similitud; los embeddings se guardan como texto)
 - Apache Kafka - Pipeline de streaming de eventos
 - Redis - Caché y datos en tiempo real
 - spaCy (es_core_news_sm) - NLP en español
@@ -67,8 +67,14 @@ python -m venv venv
 source venv/bin/activate  # En Windows: venv\Scripts\activate
 pip install -r requirements.txt
 python -m spacy download es_core_news_sm
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8001
 ```
+
+> El puerto por defecto del frontend (Vite) apunta a `http://localhost:8001`
+> (`VITE_API_TARGET`). Si usas otro puerto, ajusta `VITE_API_TARGET`.
+> También puedes ejecutar backend y frontend con Docker (`docker compose up -d`),
+> que construye las imágenes; en redes lentas el build del backend (torch/spaCy)
+> puede tardar bastante.
 
 ### 4. Configurar y ejecutar el frontend
 ```bash
@@ -77,23 +83,30 @@ npm install
 npm run dev
 ```
 
-El frontend se ejecutará en `http://localhost:3000` y el backend en `http://localhost:8000`.
+El frontend se ejecutará en `http://localhost:3000` y el backend en `http://localhost:8001`.
+
+> El proxy de desarrollo de Vite (`vite.config.ts`) reenvía únicamente `/api`.
+> Para desarrollo de las alertas en vivo por WebSocket (`/c2/ws`) añade un proxy
+> `'/c2'` apuntando al backend, o usa el stack Docker (nginx/backend) donde el
+> WebSocket se sirve desde el mismo host.
 
 ### 5. Ingestar datos de demostración
+Requiere rol **admin** (token de un usuario admin):
 ```bash
-curl -X POST http://localhost:8000/raw-items/ingest-demo
+curl -X POST http://localhost:8001/raw-items/ingest-demo \
+  -H "Authorization: Bearer <token-admin>"
 ```
 
 ### 6. Consultar con IA (RAG)
 ```bash
 # Consulta en lenguaje natural
-curl -X POST http://localhost:8000/ai/query \
+curl -X POST http://localhost:8001/ai/query \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
   -d '{"query": "¿Qué eventos de alto riesgo hay en Lima?"}'
 
 # Obtener sugerencias
-curl http://localhost:8000/ai/suggestions \
+curl http://localhost:8001/ai/suggestions \
   -H "Authorization: Bearer <token>"
 ```
 
@@ -123,13 +136,22 @@ osint-intel/
 │   │   │   └── ...
 │   │   ├── schemas/            # Esquemas Pydantic
 │   │   ├── services/           # Lógica de negocio
-│   │   │   ├── rag_service.py  # RAG Agent service
+│   │   │   ├── rag_service.py  # RAG Agent service (plantilla / LLM)
+│   │   │   ├── llm_client.py   # Cliente LLM opcional (ollama/openai/anthropic)
+│   │   │   ├── geofence_service.py        # Evaluación de geocercas
+│   │   │   ├── external_bridge_service.py # Puente external_events → events
 │   │   │   └── ...
 │   │   ├── utils/              # Funciones de utilidad
 │   │   └── db/                 # Inicialización de base de datos
+│   ├── scripts/
+│   │   └── e2e_pipeline_test.py # Prueba E2E del pipeline Kafka
 │   ├── tests/
-│   │   ├── test_integration.py # Tests con DB real
-│   │   ├── test_rag_service.py # Tests del RAG
+│   │   ├── test_integration.py # Tests con DB real (requiere osint_db_test)
+│   │   ├── test_rag_llm.py     # Tests de RAG + LLM
+│   │   ├── test_geofence_service.py
+│   │   ├── test_external_bridge.py
+│   │   ├── test_streaming_contracts.py
+│   │   ├── test_nlp_spacy.py
 │   │   └── ...
 │   ├── requirements.txt        # Dependencias consolidadas
 │   └── Dockerfile
@@ -160,10 +182,17 @@ osint-intel/
 - `PUT /auth/me/password` - Cambiar contraseña
 
 ### Raw Items (Datos Crudos)
-- `POST /raw-items/ingest-demo` - Ingestar datos de demostración
-- `POST /raw-items/ingest-stream` - Enviar datos al pipeline Kafka
+- `POST /raw-items/ingest-demo` - Ingestar datos de demostración (**admin**)
+- `POST /raw-items/ingest-stream` - Enviar datos al pipeline Kafka (**admin**)
+- `POST /raw-items/ingest-real` - Ingesta desde fuentes reales (**admin**)
 - `GET /raw-items/alerts/realtime` - Obtener alertas en tiempo real
 - `GET /raw-items/events/{event_id}/risk` - Obtener riesgo de un evento
+
+### Admin (rol **admin**)
+- `POST /admin/bridge/external-events?since=&limit=&source=&dry_run=true` - Puente `external_events → events` (idempotente; `dry_run=true` por defecto)
+- `POST /admin/geofences/evaluate?broadcast=true` - Evaluar geocercas y emitir alertas por transición
+- `GET /admin/stats`, `GET /admin/backup/status` - Estadísticas y estado de backups
+- `POST /ml/train` - Reentrenar clasificador (**admin**)
 
 ### NLP
 - `POST /nlp/analyze` - Analizar texto con NLP
@@ -171,6 +200,19 @@ osint-intel/
 ### AI / RAG (Retrieval-Augmented Generation)
 - `POST /ai/query` - Consulta OSINT en lenguaje natural
 - `GET /ai/suggestions` - Obtener sugerencias de preguntas
+
+Comportamiento del RAG:
+- Búsqueda semántica con embeddings (sentence-transformers). Si la extensión
+  `pgvector` está instalada usa similitud en la base; si no, cae a **coseno en
+  memoria** sobre los últimos `RAG_RECENT_EVENTS_LIMIT` eventos (no se instala
+  pgvector automáticamente).
+- Generación con **plantilla local** por defecto o con un LLM externo opcional
+  (`LLM_PROVIDER`: `none`/`ollama`/`openai_compatible`/`anthropic`; estos dos
+  últimos requieren `LLM_API_KEY`).
+- La respuesta incluye `answer`, `sources`, `events_found`, `incidents_found`,
+  `alerts_found` **más** `modo`, `fuentes` y `aviso`.
+- Nunca devuelve HTTP 500: si el LLM falla o no hay contexto, responde en
+  plantilla (con `aviso`).
 
 ### Eventos
 - `GET /events` - Listar eventos (con filtros)
@@ -224,8 +266,8 @@ Ingesta → Kafka (raw-items) → NLP Consumer → Kafka (nlp-results)
 - created_at, reviewed_at
 
 ### Incident (COP)
-- id (UUID), title, status, priority, severity
-- risk_score, location_name
+- id (UUID), title, status, severity, incident_type
+- risk_score, location_text
 - created_at, updated_at
 
 ## Configuración
@@ -264,8 +306,10 @@ cd frontend && npm run lint && npm run build
 ## Seguridad
 
 - **JWT** (HS256) con expiración configurable (24h access, 7d refresh)
-- **Roles**: admin > analyst > viewer con jerarquía numérica
+- **Roles**: admin > analyst > viewer con jerarquía numérica. Las escrituras
+  exigen `analyst`+ (ver "Control de acceso a escrituras").
 - **Rate limiting**: 5 login/60s, 2 register/600s, 3 password_change/300s
+  (requiere Redis activo; con Redis caído el limitador permite el paso)
 - **Brute-force protection**: Tracking por username+IP (3 fallos → bloqueo 15min)
 - **WebSocket auth**: Verificación de roles con código 4003
 - **Security headers**: X-Content-Type-Options, X-Frame-Options, HSTS (production)
@@ -299,6 +343,56 @@ cd frontend && npm run lint && npm run build
 - Tests de integración con PostgreSQL real
 - Tests del servicio RAG con mocks
 - Coverage config actualizada
+
+## Funcionalidad opcional (flags)
+
+Toda la funcionalidad nueva está **apagada por defecto** (ver `.env.example`):
+
+| Flag | Default | Descripción |
+|------|---------|-------------|
+| `UPLOADS_PUBLIC` | `true` | Sirve `/uploads` sin autenticación. Poner `false` en producción. |
+| `KAFKA_MANUAL_COMMIT` | `false` | Commit manual de offsets en consumidores. |
+| `ALERT_MIN_RISK_LEVEL` | `informativo` | Nivel mínimo de riesgo para generar alertas. |
+| `NLP_USE_SPACY` | `false` | Usa spaCy para NER (si el modelo está disponible). |
+| `SPACY_MODEL` | `es_core_news_sm` | Modelo de spaCy. |
+| `EXTERNAL_BRIDGE_ENABLED` | `false` | Job periódico del puente `external_events → events`. |
+| `EXTERNAL_BRIDGE_INTERVAL_MINUTES` | `30` | Intervalo del job del puente. |
+| `EXTERNAL_BRIDGE_MAX_ROWS` | `200` | Máx. filas por ciclo del puente. |
+| `EXTERNAL_BRIDGE_SINCE_HOURS` | `48` | Ventana temporal del puente. |
+| `GEOFENCE_ALERTS_ENABLED` | `false` | Emite alertas WS por transición de geocerca. |
+| `GEOFENCE_EVAL_EVENTS_ENABLED` | `false` | Incluye eventos en la evaluación de geocercas. |
+| `RAG_RECENT_EVENTS_LIMIT` | `200` | Eventos escaneados en el fallback coseno. |
+| `LLM_PROVIDER` | `none` | Proveedor LLM (`none`/`ollama`/`openai_compatible`/`anthropic`). |
+| `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` / `LLM_TIMEOUT_SECONDS` | — | Configuración del proveedor LLM. |
+
+### Control de acceso a escrituras
+
+- `admin > analyst > viewer`. Las operaciones de **escritura** sobre COP,
+  incidentes, alertas, SITREP y C2 Enhanced requieren rol **analyst** o superior;
+  `viewer` recibe `403` (el frontend muestra un aviso).
+- Ingesta (`/raw-items/ingest-*`), `/ml/train`, `/users/*`, `/audit/*` y
+  `/admin/*` requieren rol **admin**.
+- Los archivos (`/files/*`) validan propiedad y evitan escapes de `UPLOAD_DIR`.
+
+## Mejoras Recientes (v1.2 — Reparación SACCOE)
+
+Reparación integral en 6 fases, sin pérdida de datos. Detalle completo en
+`REPORTE_REPARACION.md`.
+
+- **Fase 1 — Control de acceso**: rechazo de tokens `refresh` como access,
+  `write_requires_analyst` (escrituras solo `analyst`+), ownership y validación
+  de rutas en archivos, `/uploads` protegido por `UPLOADS_PUBLIC`, aviso 403 en
+  el frontend.
+- **Fase 2 — Pipeline Kafka**: contratos Pydantic por topic, tipado de riesgo
+  (`float`), alerta única con dedupe, DLQ y commit manual opcional.
+- **Fase 3 — spaCy**: NER real bajo `NLP_USE_SPACY` con fallback a regex.
+- **Fase 4 — Puente `external_events`**: `bridge_external_events` idempotente
+  (tabla nueva `external_event_links`), endpoint admin con `dry_run`.
+- **Fase 5 — Geocercas**: evaluación con alertas por transición (tabla nueva
+  `cop_geofence_states`), geometría GeoJSON `[lng,lat]` (círculo/polígono/multipolígono).
+- **Fase 6 — RAG/LLM**: detección de `pgvector`, `rollback` en errores,
+  coseno en memoria, corrección `[CRITICO]`, cliente LLM opcional que nunca
+  devuelve 500.
 
 ## Roadmap
 
