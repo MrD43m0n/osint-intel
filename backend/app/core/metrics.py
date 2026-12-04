@@ -1,6 +1,56 @@
+import logging
 import threading
 from collections import defaultdict
+
+from prometheus_client import (
+    CollectorRegistry,
+    Counter,
+    Gauge,
+    Histogram,
+    generate_latest,
+)
+
 from app.utils.time_utils import utcnow
+
+logger = logging.getLogger(__name__)
+
+# Registro dedicado (en vez del REGISTRY global de prometheus_client) para no
+# chocar con otras instancias si el módulo se recarga (p.ej. en tests).
+registry = CollectorRegistry()
+
+HTTP_REQUESTS_TOTAL = Counter(
+    "http_requests_total",
+    "Total de requests HTTP procesadas",
+    ["method", "path", "status_code"],
+    registry=registry,
+)
+
+HTTP_REQUEST_DURATION_SECONDS = Histogram(
+    "http_request_duration_seconds",
+    "Latencia de requests HTTP, en segundos",
+    ["method", "path"],
+    registry=registry,
+)
+
+PIPELINE_ITEMS_TOTAL = Counter(
+    "pipeline_items_total",
+    "Items procesados por el pipeline de streaming (ingesta/nlp/eventos/riesgo/alertas)",
+    ["stage", "result"],
+    registry=registry,
+)
+
+DB_POOL_SIZE = Gauge(
+    "db_pool_size", "Tamaño configurado del pool de conexiones a la base de datos", registry=registry
+)
+DB_POOL_CHECKED_IN = Gauge(
+    "db_pool_checked_in", "Conexiones del pool actualmente disponibles (no en uso)", registry=registry
+)
+DB_POOL_CHECKED_OUT = Gauge(
+    "db_pool_checked_out", "Conexiones del pool actualmente en uso", registry=registry
+)
+DB_POOL_OVERFLOW = Gauge(
+    "db_pool_overflow", "Conexiones por encima de pool_size actualmente abiertas", registry=registry
+)
 
 
 class MetricsCollector:
@@ -23,12 +73,17 @@ class MetricsCollector:
             if len(self._request_latency[key]) > 1000:
                 self._request_latency[key] = self._request_latency[key][-500:]
 
+        HTTP_REQUESTS_TOTAL.labels(method=method, path=path, status_code=str(status_code)).inc()
+        HTTP_REQUEST_DURATION_SECONDS.labels(method=method, path=path).observe(duration_ms / 1000.0)
+
     def record_pipeline(self, stage: str, success: bool = True):
         with self._lock:
             if success:
                 self._pipeline_items[stage] += 1
             else:
                 self._pipeline_errors[stage] += 1
+
+        PIPELINE_ITEMS_TOTAL.labels(stage=stage, result="success" if success else "error").inc()
 
     def get_stats(self) -> dict:
         with self._lock:
@@ -58,6 +113,12 @@ class MetricsCollector:
             }
 
     def reset(self):
+        """Reinicia los contadores en memoria usados por get_stats()/admin.
+
+        No reinicia las series de Prometheus: un Counter de Prometheus es
+        monotónico por convención (los resets se detectan vía rate()/increase()
+        del lado del scraper), así que resetearlo aquí rompería ese contrato.
+        """
         with self._lock:
             self._request_count.clear()
             self._request_errors.clear()
@@ -65,6 +126,26 @@ class MetricsCollector:
             self._pipeline_items.clear()
             self._pipeline_errors.clear()
             self._start_time = utcnow()
+
+    def export_prometheus(self) -> bytes:
+        """Genera el texto de exposición Prometheus (text exposition format).
+
+        Antes de serializar, refresca los gauges de pool de conexiones DB
+        leyendo el estado actual del engine (import diferido para evitar
+        ciclos de import con app.core.database).
+        """
+        try:
+            from app.core.database import engine
+
+            pool = engine.pool
+            DB_POOL_SIZE.set(pool.size())
+            DB_POOL_CHECKED_IN.set(pool.checkedin())
+            DB_POOL_CHECKED_OUT.set(pool.checkedout())
+            DB_POOL_OVERFLOW.set(pool.overflow())
+        except Exception as e:
+            logger.debug("No se pudo leer el pool de conexiones DB para /metrics: %s", e)
+
+        return generate_latest(registry)
 
 
 metrics = MetricsCollector()

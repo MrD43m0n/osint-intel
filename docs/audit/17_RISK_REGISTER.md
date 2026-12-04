@@ -101,7 +101,7 @@ Baja:      4–7     → Monitorear
 | **Prioridad** | 15 — Alta |
 | **Esfuerzo de mitigación** | Alto (2-4 semanas: pentest + fix + re-audit) |
 | **Estado** | Abierto |
-| **Mitigación actual** | JWT con expiración, rate limiting, CORS seguro, headers OWASP |
+| **Mitigación actual** | JWT con expiración (`backend/app/core/auth.py:52,65`, 24h access / 168h refresh), rate limiting por endpoint + lockout dedicado de fuerza bruta en login (`backend/app/core/rate_limiter.py:93-103,165-179`, 5 intentos/60s + bloqueo adicional de 3 intentos/900s por usuario+IP), CORS restringido a orígenes explícitos (no `*`, `backend/app/core/config.py:29,83-87`), headers OWASP completos incluyendo CSP y HSTS en producción (`backend/app/main.py:146-156`), y audit log de intentos de login exitosos/fallidos (`backend/app/routes/auth.py:54,66`, `backend/app/core/auth.py:112-135`) |
 | **Mitigación propuesta** | Pentest por tercero independiente + corrección de hallazgos + MFA |
 | **Propietario** | Equipo de seguridad |
 

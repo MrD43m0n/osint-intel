@@ -133,6 +133,10 @@ EXTERNAL_DATA_PREFIXES = (
 async def rate_limit_middleware(request: Request, call_next):
     path = request.url.path
 
+    if path.startswith("/metrics"):
+        # Endpoint de scraping para Prometheus: sin rate limiting agresivo.
+        return await call_next(request)
+
     if path.startswith("/auth/login"):
         limit = "login"
     elif path.startswith("/auth/register"):

@@ -30,13 +30,14 @@
 | **ID** | PW-T01 |
 | **Categoría** | Testing |
 | **Prioridad** | P1 |
-| **Estado** | Abierto |
+| **Estado** | En progreso |
 | **Esfuerzo estimado** | 2–4 semanas |
 | **Dependencias** | Ninguna |
 | **Descripción** | Configurar framework de testing (Vitest recomendado) y crear tests para componentes críticos del frontend React 19 (85 archivos TS/TSX). |
 | **Alcance mínimo** | Setup Vitest + RTL, tests de stores (Zustand), tests de servicios API, tests de componentes críticos (Dashboard, Login, COP), integración en CI |
 | **Criterio de éxito** | Cobertura mínima 40% en componentes críticos, ejecución automática en CI |
 | **Riesgo si no se hace** | Regresiones visuales o funcionales llegan a producción sin detección |
+| **Nota de avance** | Framework instalado y funcionando (Vitest + React Testing Library + jsdom, `frontend/vitest.config.ts`, `frontend/src/test/setup.ts`). 16 tests reales pasando: `useAuthStore` (login éxito/error, logout), `resources.service` (todas sus funciones, mockeando `api`), `LoginPage` (render, submit, estado de error/loading) y `SeverityBadge` (componente COP). Paso `npm run test` agregado a `frontend-lint` en `.github/workflows/ci.yml`, corre en cada push/PR. **Falta para cerrar**: tests de Dashboard y de más componentes de `components/cop/` (CopMap, CopKpiBar, IncidentDetailDrawer, etc.), tests de los demás servicios (`c2`, `risk`, `sitrep`, `tasks`, `datacrim`, `files`, `layerData`), y medir cobertura real contra el umbral del 40% (no se configuró `--coverage` todavía). |
 
 ---
 
@@ -117,13 +118,14 @@
 | **ID** | PW-O03 |
 | **Categoría** | Observabilidad |
 | **Prioridad** | P2 |
-| **Estado** | Abierto |
+| **Estado** | Cerrado |
 | **Esfuerzo estimado** | 2–3 días |
 | **Dependencias** | Ninguna |
 | **Descripción** | Exponer métricas del MetricsCollector existente en formato Prometheus (formato text exposition) en endpoint `/metrics`. |
 | **Alcance mínimo** | Endpoints de métricas: request count, latency histogram, pipeline counters, DB pool stats. Formato estándar Prometheus. |
 | **Criterio de succès** | `curl /metrics` retorna métricas en formato Prometheus, scraping por Prometheus funcional |
 | **Riesgo si no se hace** | Métricas colectadas pero no exportadas, sin integración con ecosistema de monitoreo |
+| **Nota de cierre** | Implementado con `prometheus-client`: `backend/app/core/metrics.py` ahora alimenta, además de sus contadores en memoria ya existentes, un `CollectorRegistry` dedicado (`http_requests_total`, `http_request_duration_seconds`, `pipeline_items_total`, `db_pool_size/checked_in/checked_out/overflow`). Nuevo endpoint `GET /metrics` en `backend/app/routes/metrics.py` (sin auth JWT, excluido del rate limiting en `backend/app/core/rate_limiter.py`). Verificado con `pytest -k metrics` (4 passed) en `backend/tests/test_metrics.py`. PW-O02 (Grafana) queda desbloqueado. |
 
 ---
 
@@ -177,6 +179,7 @@
 | **Alcance mínimo** | Vault desplegado, secretos migrados, rotación automática configurada, auditoría de acceso a secretos habilitada |
 | **Criterio de éxito** | Sin secretos en archivos .env en producción, rotación automática activa, audit log de accesos a secretos |
 | **Riesgo si no se hace** | Secretos expuestos en disco, sin rotación, sin auditoría de acceso |
+| **Nota de verificación (2026-12-04)** | Confirmado que sigue abierto: no hay Vault ni gestor de secretos equivalente en el código. `docker-compose.yml:75-76` carga secretos vía `env_file: ./backend/.env` (texto plano en disco); `docker-compose.yml:78` define `DATABASE_URL` con fallback literal `osint:osint` si `DB_USER`/`DB_PASSWORD` no están en el `.env` de la raíz. `backend/app/core/config.py` (clase `Settings`, línea 62-64) lee `JWT_SECRET`, `ADMIN_PASSWORD`, `DATABASE_URL`, `NEWSAPI_API_KEY`, `GNEWS_API_KEY` directo de `.env` vía pydantic-settings, sin capa de secret manager. `backend/.env.example` solo documenta placeholders (no son el hallazgo). No se encontró rotación automática de ningún secreto. |
 
 ---
 
@@ -307,12 +310,12 @@
 
 | ID | Ítem | Categoría | Prioridad | Esfuerzo | Estado |
 |----|------|-----------|-----------|----------|--------|
-| PW-T01 | Tests Frontend (Vitest/Jest) | Testing | P1 | 2–4 sem | Abierto |
+| PW-T01 | Tests Frontend (Vitest/Jest) | Testing | P1 | 2–4 sem | En progreso |
 | PW-T02 | Tests E2E (Playwright) | Testing | P2 | 2–3 sem | Abierto |
 | PW-T03 | Tests de Carga (Locust) | Testing | P2 | 1–2 sem | Abierto |
 | PW-O01 | OpenTelemetry | Observabilidad | P2 | 1–2 sem | Abierto |
 | PW-O02 | Grafana Dashboards | Observabilidad | P2 | 1–2 sem | Abierto |
-| PW-O03 | Prometheus Endpoint | Observabilidad | P2 | 2–3 días | Abierto |
+| PW-O03 | Prometheus Endpoint | Observabilidad | P2 | 2–3 días | Cerrado |
 | PW-S01 | Auditoría Formal (Pentest) | Seguridad | P1 | 2–4 sem | Abierto |
 | PW-S02 | Compliance (Ley 29733) | Seguridad/Legal | P1 | 2–3 meses | Abierto |
 | PW-S03 | Secret Management (Vault) | Seguridad | P2 | 1–2 sem | Abierto |

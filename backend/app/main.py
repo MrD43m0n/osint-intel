@@ -16,7 +16,7 @@ logger = get_logger(__name__)
 
 from app.models import raw_item, event, alert, user, audit_log, cop, sitrep  # noqa: F401, E402
 
-from app.routes import raw_items, health, nlp, events, alerts, kpis, activity, event_types, sources, entities, auth, users, audit, datacrim, bomberos, sutran, sismos, cnat, noticias, militares, dashboard, mapa, cop as cop_router, sitrep as sitrep_router, c2_enhanced, ml, files, admin, ai  # noqa: E402
+from app.routes import raw_items, health, nlp, events, alerts, kpis, activity, event_types, sources, entities, auth, users, audit, datacrim, bomberos, sutran, sismos, cnat, noticias, militares, dashboard, mapa, cop as cop_router, sitrep as sitrep_router, c2_enhanced, ml, files, admin, ai, metrics as metrics_router  # noqa: E402
 from app.services.websocket_manager import ws_manager  # noqa: E402
 from app.core.auth import decode_token  # noqa: E402
 from app.core.ws_auth import authenticate_ws  # noqa: E402
@@ -199,6 +199,7 @@ app.include_router(ml.router)
 app.include_router(files.router)
 app.include_router(admin.router)
 app.include_router(ai.router)
+app.include_router(metrics_router.router)
 
 upload_dir = os.path.abspath(settings.UPLOAD_DIR)
 if os.path.isdir(upload_dir):
