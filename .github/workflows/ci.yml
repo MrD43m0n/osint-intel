@@ -28,6 +28,14 @@ jobs:
       - run: ruff check app/
       - run: ruff format --check app/
       - run: mypy app/ --ignore-missing-imports --no-strict-optional
+      - name: pip-audit (dependency vulnerability scan)
+        # TODO(RSK-010): non-blocking for now because this is the first time it actually
+        # runs in CI and there are pre-existing known vulnerabilities (python-jose, ecdsa)
+        # to triage first. Flip continue-on-error to false once those are resolved/accepted.
+        continue-on-error: true
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt
 
   backend-test:
     name: Backend - Tests
@@ -80,6 +88,69 @@ jobs:
           flags: backend
           fail_ci_if_error: false
 
+  # ── Migration Testing (RSK-006 mitigación parcial, docs/audit/17_RISK_REGISTER.md) ──
+  # Verifica `alembic upgrade head` (y el ciclo downgrade/upgrade para detectar
+  # migraciones no reversibles) contra una base de datos Postgres+pgvector
+  # efímera, igual a la del job backend-test.
+  #
+  # HALLAZGO CONOCIDO (ver docs/audit/19_CHANGES_APPLIED.md): la migración
+  # 71175197a3d9_initial_schema.py NO crea ninguna tabla base (solo contiene
+  # alter_column/drop_index/create_index) — asume que las tablas ya existen
+  # porque el esquema real se crea en producción vía
+  # `Base.metadata.create_all()` en el lifespan de `app/main.py`, no vía
+  # Alembic. Por eso este job usa `continue-on-error` en el paso de
+  # migración: se espera que falle sobre una DB vacía hasta que se regenere
+  # una migración baseline real (fuera de alcance de esta tarea, no se generó
+  # ninguna migración nueva). El job queda en CI para que la brecha sea
+  # visible y para detectar automáticamente regresiones en CUALQUIER
+  # migración nueva que se agregue de aquí en adelante.
+  backend-migration-test:
+    name: Backend - Alembic Migration Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: pgvector/pgvector:pg15
+        env:
+          POSTGRES_USER: osint_test
+          POSTGRES_PASSWORD: osint_test
+          POSTGRES_DB: osint_test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U osint_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://osint_test:osint_test@localhost:5432/osint_test_db
+      REDIS_URL: redis://localhost:6379/0
+      SECRET_KEY: test-secret-key-for-ci
+      KAFKA_BOOTSTRAP_SERVERS: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Alembic upgrade head
+        id: migration_upgrade
+        continue-on-error: true
+        run: alembic upgrade head
+      - name: Alembic downgrade base + upgrade head (reversibilidad)
+        if: steps.migration_upgrade.outcome == 'success'
+        continue-on-error: true
+        run: |
+          alembic downgrade base
+          alembic upgrade head
+      - name: Anotar hallazgo conocido si la migración falló
+        if: steps.migration_upgrade.outcome == 'failure'
+        run: |
+          echo "::warning::alembic upgrade head falló sobre una base de datos vacía. Hallazgo conocido: la migración 71175197a3d9_initial_schema.py no crea tablas base, asume que ya existen (ver docs/audit/19_CHANGES_APPLIED.md y RSK-006 en 17_RISK_REGISTER.md). No bloquea el pipeline (continue-on-error)."
+
   # ── Frontend Quality ──
   frontend-lint:
     name: Frontend - Lint & Build
@@ -99,6 +170,11 @@ jobs:
       - run: npx tsc -b --noEmit
       - run: npm run test
       - run: npm run build
+      - name: npm audit (dependency vulnerability scan)
+        # TODO(RSK-010): non-blocking for now, same reasoning as the backend pip-audit step
+        # (first real run in CI, pre-existing known vulnerabilities need triage first).
+        continue-on-error: true
+        run: npm audit --audit-level=high
 
   # ── Docker Build ──
   docker-build:

@@ -11,6 +11,16 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 config = context.config
 
+# Permite sobreescribir la URL hardcodeada de alembic.ini con la variable de
+# entorno DATABASE_URL (usada por el resto de la app via app.core.config).
+# Necesario para apuntar `alembic upgrade head` a la base de datos efímera de
+# CI (ver .github/workflows/ci.yml, job backend-migration-test) sin tocar
+# alembic.ini. Si DATABASE_URL no está seteada, se mantiene el valor de
+# alembic.ini (comportamiento local sin cambios).
+_database_url = os.environ.get("DATABASE_URL")
+if _database_url:
+    config.set_main_option("sqlalchemy.url", _database_url)
+
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 

@@ -5,7 +5,7 @@
 | **Proyecto** | OSINT Intel |
 | **Fecha** | Julio 2026 |
 | **Estado** | Piloto avanzado / Preproducción |
-| **Total ítems pendientes** | 16 |
+| **Total ítems pendientes** | 17 |
 
 ---
 
@@ -16,7 +16,7 @@
 | Testing | 3 | P1 |
 | Observabilidad | 3 | P2 |
 | Seguridad | 4 | P1–P2 |
-| Infraestructura | 3 | P1–P2 |
+| Infraestructura | 4 | P1–P2 |
 | Documentación | 3 | P2–P3 |
 
 ---
@@ -37,7 +37,7 @@
 | **Alcance mínimo** | Setup Vitest + RTL, tests de stores (Zustand), tests de servicios API, tests de componentes críticos (Dashboard, Login, COP), integración en CI |
 | **Criterio de éxito** | Cobertura mínima 40% en componentes críticos, ejecución automática en CI |
 | **Riesgo si no se hace** | Regresiones visuales o funcionales llegan a producción sin detección |
-| **Nota de avance** | Framework instalado y funcionando (Vitest + React Testing Library + jsdom, `frontend/vitest.config.ts`, `frontend/src/test/setup.ts`). 16 tests reales pasando: `useAuthStore` (login éxito/error, logout), `resources.service` (todas sus funciones, mockeando `api`), `LoginPage` (render, submit, estado de error/loading) y `SeverityBadge` (componente COP). Paso `npm run test` agregado a `frontend-lint` en `.github/workflows/ci.yml`, corre en cada push/PR. **Falta para cerrar**: tests de Dashboard y de más componentes de `components/cop/` (CopMap, CopKpiBar, IncidentDetailDrawer, etc.), tests de los demás servicios (`c2`, `risk`, `sitrep`, `tasks`, `datacrim`, `files`, `layerData`), y medir cobertura real contra el umbral del 40% (no se configuró `--coverage` todavía). |
+| **Nota de avance** | Framework instalado y funcionando (Vitest + React Testing Library + jsdom, `frontend/vitest.config.ts`, `frontend/src/test/setup.ts`). Ronda 2: se agregaron tests de `CopPage` (la página que cumple el rol de "Dashboard" principal — es la ruta raíz `/cop` del COP, mockeando sus paneles hijos y los stores `useCopStore`/`useWebSocketStore` para verificar que al montar llama a `fetchAll()` y `connect()`, y al desmontar llama a `disconnect()`), de dos componentes más de `components/cop/` (`CopKpiBar` y `DecisionLogPanel`, mockeando `useCopStore`/`c2Service` respectivamente) y de dos servicios más (`risk.service` y `tasks.service`, mockeando `api` igual que `resources.service.test.ts`). Total ahora: **9 archivos de test, 47 tests pasando** (`npm run test`). Se instaló `@vitest/coverage-v8` y se agregó el script `test:coverage`; `npm run test:coverage` da **40.61% statements / 44.78% branches / 40.29% funcs / 41.08% lines**, pero ese número es sobre el subconjunto de archivos que los tests tocan (el reporter v8 por defecto no instrumenta archivos que ningún test importa), no sobre el frontend completo. Varios componentes/servicios críticos de COP siguen en 0% porque ningún test los importa todavía: `CopMap.tsx` (mapa Leaflet real — mockeado, no probado directamente), `LayerControlPanel`, `ResourcesPanel`, `LiveAlertToast`, `CriticalAssetManager`, `CorrelationPanel`, `SitrepGenerator`, `RecommendationsPanel`, `LayerAdminPanel`, `GeofenceLayer`/`HeatmapLayer`/`RouteImpactLayer`/`CriticalAssetsLayer`/`LayerRenderer`, y los servicios `sitrep.service`, `datacrim.service`, `files.service`, `layerData.service`; además `c2.service` (28%), `useCopStore`/`useRiskStore`/`useResourceStore` (12–25%) y `api.ts` (27%) solo están parcialmente cubiertos vía los tests existentes. **Falta para cerrar**: tests directos de esos servicios/componentes pendientes y de los stores `useCopStore`/`useRiskStore`/`useResourceStore`/`useSitrepStore`, hasta que el 40% se sostenga también si se mide `coverage.all: true` (todo `src/`, no solo los archivos importados por tests). `npm run test`, `npm run lint` (errores preexistentes no relacionados, ver `19_CHANGES_APPLIED.md`) y `npx tsc -b` corridos y verificados en esta ronda. |
 
 ---
 
@@ -253,6 +253,23 @@
 
 ---
 
+### PW-I04: Migración baseline de Alembic desincronizada del esquema real
+
+| Campo | Valor |
+|-------|-------|
+| **ID** | PW-I04 |
+| **Categoría** | Infraestructura / Base de datos |
+| **Prioridad** | P1 |
+| **Estado** | Abierto |
+| **Esfuerzo estimado** | 2–3 días |
+| **Dependencias** | Ninguna |
+| **Descripción** | La migración `backend/migrations/versions/71175197a3d9_initial_schema.py` ("initial_schema", primera de la cadena de Alembic) no contiene ningún `op.create_table()` — solo `alter_column`/`drop_index`/`create_index` sobre tablas que asume ya existentes. El esquema real de la app se crea en cada arranque vía `Base.metadata.create_all(bind=engine)` (`backend/app/main.py:27`, también en `backend/app/db/init_db.py` y `backend/app/migrate.py`); Alembic nunca se ejecuta en el flujo de despliegue real (sin `alembic upgrade` en `Dockerfile`/`docker-compose.yml`/`run.sh`). Resultado: `alembic upgrade head` sobre una base de datos vacía falla con `relation "cop_layer_items" does not exist` (confirmado con `alembic upgrade head --sql` en modo offline, ver `docs/audit/19_CHANGES_APPLIED.md` sección 10). Además, `backend/migrations/001_add_audit_and_hash_columns.sql` (columnas de auditoría/hash + índices) es SQL manual fuera de la cadena de Alembic por completo. |
+| **Alcance mínimo** | Generar una migración baseline real (p. ej. `alembic revision --autogenerate` contra una base de datos creada desde cero solo con `Base.metadata.create_all()`, revisando a mano el resultado) que incluya los `create_table` de todas las tablas base y, si se decide integrarlo, el contenido de `001_add_audit_and_hash_columns.sql`; luego decidir si Alembic reemplaza a `create_all()` como mecanismo de bootstrap en despliegue, o si se documenta explícitamente que `create_all()` sigue siendo la fuente de verdad y Alembic solo gestiona cambios incrementales post-bootstrap |
+| **Criterio de éxito** | `alembic upgrade head` termina sin error sobre una base de datos completamente vacía (el job `backend-migration-test` de `.github/workflows/ci.yml`, hoy con `continue-on-error: true`, pasa a ser bloqueante) |
+| **Riesgo si no se hace** | RSK-006 (`docs/audit/17_RISK_REGISTER.md`) sigue con el gap de fondo: cualquier intento real de usar Alembic para recuperar o reconstruir el esquema desde cero fallará; el test de migraciones en CI queda permanentemente en estado de fallo conocido en vez de proteger contra regresiones reales |
+
+---
+
 ## 6. Documentación
 
 ### PW-D01: Architecture Decision Records (ADRs)
@@ -323,6 +340,7 @@
 | PW-I01 | HA Deployment | Infraestructura | P1 | 2–4 sem | Abierto |
 | PW-I02 | DR Site y Testing | Infraestructura | P1 | 2–3 sem | Abierto |
 | PW-I03 | CD Pipeline | DevOps | P2 | 1–2 sem | Abierto |
+| PW-I04 | Migración baseline de Alembic desincronizada | Infraestructura/BD | P1 | 2–3 días | Abierto |
 | PW-D01 | Architecture Decision Records | Documentación | P2 | 1 sem | Abierto |
 | PW-D02 | Runbooks Operacionales | Documentación | P2 | 1–2 sem | Abierto |
 | PW-D03 | API Documentation | Documentación | P3 | 3–5 días | Abierto |

@@ -161,8 +161,8 @@ Baja:      4–7     → Monitorear
 | **Prioridad** | 8 — Media |
 | **Esfuerzo de mitigación** | Medio (1 semana: PITR + WAL archiving + migration testing) |
 | **Estado** | Abierto |
-| **Mitigación actual** | Backups diarios con pg_dump |
-| **Mitigación propuesta** | WAL archiving + PITR + migration testing en CI + read replicas |
+| **Mitigación actual** | Backups diarios con pg_dump + migration testing en CI (alembic upgrade head verificado en cada push, job `backend-migration-test` en `.github/workflows/ci.yml`, no bloqueante — ver hallazgo en `19_CHANGES_APPLIED.md`: la migración baseline actual no crea las tablas base, por lo que hoy falla contra una BD vacía; el job queda para detectar regresiones en migraciones nuevas y hacer visible la brecha) |
+| **Mitigación propuesta** | WAL archiving + PITR + read replicas (migration testing en CI ya implementado parcialmente — ver mitigación actual) |
 | **Propietario** | Equipo de base de datos |
 
 ---
@@ -241,8 +241,8 @@ Baja:      4–7     → Monitorear
 | **Prioridad** | 8 — Media |
 | **Esfuerzo de mitigación** | Medio (1-2 semanas: lock files + scanning + SBOM) |
 | **Estado** | Abierto |
-| **Mitigación actual** | pip-audit en CI/CD (detecta vulnerabilidades conocidas) |
-| **Mitigación propuesta** | Dependabot/Renovate + SBOM generation + Trivy image scanning + npm audit en CI + hash pinning |
+| **Mitigación actual** | Dependabot configurado (`.github/dependabot.yml`: `pip` en `/backend`, `npm` en `/frontend`, chequeo semanal). `pip-audit` y `npm audit --audit-level=high` corren de verdad en CI (`.github/workflows/ci.yml`, jobs `backend-lint` y `frontend-lint`) — corrige discrepancia detectada en esta ronda: el campo anterior decía "pip-audit en CI/CD" pero el workflow no lo ejecutaba. Ambos steps nuevos son **no bloqueantes** (`continue-on-error: true`) a propósito, porque ya existen vulnerabilidades conocidas sin triar (ver `docs/audit/19_CHANGES_APPLIED.md` para el detalle real encontrado). |
+| **Mitigación propuesta** | SBOM generation + Trivy image scanning + hash pinning + decidir y aplicar cuándo `pip-audit`/`npm audit` deben bloquear el build (una vez triadas las vulnerabilidades actuales de `python-jose`/`ecdsa` y las de npm) |
 | **Propietario** | Equipo de seguridad |
 
 ---
