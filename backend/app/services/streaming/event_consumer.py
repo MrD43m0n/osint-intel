@@ -7,7 +7,11 @@ from app.core.kafka_consumer import get_consumer
 from app.core.kafka_config import TOPICS
 from app.core.redis_cache import cache
 from app.core.metrics import metrics
-from app.core.tracing import start_span
+from app.core.tracing import (
+    extract_trace_context_from_kafka_headers,
+    inject_trace_context_as_kafka_headers,
+    start_span,
+)
 from app.services.event_engine import process_event
 
 from app.utils.time_utils import utcnow
@@ -26,8 +30,10 @@ def run_event_consumer():
                 nlp_data = message.value
 
                 db: Session = SessionLocal()
+                parent_context = extract_trace_context_from_kafka_headers(message.headers)
                 with start_span(
                     "pipeline.event_consumer.process_item",
+                    parent_context=parent_context,
                     **{
                         "pipeline.trace_id": nlp_data.get("pipeline_trace_id"),
                         "pipeline.stage": "event",
@@ -68,7 +74,8 @@ def run_event_consumer():
                             "pipeline_trace_id": nlp_data.get("pipeline_trace_id"),
                         }
 
-                        produce("event_results", event_payload)
+                        outgoing_headers = inject_trace_context_as_kafka_headers()
+                        produce("event_results", event_payload, headers=outgoing_headers)
                         metrics.record_pipeline("event", success=True)
 
                         cache.set_event_state(event.id, {

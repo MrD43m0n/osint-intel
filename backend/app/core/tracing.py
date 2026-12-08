@@ -8,16 +8,22 @@ Alcance deliberado de esta mitigación:
   `event_consumer.py`, `risk_consumer.py`) para que cada item procesado genere
   al menos un span por etapa, enlazado al `pipeline_trace_id` propio del
   proyecto (ver `services/ingestion_service.py`) como atributo de span.
-- NO hay propagación de contexto distribuido real entre los consumers: cada
-  uno corre en su propio hilo (no proceso/servicio separado) y se comunican
-  por Kafka con payloads planos, así que el span de NLP y el de Risk para el
-  "mismo" item NO son hijos de un único trace de OTel — son spans
-  independientes que comparten el atributo `pipeline.trace_id` para poder
-  correlacionarlos manualmente (p.ej. filtrando por ese atributo en el
-  backend de trazas). Implementar context propagation real (inyectar/extraer
-  traceparent en el mensaje de Kafka) es trabajo adicional fuera de este
-  alcance; este módulo deja la base lista para hacerlo después sin romper
-  nada (ver nota de avance en docs/audit/20_PENDING_WORK.md, PW-O01).
+- Propagación de contexto distribuido real entre los consumers: cada etapa
+  del pipeline (`nlp_consumer` -> `event_consumer` -> `risk_consumer`) corre
+  en su propio hilo (no proceso/servicio separado) y se comunican por Kafka;
+  el cliente usado es `kafka-python` (`app.core.kafka_producer`,
+  `app.core.kafka_consumer`), que soporta headers nativos de mensaje tanto al
+  producir (`KafkaProducer.send(..., headers=[(str, bytes), ...])`) como al
+  consumir (`ConsumerRecord.headers`). Se usa ese mecanismo nativo (no un
+  campo adicional en el payload JSON) para inyectar/extraer el contexto W3C
+  `traceparent`/`tracestate` vía `opentelemetry.propagate.inject()` /
+  `.extract()` (ver `inject_trace_context_as_kafka_headers()` y
+  `extract_trace_context_from_kafka_headers()` abajo). Así, el span del
+  siguiente consumer se abre como hijo real del span del productor anterior
+  (mismo `trace_id` de OTel), visible en cualquier backend de trazas
+  compatible, además del atributo propio `pipeline.trace_id` que se conserva
+  en paralelo como identificador humano-legible y como fallback si OTel no
+  está configurado en algún entorno.
 
 Exportación de spans, sin desplegar ningún collector:
 
@@ -144,7 +150,7 @@ def get_tracer(name: str = "osint-intel"):
 
 
 @contextmanager
-def start_span(name: str, **attributes):
+def start_span(name: str, *, parent_context=None, **attributes):
     """Context manager seguro para instrumentar manualmente el pipeline Kafka.
 
     Pensado para los consumers de `streaming/` (`nlp_consumer.py`,
@@ -153,6 +159,11 @@ def start_span(name: str, **attributes):
     `setup_tracing()`, o cualquier llamada falla, se degrada a un no-op
     silencioso (loggeado en DEBUG) en vez de propagar la excepción y tumbar
     el thread del consumer.
+
+    `parent_context`: contexto de OTel opcional (típicamente el devuelto por
+    `extract_trace_context_from_kafka_headers()`) bajo el cual abrir este
+    span como hijo. Si se omite (`None`, el default), se usa el contexto
+    activo actual, igual que antes de soportar propagación entre consumers.
 
     Los `attributes` con valor `None` se omiten (p.ej. `pipeline_trace_id`
     ausente en un mensaje).
@@ -168,7 +179,10 @@ def start_span(name: str, **attributes):
     span = None
     try:
         tracer = get_tracer("osint-intel.pipeline")
-        span_cm = tracer.start_as_current_span(name)
+        if parent_context is not None:
+            span_cm = tracer.start_as_current_span(name, context=parent_context)
+        else:
+            span_cm = tracer.start_as_current_span(name)
         span = span_cm.__enter__()
         for key, value in attributes.items():
             if value is not None:
@@ -193,3 +207,66 @@ def start_span(name: str, **attributes):
                 span_cm.__exit__(None, None, None)
             except Exception:  # noqa: BLE001, S110 - cierre de span best-effort, no es un error de negocio.
                 pass
+
+
+def inject_trace_context_as_kafka_headers() -> list[tuple[str, bytes]] | None:
+    """Inyecta el contexto de trace (span) actualmente activo como headers
+    nativos de un mensaje Kafka, para que el siguiente consumer del pipeline
+    pueda abrir su span como hijo real del span del productor.
+
+    Usa el propagador global de OTel (W3C Trace Context por defecto:
+    headers `traceparent` y, si aplica, `tracestate`) vía
+    `opentelemetry.propagate.inject()`. Debe llamarse *dentro* del bloque
+    `with start_span(...)` del productor, para que el contexto activo
+    inyectado sea el de ese span (y no el de un span padre más externo o
+    ninguno).
+
+    Devuelve `None` (nunca lanza) si OTel no está instalado, no hay ningún
+    span/contexto activo que inyectar, o cualquier otro fallo — en ese caso
+    `produce()` simplemente envía el mensaje sin headers de tracing, igual
+    que el comportamiento previo a esta función.
+    """
+    try:
+        from opentelemetry.propagate import inject
+
+        carrier: dict[str, str] = {}
+        inject(carrier)
+        if not carrier:
+            return None
+        return [(key, value.encode("utf-8")) for key, value in carrier.items()]
+    except Exception as e:  # noqa: BLE001 - deliberado: nunca debe tumbar el producer.
+        logger.debug("No se pudo inyectar contexto de tracing en headers Kafka: %s", e)
+        return None
+
+
+def extract_trace_context_from_kafka_headers(headers):
+    """Reconstruye un contexto de OTel a partir de los headers nativos de un
+    mensaje Kafka (`ConsumerRecord.headers`, lista de tuplas `(str, bytes)`),
+    inyectados previamente por `inject_trace_context_as_kafka_headers()`.
+
+    Pensado para pasarse como `parent_context=` a `start_span()` en el
+    consumer siguiente, de forma que su span se abra como hijo del span del
+    productor en vez de uno independiente.
+
+    Devuelve `None` (nunca lanza) si `headers` es falsy, OTel no está
+    instalado, o la extracción falla por cualquier motivo — en ese caso
+    `start_span()` simplemente abre el span bajo el contexto activo actual,
+    igual que el comportamiento previo a esta función.
+    """
+    if not headers:
+        return None
+    try:
+        from opentelemetry.propagate import extract
+
+        carrier: dict[str, str] = {}
+        for key, value in headers:
+            if isinstance(value, bytes):
+                value = value.decode("utf-8")
+            if value is not None:
+                carrier[key] = value
+        if not carrier:
+            return None
+        return extract(carrier)
+    except Exception as e:  # noqa: BLE001 - deliberado: nunca debe tumbar el consumer.
+        logger.debug("No se pudo extraer contexto de tracing de headers Kafka: %s", e)
+        return None

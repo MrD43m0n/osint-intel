@@ -5,7 +5,11 @@ from app.core.kafka_producer import produce
 from app.core.kafka_consumer import get_consumer
 from app.core.kafka_config import TOPICS
 from app.core.metrics import metrics
-from app.core.tracing import start_span
+from app.core.tracing import (
+    extract_trace_context_from_kafka_headers,
+    inject_trace_context_as_kafka_headers,
+    start_span,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -26,8 +30,10 @@ def run_nlp_consumer():
                     metrics.record_pipeline("nlp", success=False)
                     continue
 
+                parent_context = extract_trace_context_from_kafka_headers(message.headers)
                 with start_span(
                     "pipeline.nlp_consumer.process_item",
+                    parent_context=parent_context,
                     **{
                         "pipeline.trace_id": raw_item.get("pipeline_trace_id"),
                         "pipeline.stage": "nlp",
@@ -56,7 +62,8 @@ def run_nlp_consumer():
                             "pipeline_trace_id": raw_item.get("pipeline_trace_id"),
                         }
 
-                        produce("nlp_results", enriched)
+                        outgoing_headers = inject_trace_context_as_kafka_headers()
+                        produce("nlp_results", enriched, headers=outgoing_headers)
                         metrics.record_pipeline("nlp", success=True)
                         if span is not None:
                             span.set_attribute("nlp.event_type", nlp_result["event_type"] or "")

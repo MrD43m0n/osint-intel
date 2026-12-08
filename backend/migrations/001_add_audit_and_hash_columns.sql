@@ -1,5 +1,19 @@
 -- OSINT Intel: Migración de esquema para Fase 3+4
 -- Añade columnas faltantes e índices compuestos
+--
+-- [LEGADO / SUPERSEDED - ver PW-I04 en docs/audit/20_PENDING_WORK.md]
+-- Este script SQL manual vive fuera de la cadena de Alembic y nadie lo ejecuta
+-- de forma automática (no aparece en run.sh, Dockerfile, docker-compose.yml ni
+-- en CI; solo se documenta como comando manual en backend/migrations/README.md).
+-- Desde la corrección de PW-I04, todas las columnas e índices que crea aquí
+-- (content_hash/pipeline_trace_id en events y raw_items, correlation_id/outcome
+-- en audit_logs, e índices compuestos de cop_incidents) ya están definidos en
+-- los modelos actuales (app/models/event.py, raw_item.py, audit_log.py, cop.py)
+-- y por tanto ya forman parte del create_table de la migración baseline
+-- backend/migrations/versions/71175197a3d9_initial_schema.py.
+-- Se conserva solo como referencia histórica; todo su contenido usa
+-- "IF NOT EXISTS", así que ejecutarlo contra una BD ya bootstrapeada con la
+-- baseline actual es un no-op inocuo, pero no es necesario ejecutarlo.
 
 -- 1. audit_logs: correlation_id + outcome
 ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS correlation_id VARCHAR;

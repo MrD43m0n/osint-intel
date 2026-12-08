@@ -7,7 +7,11 @@ from app.core.kafka_consumer import get_consumer
 from app.core.kafka_config import TOPICS
 from app.core.redis_cache import cache
 from app.core.metrics import metrics
-from app.core.tracing import start_span
+from app.core.tracing import (
+    extract_trace_context_from_kafka_headers,
+    inject_trace_context_as_kafka_headers,
+    start_span,
+)
 from app.services.risk_engine.engine import calculate_risk, classify_risk, generate_alert_if_needed
 from app.models.event import Event
 
@@ -26,8 +30,10 @@ def run_risk_consumer():
                 event_payload = message.value
 
                 db: Session = SessionLocal()
+                parent_context = extract_trace_context_from_kafka_headers(message.headers)
                 with start_span(
                     "pipeline.risk_consumer.process_item",
+                    parent_context=parent_context,
                     **{
                         "pipeline.trace_id": event_payload.get("pipeline_trace_id"),
                         "pipeline.stage": "risk",
@@ -71,7 +77,8 @@ def run_risk_consumer():
                             },
                         }
 
-                        produce("risk_results", risk_result)
+                        outgoing_headers = inject_trace_context_as_kafka_headers()
+                        produce("risk_results", risk_result, headers=outgoing_headers)
                         metrics.record_pipeline("risk", success=True)
 
                         cache.set_risk_score(
@@ -89,7 +96,7 @@ def run_risk_consumer():
                                 "message": f"Evento {db_event.title} clasificado como {db_event.risk_level.upper()}",
                                 "timestamp": db_event.last_updated_at.isoformat() if db_event.last_updated_at else None,
                             }
-                            produce("alerts", alert_payload)
+                            produce("alerts", alert_payload, headers=outgoing_headers)
                             cache.push_alert(alert_payload)
 
                     except Exception as inner_e:

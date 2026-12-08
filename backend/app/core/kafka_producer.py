@@ -60,13 +60,25 @@ def get_producer() -> KafkaProducer | None:
             return None
 
 
-def produce(topic_key: str, message: dict) -> bool:
+def produce(
+    topic_key: str,
+    message: dict,
+    headers: list[tuple[str, bytes]] | None = None,
+) -> bool:
+    """Envía `message` al tópico `topic_key`.
+
+    `headers`: headers nativos de Kafka opcionales (lista de tuplas
+    `(str, bytes)`), usados por el pipeline de streaming para propagar
+    contexto de tracing de OpenTelemetry entre consumers (ver
+    `app.core.tracing.inject_trace_context_as_kafka_headers`). `kafka-python`
+    soporta este parámetro de forma nativa en `KafkaProducer.send()`.
+    """
     producer = get_producer()
     if producer is None:
         return False
     topic = TOPICS[topic_key]
     try:
-        producer.send(topic, value=message)
+        producer.send(topic, value=message, headers=headers)
         producer.flush()
         return True
     except Exception as e:

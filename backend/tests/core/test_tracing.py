@@ -78,6 +78,89 @@ def test_start_span_propagates_business_exceptions():
 
 
 @pytest.mark.core
+def test_inject_trace_context_returns_none_without_active_span():
+    """Sin ningún span activo (contexto actual con `INVALID_SPAN`), el
+    propagador W3C no produce ningún header, así que la función debe
+    devolver `None` (no un dict/lista vacía) para que `produce()` no envíe
+    headers vacíos."""
+    from app.core.tracing import inject_trace_context_as_kafka_headers
+
+    assert inject_trace_context_as_kafka_headers() is None
+
+
+@pytest.mark.core
+def test_extract_trace_context_returns_none_for_empty_headers():
+    from app.core.tracing import extract_trace_context_from_kafka_headers
+
+    assert extract_trace_context_from_kafka_headers(None) is None
+    assert extract_trace_context_from_kafka_headers([]) is None
+
+
+@pytest.mark.core
+def test_kafka_header_propagation_links_consumer_span_as_child_of_producer_span(
+    monkeypatch,
+):
+    """Simula el ciclo productor -> consumer Kafka real del pipeline (p.ej.
+    `nlp_consumer` produciendo a `nlp-results` y `event_consumer`
+    consumiéndolo), usando un `InMemorySpanExporter` del SDK de OTel para
+    capturar los spans generados y verificar que están correlacionados por
+    un trace de OTel real y continuo (mismo `trace_id`, `parent_id` correcto
+    del span "consumer" apuntando al span "producer") — no solo por el
+    atributo propio `pipeline.trace_id`.
+    """
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
+        InMemorySpanExporter,
+    )
+
+    import app.core.tracing as tracing_module
+
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    test_tracer = provider.get_tracer("osint-intel.pipeline.test")
+
+    # Se monkeypatchea get_tracer (no trace.set_tracer_provider) para no
+    # pelear con el TracerProvider global, que otros tests de este mismo
+    # módulo pueden haber fijado ya (set_tracer_provider es "set once").
+    monkeypatch.setattr(tracing_module, "get_tracer", lambda name="osint-intel": test_tracer)
+
+    # 1. "Productor" (p.ej. nlp_consumer): abre su span de procesamiento y,
+    #    dentro de ese span, inyecta el contexto actual en headers nativos
+    #    de Kafka -- tal como hace produce(topic, msg, headers=...) via
+    #    inject_trace_context_as_kafka_headers() antes de publicar en el
+    #    siguiente topico.
+    with tracing_module.start_span("pipeline.nlp_consumer.process_item"):
+        kafka_headers = tracing_module.inject_trace_context_as_kafka_headers()
+
+    assert kafka_headers is not None
+    assert any(key == "traceparent" for key, _ in kafka_headers)
+    assert all(isinstance(value, bytes) for _, value in kafka_headers)
+
+    # 2. "Consumer" siguiente (p.ej. event_consumer): recibe el mensaje con
+    #    esos headers (ConsumerRecord.headers en kafka-python), extrae el
+    #    contexto y abre su propio span como hijo de ese contexto.
+    parent_context = tracing_module.extract_trace_context_from_kafka_headers(kafka_headers)
+    assert parent_context is not None
+
+    with tracing_module.start_span(
+        "pipeline.event_consumer.process_item", parent_context=parent_context
+    ):
+        pass
+
+    spans = exporter.get_finished_spans()
+    assert len(spans) == 2
+
+    producer_span = next(s for s in spans if s.name == "pipeline.nlp_consumer.process_item")
+    consumer_span = next(s for s in spans if s.name == "pipeline.event_consumer.process_item")
+
+    assert consumer_span.context.trace_id == producer_span.context.trace_id
+    assert consumer_span.parent is not None
+    assert consumer_span.parent.span_id == producer_span.context.span_id
+
+
+@pytest.mark.core
 def test_start_span_is_safe_noop_if_tracer_unavailable(monkeypatch):
     """Si obtener el tracer falla (OTel roto/no configurado), start_span debe
     degradarse a un no-op silencioso en vez de lanzar."""
