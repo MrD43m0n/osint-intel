@@ -25,7 +25,13 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 from app.core.database import Base
-from app.models import user, raw_item, event, alert, audit_log, cop, sitrep, file
+# Importa app.models (el paquete, no los submódulos sueltos) para que TODOS los
+# modelos registrados en app/models/__init__.py queden en Base.metadata antes de
+# que Alembic compare target_metadata contra la base de datos. El import previo
+# (user, raw_item, event, alert, audit_log, cop, sitrep, file) omitía
+# c2_graph.py y external_event.py, dejando esas tablas invisibles para
+# autogenerate aunque sí las crea `Base.metadata.create_all()` en app/main.py.
+import app.models  # noqa: F401
 
 target_metadata = Base.metadata
 

@@ -93,6 +93,8 @@ def train(examples: list[dict]) -> dict:
 
 
 def classify(text: str) -> dict:
+    from app.core.metrics import metrics
+
     clf_data = _load_model()
 
     if clf_data:
@@ -102,8 +104,10 @@ def classify(text: str) -> dict:
         probs = model.predict_proba(emb)[0]
         confidence = float(max(probs))
         category = clf_data["id_to_label"][pred_id]
+        metrics.record_classifier_confidence(confidence, method="trained")
         return {"category": category, "confidence": round(confidence, 4), "method": "trained"}
 
     from app.services.event_classifier import zero_shot_classify
     category, confidence = zero_shot_classify(text)
+    metrics.record_classifier_confidence(confidence, method="zero_shot")
     return {"category": category, "confidence": confidence, "method": "zero_shot"}

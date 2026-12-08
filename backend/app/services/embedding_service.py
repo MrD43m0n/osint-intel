@@ -22,7 +22,19 @@ def _get_model():
 @lru_cache(maxsize=512)
 def _cached_encode(text: str) -> np.ndarray:
     model = _get_model()
-    return model.encode(text)
+    embedding = model.encode(text)
+
+    # RSK-007 (mitigación parcial): exponer la norma L2 del embedding como
+    # proxy barato de calidad/drift. Se registra aquí (no en get_embedding)
+    # para contar solo invocaciones reales del modelo, no hits de la cache
+    # de textos repetidos.
+    try:
+        from app.core.metrics import metrics
+        metrics.record_embedding_norm(float(np.linalg.norm(embedding)))
+    except Exception:
+        logger.debug("No se pudo registrar la métrica nlp_embedding_norm", exc_info=True)
+
+    return embedding
 
 
 def get_embedding(text: str) -> np.ndarray:

@@ -52,6 +52,30 @@ DB_POOL_OVERFLOW = Gauge(
     "db_pool_overflow", "Conexiones por encima de pool_size actualmente abiertas", registry=registry
 )
 
+# ── RSK-007: señales base de calidad NLP (mitigación parcial) ──────────────
+# No implementan drift detection estadístico; son la instrumentación mínima
+# para que un dashboard/alerta futuro (PW-O02) pueda detectar degradación
+# silenciosa del pipeline NLP (embeddings degenerados, clasificador poco
+# seguro de sus propias predicciones).
+NLP_EMBEDDING_NORM = Histogram(
+    "nlp_embedding_norm",
+    "Norma L2 de los embeddings generados por sentence-transformers "
+    "(proxy barato: una caída/salto sostenido sugiere embeddings degenerados "
+    "o desalineados, p.ej. tras un cambio de modelo o input anómalo)",
+    buckets=(0.1, 0.5, 1.0, 2.0, 4.0, 6.0, 8.0, 10.0, 15.0, 20.0, float("inf")),
+    registry=registry,
+)
+
+NLP_CLASSIFIER_CONFIDENCE = Histogram(
+    "nlp_classifier_confidence",
+    "Score de confianza de la clasificación de evento: max(predict_proba) "
+    "del clasificador entrenado (LogisticRegression) o similitud coseno del "
+    "fallback zero-shot contra los prototipos de categoría",
+    ["method"],
+    buckets=(0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+    registry=registry,
+)
+
 
 class MetricsCollector:
     def __init__(self):
@@ -84,6 +108,25 @@ class MetricsCollector:
                 self._pipeline_errors[stage] += 1
 
         PIPELINE_ITEMS_TOTAL.labels(stage=stage, result="success" if success else "error").inc()
+
+    def record_embedding_norm(self, norm: float) -> None:
+        """Registra la norma L2 de un embedding recién generado (RSK-007).
+
+        Proxy barato de calidad: no detecta drift semántico fino, pero una
+        norma en 0 o una distribución que se desplaza/ensancha de forma
+        sostenida en el tiempo es indicio de embeddings degenerados
+        (texto vacío/basura, fallo silencioso del modelo, cambio de modelo).
+        """
+        NLP_EMBEDDING_NORM.observe(float(norm))
+
+    def record_classifier_confidence(self, confidence: float, method: str) -> None:
+        """Registra la confianza de una clasificación de evento (RSK-007).
+
+        `method` distingue el modelo entrenado ("trained", predict_proba de
+        LogisticRegression) del fallback ("zero_shot", similitud coseno), ya
+        que sus escalas de confianza no son directamente comparables.
+        """
+        NLP_CLASSIFIER_CONFIDENCE.labels(method=method).observe(float(confidence))
 
     def get_stats(self) -> dict:
         with self._lock:

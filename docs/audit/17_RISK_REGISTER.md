@@ -161,7 +161,7 @@ Baja:      4–7     → Monitorear
 | **Prioridad** | 8 — Media |
 | **Esfuerzo de mitigación** | Medio (1 semana: PITR + WAL archiving + migration testing) |
 | **Estado** | Abierto |
-| **Mitigación actual** | Backups diarios con pg_dump + migration testing en CI (alembic upgrade head verificado en cada push, job `backend-migration-test` en `.github/workflows/ci.yml`, no bloqueante — ver hallazgo en `19_CHANGES_APPLIED.md`: la migración baseline actual no crea las tablas base, por lo que hoy falla contra una BD vacía; el job queda para detectar regresiones en migraciones nuevas y hacer visible la brecha) |
+| **Mitigación actual** | Backups diarios con pg_dump + migration testing en CI (alembic upgrade head verificado en cada push, job `backend-migration-test` en `.github/workflows/ci.yml`, no bloqueante — ver hallazgo en `19_CHANGES_APPLIED.md`: la migración baseline actual no crea las tablas base, por lo que hoy falla contra una BD vacía; el job queda para detectar regresiones en migraciones nuevas y hacer visible la brecha). (2026-12-05, PW-I04 en `20_PENDING_WORK.md`) La migración baseline (`71175197a3d9_initial_schema.py`) ya fue corregida para incluir los `create_table` de las 31 tablas base; verificado de punta a punta con una SQLite local (`upgrade head` → `downgrade base` → `upgrade head` sin errores), pero **pendiente de confirmación real en el job de CI contra Postgres** antes de quitar el `continue-on-error: true` — ver sección 13 de `19_CHANGES_APPLIED.md` y nota de avance de PW-I04 |
 | **Mitigación propuesta** | WAL archiving + PITR + read replicas (migration testing en CI ya implementado parcialmente — ver mitigación actual) |
 | **Propietario** | Equipo de base de datos |
 
@@ -181,8 +181,8 @@ Baja:      4–7     → Monitorear
 | **Prioridad** | 9 — Media |
 | **Esfuerzo de mitigación** | Medio (1-2 semanas: NLP quality metrics + monitoring) |
 | **Estado** | Abierto |
-| **Mitigación actual** | Risk engine versioning (v2.3.0) permite rastrear qué versión evaluó |
-| **Mitigación propuesta** | NLP quality dashboard + drift detection + retraining schedule |
+| **Mitigación actual** | Risk engine versioning (v2.3.0) permite rastrear qué versión evaluó. (2026-12-05) Se expusieron vía `/metrics` dos señales base de calidad NLP, como fundamento para un drift detection futuro: `nlp_embedding_norm` (norma L2 de cada embedding generado por `embedding_service._cached_encode()`, con cobertura real en el pipeline en vivo vía `event_engine.py`) y `nlp_classifier_confidence` (confianza `predict_proba`/similitud coseno de `classifier_trainer.classify()`, labeled por método `trained`/`zero_shot`; hoy solo con cobertura real vía `POST /ml/classify`/`POST /ml/zero-shot`, porque el pipeline de streaming en vivo todavía no invoca al clasificador — ver `docs/audit/19_CHANGES_APPLIED.md` sección 14). No es drift detection ni dashboard, solo la instrumentación base |
+| **Mitigación propuesta** | NLP quality dashboard + drift detection + retraining schedule (pendiente); integrar el clasificador ML al pipeline de streaming para que `nlp_classifier_confidence` tenga cobertura real end-to-end (ítem 6 de `docs/FASE_5_IA_ML.md`) |
 | **Propietario** | Equipo de ML |
 
 ---
