@@ -24,6 +24,12 @@ from app.core.ws_auth import authenticate_ws  # noqa: E402
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    try:
+        from app.core.tracing import setup_tracing
+        setup_tracing(app, engine)
+    except Exception as e:
+        logger.warning("OpenTelemetry tracing setup skipped: %s", e)
+
     Base.metadata.create_all(bind=engine)
 
     try:

@@ -22,8 +22,11 @@ services:
   redis:
     image: redis:7
     container_name: osint_redis
+    command: redis-server --appendonly yes --appendfsync everysec
     ports:
       - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
     networks:
       - osint_network
     healthcheck:
@@ -109,3 +112,4 @@ networks:
 volumes:
   postgres_data:
   uploads_data:
+  redis_data:

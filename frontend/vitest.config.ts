@@ -8,5 +8,21 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
     globals: true,
+    coverage: {
+      // `all: true` es intencional y permanente (PW-T01, ver docs/audit/20_PENDING_WORK.md):
+      // sin esto, `npm run test:coverage` solo mide los archivos que los tests importan,
+      // lo que infla artificialmente el % de cobertura. Con `all: true` + `include` se mide
+      // siempre el % real sobre TODO `src/`, no solo el subconjunto tocado por tests.
+      all: true,
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: [
+        "src/**/*.test.{ts,tsx}",
+        "src/test/**",
+        "src/vite-env.d.ts",
+        "src/**/*.d.ts",
+        "src/main.tsx",
+      ],
+    },
   },
 })

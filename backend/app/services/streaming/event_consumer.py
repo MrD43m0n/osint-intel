@@ -7,6 +7,7 @@ from app.core.kafka_consumer import get_consumer
 from app.core.kafka_config import TOPICS
 from app.core.redis_cache import cache
 from app.core.metrics import metrics
+from app.core.tracing import start_span
 from app.services.event_engine import process_event
 
 from app.utils.time_utils import utcnow
@@ -25,53 +26,66 @@ def run_event_consumer():
                 nlp_data = message.value
 
                 db: Session = SessionLocal()
-                try:
-                    event = process_event(
-                        db=db,
-                        title=nlp_data["title"],
-                        event_type=nlp_data["event_type"],
-                        summary=nlp_data["summary"],
-                        location=nlp_data.get("location"),
-                        region=nlp_data.get("region"),
-                        district=nlp_data.get("district"),
-                        source=nlp_data.get("source"),
-                        pipeline_trace_id=nlp_data.get("pipeline_trace_id"),
-                    )
+                with start_span(
+                    "pipeline.event_consumer.process_item",
+                    **{
+                        "pipeline.trace_id": nlp_data.get("pipeline_trace_id"),
+                        "pipeline.stage": "event",
+                        "raw_item.source": nlp_data.get("source"),
+                    },
+                ) as span:
+                    try:
+                        event = process_event(
+                            db=db,
+                            title=nlp_data["title"],
+                            event_type=nlp_data["event_type"],
+                            summary=nlp_data["summary"],
+                            location=nlp_data.get("location"),
+                            region=nlp_data.get("region"),
+                            district=nlp_data.get("district"),
+                            source=nlp_data.get("source"),
+                            pipeline_trace_id=nlp_data.get("pipeline_trace_id"),
+                        )
 
-                    if event is None:
-                        logger.warning(f"Skipping nlp result, process_event failed: {nlp_data.get('title', '')[:60]}")
+                        if event is None:
+                            logger.warning(f"Skipping nlp result, process_event failed: {nlp_data.get('title', '')[:60]}")
+                            metrics.record_pipeline("event", success=False)
+                            continue
+
+                        if span is not None:
+                            span.set_attribute("event.id", event.id)
+
+                        event_payload = {
+                            "event_id": event.id,
+                            "title": nlp_data["title"],
+                            "type": event.type,
+                            "summary": event.summary,
+                            "location": event.location,
+                            "mentions_count": event.mentions_count,
+                            "source_diversity": event.source_diversity,
+                            "source": nlp_data.get("source", "unknown"),
+                            "nlp_data": nlp_data,
+                            "pipeline_trace_id": nlp_data.get("pipeline_trace_id"),
+                        }
+
+                        produce("event_results", event_payload)
+                        metrics.record_pipeline("event", success=True)
+
+                        cache.set_event_state(event.id, {
+                            "title": event.title,
+                            "type": event.type,
+                            "mentions": event.mentions_count,
+                            "updated_at": utcnow().isoformat(),
+                        })
+                        cache.track_recent_event(event.id, event.type, event.location)
+
+                    except Exception as inner_e:
+                        logger.error(f"[Event Consumer] Processing error: {inner_e}")
                         metrics.record_pipeline("event", success=False)
-                        continue
-
-                    event_payload = {
-                        "event_id": event.id,
-                        "title": nlp_data["title"],
-                        "type": event.type,
-                        "summary": event.summary,
-                        "location": event.location,
-                        "mentions_count": event.mentions_count,
-                        "source_diversity": event.source_diversity,
-                        "source": nlp_data.get("source", "unknown"),
-                        "nlp_data": nlp_data,
-                        "pipeline_trace_id": nlp_data.get("pipeline_trace_id"),
-                    }
-
-                    produce("event_results", event_payload)
-                    metrics.record_pipeline("event", success=True)
-
-                    cache.set_event_state(event.id, {
-                        "title": event.title,
-                        "type": event.type,
-                        "mentions": event.mentions_count,
-                        "updated_at": utcnow().isoformat(),
-                    })
-                    cache.track_recent_event(event.id, event.type, event.location)
-
-                except Exception as inner_e:
-                    logger.error(f"[Event Consumer] Processing error: {inner_e}")
-                    metrics.record_pipeline("event", success=False)
-                finally:
-                    db.close()
+                        if span is not None:
+                            span.record_exception(inner_e)
+                    finally:
+                        db.close()
         except Exception as e:
             logger.error(f"[Event Consumer] Error: {e}, reconnecting in 10s...")
             time.sleep(10)

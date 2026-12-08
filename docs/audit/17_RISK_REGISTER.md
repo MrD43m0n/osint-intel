@@ -137,12 +137,12 @@ Baja:      4–7     → Monitorear
 | **Componente** | Redis 7 |
 | **Impacto** | Rate limiting se reinicia (posible abuso temporal), caché perdida (degradación de performance), pérdida de métricas en memoria |
 | **Severidad** | 3 (Media) |
-| **Probabilidad** | 3 (Media) — Fallo de contenedor o reinicio del host |
-| **Prioridad** | 9 — Media |
-| **Esfuerzo de mitigación** | Bajo (2-3 días: AOF + Sentinel) |
-| **Estado** | Abierto |
-| **Mitigación actual** | Graceful degradation (fallback in-memory si Redis cae) |
-| **Mitigación propuesta** | Redis AOF persistence + Redis Sentinel para failover |
+| **Probabilidad** | 2 (Baja) — Un reinicio de contenedor u host ya no causa pérdida de datos gracias a AOF + volumen persistente; el escenario remanente es fallo de disco o corrupción del volumen (sin Sentinel para failover) |
+| **Prioridad** | 6 — Baja |
+| **Esfuerzo de mitigación** | Bajo (Redis Sentinel pendiente para failover completo; AOF + volumen ya aplicados) |
+| **Estado** | Mitigado parcialmente |
+| **Mitigación actual** | Graceful degradation (fallback in-memory si Redis cae) + Redis AOF (`--appendonly yes --appendfsync everysec`) y volumen `redis_data:/data` configurados en `docker-compose.yml` (ronda de mejora, ver `docs/audit/19_CHANGES_APPLIED.md`); pendiente de verificación real en un entorno con Docker disponible (no se pudo levantar el stack en el entorno donde se aplicó el cambio) |
+| **Mitigación propuesta** | Redis Sentinel para failover (PW-I01, alta disponibilidad multi-nodo) |
 | **Propietario** | Equipo de infraestructura |
 
 ---
@@ -255,11 +255,11 @@ RSK-001 (Single Node)   ██████████████████�
 RSK-003 (Acceso)        ███████████████       15  🔴 Alta — Acción en 2 semanas
 RSK-002 (Data Loss)     ███████████████       15  🔴 Alta — Acción en 2 semanas
 RSK-004 (Kafka)         ████████████          12  ⚠️  Alta — Planificar en 1 mes
-RSK-005 (Redis)         █████████             9   ⚠️  Media — Planificar en 1 mes
 RSK-007 (NLP Drift)     █████████             9   ⚠️  Media — Planificar en 2 meses
 RSK-009 (Key Person)    █████████             9   ⚠️  Media — Planificar en 2 meses
 RSK-006 (DB Corrupt)    ████████              8   ⚠️  Media — Planificar en 2 meses
 RSK-010 (Supply Chain)  ████████              8   ⚠️  Media — Planificar en 2 meses
+RSK-005 (Redis)         ██████                6   🟢 Baja — Monitorear (mitigado parcialmente: AOF + volumen; falta Sentinel)
 ```
 
 ---
@@ -270,8 +270,8 @@ RSK-010 (Supply Chain)  ████████              8   ⚠️  Media 
 Probabilidad
     5 │
     4 │                    RSK-008
-    3 │          RSK-005   RSK-004   RSK-007   RSK-009
-    2 │                    RSK-006   RSK-010
+    3 │                    RSK-004   RSK-007   RSK-009
+    2 │          RSK-005   RSK-006   RSK-010
     1 │
       └────────────────────────────────────────────
          1         2         3         4         5
@@ -298,7 +298,6 @@ Probabilidad
 | RSK-001 | Despliegue multi-node con load balancer | Alto |
 | RSK-002 | WAL archiving + backup off-site | Medio |
 | RSK-004 | Kafka cluster 3 brokers | Alto |
-| RSK-005 | Redis AOF + Sentinel | Bajo |
 
 ### Mediano plazo (1-3 meses)
 
@@ -310,6 +309,12 @@ Probabilidad
 | RSK-008 | Revisión legal + privacy impact assessment | Alto |
 | RSK-009 | ADRs + runbooks + knowledge transfer | Medio |
 | RSK-010 | SBOM + hash pinning + Trivy + Dependabot | Medio |
+
+### Monitorear (sin acción inmediata)
+
+| Riesgo | Mitigación | Esfuerzo |
+|--------|------------|----------|
+| RSK-005 | Redis AOF (`--appendfsync everysec`) + volumen persistente ya aplicados (`docker-compose.yml`); Redis Sentinel para failover queda como parte de PW-I01 (HA deployment) | Bajo (restante: Sentinel, cubierto por PW-I01) |
 
 ---
 

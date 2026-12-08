@@ -54,3 +54,15 @@ Pillow>=10.0.0
 
 # Observability
 prometheus-client>=0.20.0
+
+# Distributed tracing (OpenTelemetry) — PW-O01.
+# Versiones fijadas entre sí (SDK/API 1.46.1, instrumentations/exporter-common 0.67b1)
+# porque el ecosistema OTel versiona el "stable core" (api/sdk/exporter-otlp-proto-http)
+# y los paquetes "instrumentation-*"/"exporter-otlp-common" por separado (sufijo bN),
+# y no son intercambiables entre sí fuera de ese emparejamiento.
+opentelemetry-api==1.46.1
+opentelemetry-sdk==1.46.1
+opentelemetry-instrumentation-fastapi==0.67b1
+opentelemetry-instrumentation-sqlalchemy==0.67b1
+opentelemetry-instrumentation-redis==0.67b1
+opentelemetry-exporter-otlp-proto-http==1.46.1
