@@ -25,7 +25,7 @@ python-multipart>=0.0.9
 
 # Database & Cache
 pgvector>=0.3.1
-redis>=5.0.0
+redis>=8.2.0
 
 # NLP & ML
 spacy>=3.8.0
