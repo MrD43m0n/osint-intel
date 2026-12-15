@@ -237,6 +237,64 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  # ── CD: Publish Images (PW-I03, docs/audit/20_PENDING_WORK.md — bootstrap inicial) ──
+  # Alcance de esta ronda: SOLO build + publish de las imágenes Docker a GHCR en
+  # cada push a main, como primer eslabón verificable de PW-I03 ("CD Pipeline").
+  # NO hace ningún deploy real: no existe todavía un entorno de staging/producción
+  # al que desplegar (eso, junto con el approval manual para producción y el
+  # rollback automático, queda para una ronda futura cuando ese entorno exista).
+  # Reusa el mismo docker/build-push-action que el job docker-build de arriba,
+  # agregando únicamente push:true + login a GHCR en vez de duplicar la lógica
+  # de build. continue-on-error porque esta es la primera vez que corre en CI
+  # real (no hay forma de verificar un push a GHCR sin Docker en este entorno
+  # de desarrollo) — mismo patrón que pip-audit/npm audit/backend-migration-test/
+  # frontend-e2e arriba. Solo corre en push a main (nunca en PRs) y depende de
+  # los jobs de test para no publicar una imagen de un commit que no pasó CI.
+  cd-publish-images:
+    name: CD - Publish Images to GHCR
+    runs-on: ubuntu-latest
+    needs: [backend-test, frontend-lint]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    continue-on-error: true
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Compute image metadata (lowercase repo, short SHA)
+        id: meta
+        run: |
+          echo "repo=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+          echo "sha_short=$(echo '${{ github.sha }}' | cut -c1-7)" >> "$GITHUB_OUTPUT"
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push backend image
+        uses: docker/build-push-action@v5
+        with:
+          context: backend
+          push: true
+          tags: |
+            ghcr.io/${{ steps.meta.outputs.repo }}-backend:latest
+            ghcr.io/${{ steps.meta.outputs.repo }}-backend:sha-${{ steps.meta.outputs.sha_short }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v5
+        with:
+          context: frontend
+          push: true
+          tags: |
+            ghcr.io/${{ steps.meta.outputs.repo }}-frontend:latest
+            ghcr.io/${{ steps.meta.outputs.repo }}-frontend:sha-${{ steps.meta.outputs.sha_short }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
   # ── Integration Tests ──
   integration-test:
     name: Integration - Full Stack

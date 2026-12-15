@@ -649,3 +649,66 @@ Cierra el gap explícito señalado al final de la sección 20: "el primer produc
 
 **Estado de PW-O01:** se mantiene **"En progreso"** (no se cierra: sigue sin desplegarse un collector real). Pero a nivel de código, la propagación de contexto distribuido queda ahora completa de extremo a extremo: request HTTP (`POST /raw-items/ingest-stream` o `/ingest-real`) → productor `raw_items` (headers inyectados) → `nlp_consumer` → productor `nlp_results` → `event_consumer` → productor del siguiente topic → `risk_consumer`. Un `trace_id` de OTel real puede seguirse desde la request HTTP original hasta el resultado del risk engine, con `pipeline_trace_id` como atributo humano-legible en paralelo. Lo único que falta para el criterio de éxito completo es desplegar un collector OTLP/Jaeger real para visualizarlo — eso sigue requiriendo tocar `docker-compose.yml` con confirmación explícita del usuario.
 
+---
+
+## 24. Testing de Frontend — `AuditPage`/`UsersPage`/`SitrepPage` al 91-97% — PW-T01 (2026-12-14, ronda 7)
+
+Séptima ronda del ítem `PW-T01`. Ya no quedaba ningún store ni servicio sin cobertura (ver sección 21); el gap restante son componentes/páginas. Esta ronda cubre 3 páginas pequeñas/medianas sin ningún test previo.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/src/components/pages/AuditPage.test.tsx` | Test nuevo | 6 tests: bloqueo de acceso para no-admin, estado de carga, render de registros, filtro de acción (dispara refetch con `action=` en query string), paginación (botón "anterior" deshabilitado en página 1, avance de página con nuevo `skip`) | Página sin cobertura; usa `fetch` directo a `/api/audit`, no `utils/api.ts` | PW-T01 | 6 pass | OK | Eliminar archivo |
+| `frontend/src/components/pages/UsersPage.test.tsx` | Test nuevo | 8 tests: bloqueo de acceso para no-admin, estado de carga, render de usuarios (email, estado activo/inactivo, "Nunca" para `last_login_at` null), regla de negocio (no se muestra botón activar/desactivar sobre el propio usuario logueado), abrir/cerrar formulario, crear usuario (`POST` + refetch + cierre de formulario), toggle activar/desactivar (`PATCH` + refetch) | Página sin cobertura | PW-T01 | 8 pass | OK | Eliminar archivo |
+| `frontend/src/pages/SitrepPage.test.tsx` | Test nuevo | 11 tests: `fetchSitreps()` al montar, estado vacío, spinner de carga, error del store, render de lista, generar SITREP con `scope` + refetch, seleccionar reporte (`getReport`+`getReportText`), botón PDF de un ítem sin disparar selección (`stopPropagation`), detalle del reporte seleccionado, copiar texto al portapapeles (`navigator.clipboard.writeText`), descargar PDF desde el panel de detalle | Página sin cobertura; usa `useSitrepStore`, sin `import()` dinámico de otros stores | PW-T01 | 11 pass | OK | Eliminar archivo |
+
+**Hallazgo real detectado (no corregido, fuera de alcance — candidato a ítem de backlog futuro):** `riskBadge()` en `frontend/src/pages/SitrepPage.tsx` (línea 43) hace `if (!level) return STATUS_BADGE.informativo`, pero `STATUS_BADGE` (`frontend/src/types/status.ts`, línea 130) **no tiene una clave `informativo`** — esa clave solo existe como el valor de `Severity.INFORMATIONAL` en un mapa distinto (línea 87), no como key de `STATUS_BADGE`. Un reporte con `risk_level` null/undefined hace que `riskBadge(...)` devuelva `undefined`, y el acceso a `.colors` en el JSX (líneas 113 y 170) lanzaría un `TypeError` en producción. No se corrigió en esta ronda (no era necesario para poder testear, y las reglas del proyecto piden no refactorizar producción sin necesidad); el test de esta ronda no ejercita deliberadamente ese caso. Recomendado para una ronda futura.
+
+**Resultado de verificación (2026-12-14):**
+- `npm run test` → **23 archivos de test, 247 tests, todos pasando** (antes: 20 archivos, 224 tests). Confirmado estable con 3 corridas consecutivas tras la ronda (ver sección 26 sobre el falso positivo detectado por el subagente de PW-T02).
+- `npm run test:coverage` → `AuditPage.tsx` 96.77% statements/67.85% branch/85.71% funcs; `UsersPage.tsx` 97.43%/76.66%/92.3%; `SitrepPage.tsx` 91.66%/90.69%/85.71%. Cobertura global de `frontend/src/`: statements 25.05%→**29.42%**, branches 14.26%→**18.04%**, funciones 21.39%→**24.62%**, líneas 25.81%→**30.66%**.
+- `npm run lint` → mismos 26 errores/15 warnings preexistentes (ninguno en los archivos nuevos).
+- `npx tsc -b` → 0 errores.
+
+**Estado de PW-T01:** se mantiene **"En progreso"** (29.42% real, sigue debajo del 40%). Queda pendiente: `CopMap.tsx` y capas de mapa, paneles grandes de `components/cop/`, el resto de páginas más grandes (`BomberosPage`, `DelitoUnificadoPage`, `SutranPage`, `NoticiasPage`, `MilitaresPage`, `SismosCnatUnificadoPage`, `RiskAnalyticsPage`, `ResourcesPage`, `TasksPage`, `ConfigPage`, `ProfilePage`).
+
+---
+
+## 25. Flujo E2E de dashboard/COP tras login — PW-T02 (2026-12-14, ronda 7)
+
+Continúa el ítem `PW-T02`. El flujo de auth (login) ya estaba cubierto (sección 22); esta ronda agrega el flujo "dashboard/COP" del alcance mínimo ("auth → dashboard → eventos → alertas").
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/e2e/dashboard.spec.ts` | Test nuevo | 2 tests: tras login exitoso, navegación al módulo COP real (`/cop`, vía el botón de sidebar "COP - Puesto de Comando" — la ruta por defecto post-login es `/mapadelito`, no COP) y confirmación de que `CopPage` renderiza KPIs e incidentes reales (mock de `GET /api/c2/kpis` e `/api/c2/incidents`, catch-all `**/api/**` → `[]` para el resto de llamadas de `fetchAll()`); segundo test con datos vacíos (incidentes/KPIs en cero) confirma que la página no se rompe y muestra el estado vacío de `CorrelationPanel` ("No hay grupos de correlación") | Hallazgo de arquitectura documentado en el spec: la ruta post-login por defecto es `/mapadelito` (`DelitoUnificadoPage`), no el módulo COP — se navega explícitamente a `/cop` | PW-T02 | 2 pass (4 total con `login.spec.ts`) | OK | Eliminar archivo |
+
+**Resultado de verificación (2026-12-14):**
+- `npm run test:e2e` → **4 passed** (2 de `login.spec.ts` + 2 nuevos de `dashboard.spec.ts`).
+- `npm run test` (Vitest) → sin afectación del cambio E2E (ver sección 24 para el resultado real, estable en 247 tests).
+- `npm run lint`/`npx tsc -b` → sin regresiones.
+
+**Estado de PW-T02:** se mantiene **"En progreso"**. Falta el flujo de eventos/alertas (`.../eventos`, `.../alertas`) para completar el alcance mínimo del ítem.
+
+---
+
+## 26. Falso positivo de "test roto" durante ejecución concurrente de subagentes — nota operativa, sin ítem de backlog asociado
+
+Durante esta ronda, el subagente de PW-T02 reportó un fallo real en `frontend/src/pages/SitrepPage.test.tsx` (`TypeError: [AsyncFunction writeText] is not a spy or a call to a spy!`) al correr `npm run test`. La verificación consolidada del orquestador confirmó que el archivo **no tiene ningún problema**: 3 corridas consecutivas de la suite completa (247 tests) y una corrida aislada del archivo pasan limpio. Causa raíz: los 3 subagentes de esta ronda trabajan en paralelo sobre el mismo working tree; el subagente de PW-T02 corrió `npm run test` en una ventana en la que el subagente de PW-T01 todavía estaba escribiendo/guardando `SitrepPage.test.tsx` (ambos archivos no tienen relación de dependencia entre sí, pero comparten el mismo directorio de trabajo en disco). No requiere ninguna corrección de código — se deja documentado aquí para que una futura ronda no vuelva a investigarlo como si fuera un bug nuevo.
+
+---
+
+## 27. Bootstrap de CD — build+publish de imágenes Docker a GHCR — PW-I03 (2026-12-14, ronda 7)
+
+Bootstrap inicial del ítem `PW-I03` (CD Pipeline), cuya dependencia (`PW-T01` con tests en CI) está satisfecha desde hace varias rondas. El ítem completo pide un pipeline de CD de punta a punta (deploy automático a staging, approval manual para producción, rollback automático) — eso requiere un entorno de staging/producción real que no existe todavía. El alcance de esta ronda es solo el primer eslabón real y verificable: construir y publicar las imágenes Docker del backend y del frontend a GitHub Container Registry (GHCR) en cada push a `main`, sin ningún paso de deploy real.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `.github/workflows/ci.yml` | CI | Nuevo job `cd-publish-images`: corre solo en push a `main` (`if: github.ref == 'refs/heads/main' && github.event_name == 'push'`), depende de `backend-test`/`frontend-lint`, hace login a GHCR con `docker/login-action` usando `secrets.GITHUB_TOKEN` (ningún secreto nuevo), y publica con `docker/build-push-action` 2 imágenes (`ghcr.io/<repo>-backend` y `ghcr.io/<repo>-frontend`, normalizado a minúsculas) con tags `:latest` y `:sha-<7 chars>`, usando `backend/Dockerfile`/`frontend/Dockerfile` ya existentes (reusa el mismo patrón de build que el job `docker-build` ya existente, solo agrega login+push). `continue-on-error: true` porque es la primera vez que corre en CI real (sin Docker disponible en este entorno de desarrollo para verificarlo localmente) — mismo patrón que `pip-audit`/`npm audit`/`backend-migration-test`/`frontend-e2e` | Primer eslabón verificable de PW-I03 sin necesitar un entorno de staging/producción que todavía no existe | PW-I03 | Ver "Resultado de verificación" | OK | Quitar el job `cd-publish-images` |
+
+**Resultado de verificación (2026-12-14, sin Docker disponible en este entorno local):**
+- Sintaxis YAML del workflow validada con `python -c "import yaml; yaml.safe_load(...)"` — parsea correctamente, lista los 8 jobs esperados incluyendo `cd-publish-images`.
+- **No se pudo verificar un build/push Docker real** (sin Docker CLI/daemon en este entorno) — revisión manual línea por línea de `backend/Dockerfile`/`frontend/Dockerfile` sin errores obvios de sintaxis; son los mismos Dockerfile que ya usa el job `docker-build` existente, así que si ese job pasa hoy en CI, el build en sí funciona. Lo único no verificado end-to-end es específicamente el login+push a GHCR, que requiere la primera corrida real en GitHub Actions tras el push a `main`.
+- `cd frontend && npm run test` → 247 passed (sin afectación, solo se tocó YAML).
+- `cd backend && pytest -m "service or core"` → 14 passed, 2 failed (mismos 2 fallos preexistentes por `sentence_transformers` ausente).
+
+**Estado de PW-I03:** pasa de "Abierto" a **"En progreso"** — sub-paso "build+publish de imágenes a GHCR" resuelto a nivel de código, pendiente de confirmación real en CI. Falta, en orden lógico: (1) un entorno de staging real al que desplegar (hoy no existe, es la dependencia bloqueante), (2) deploy automático a staging consumiendo las imágenes `:sha-<short>` publicadas, (3) gate de approval manual para producción (GitHub Environments con "required reviewers", nativo de Actions), (4) deploy a producción con verificación post-deploy, (5) rollback automático si el health check post-deploy falla.
+
