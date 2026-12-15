@@ -9,11 +9,20 @@ from app.services.external_event_service import upsert_event, get_events
 router = APIRouter(prefix="/bomberos", tags=["Bomberos"])
 
 
-@router.get("/incidents")
+@router.get(
+    "/incidents",
+    summary="Listar incidentes de bomberos (CGBVP)",
+    description="""Lista incidentes atendidos por el Cuerpo General de Bomberos Voluntarios del
+Perú. Intenta primero obtener datos en vivo haciendo scraping del sitio del CGBVP
+(`bomberos_service.fetch_incidents`); cada incidente obtenido se guarda/actualiza (upsert) como
+evento genérico en base de datos. Si el scraping falla o no devuelve nada, cae de vuelta a los
+eventos ya almacenados en base de datos (fuente `bomberos`). Filtra opcionalmente por rango de
+fechas y por presencia de coordenadas. No requiere autenticación.""",
+)
 def list_incidents(
-    criterio: Optional[str] = None,
-    limit: int = Query(200, ge=1, le=500),
-    min_coords: bool = Query(True),
+    criterio: Optional[str] = Query(None, description="Texto de búsqueda/criterio para el scraper del CGBVP"),
+    limit: int = Query(200, ge=1, le=500, description="Cantidad máxima de incidentes a devolver (1-500)"),
+    min_coords: bool = Query(True, description="Si es true, descarta incidentes sin coordenadas lat/lng"),
     desde: Optional[str] = Query(None, description="YYYY-MM-DD"),
     hasta: Optional[str] = Query(None, description="YYYY-MM-DD"),
     db: Session = Depends(get_db),
@@ -85,7 +94,16 @@ def list_incidents(
     }
 
 
-@router.get("/incidents/{num_parte}")
+@router.get(
+    "/incidents/{num_parte}",
+    summary="Detalle de un incidente de bomberos por número de parte",
+    description="""Busca un incidente puntual por su número de parte entre los incidentes
+obtenidos en vivo del CGBVP y, de encontrarlo, le agrega el resumen de vehículos asignados
+(`bomberos_service.fetch_vehicle_summary`). Si el scraping en vivo falla o no incluye ese
+incidente, intenta recuperarlo desde el evento ya almacenado en base de datos. No lanza
+`HTTPException`: si no se encuentra en ninguna fuente, devuelve `{"error": "Incident not
+found"}` con código 200. No requiere autenticación.""",
+)
 def get_incident_detail(num_parte: str, db: Session = Depends(get_db)):
     try:
         incidents = bomberos_service.fetch_incidents()
@@ -103,7 +121,13 @@ def get_incident_detail(num_parte: str, db: Session = Depends(get_db)):
     return incident
 
 
-@router.get("/map/{num_parte}")
+@router.get(
+    "/map/{num_parte}",
+    summary="Datos de mapa de un incidente de bomberos",
+    description="""Devuelve la información geográfica/de mapa del detalle de un incidente del
+CGBVP identificado por su número de parte, consultando en vivo al CGBVP. No hay fallback a base
+de datos: si la consulta falla, devuelve `{}` con código 200. No requiere autenticación.""",
+)
 def get_incident_map(num_parte: str):
     try:
         return bomberos_service.fetch_incident_detail_map(num_parte)
@@ -111,7 +135,14 @@ def get_incident_map(num_parte: str):
         return {}
 
 
-@router.get("/vehicle-summary/{num_parte}")
+@router.get(
+    "/vehicle-summary/{num_parte}",
+    summary="Resumen de vehículos asignados a un incidente",
+    description="""Devuelve el resumen de vehículos (unidades) asignados a un incidente del CGBVP
+identificado por su número de parte, consultando en vivo al CGBVP. No hay fallback a base de
+datos: si la consulta falla, devuelve `{"vehiculos": []}` con código 200. No requiere
+autenticación.""",
+)
 def get_vehicle_summary(num_parte: str):
     try:
         return {"vehiculos": bomberos_service.fetch_vehicle_summary(num_parte)}

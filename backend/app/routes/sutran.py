@@ -8,7 +8,16 @@ from app.services.external_event_service import upsert_event
 router = APIRouter(prefix="/sutran", tags=["Sutran"])
 
 
-@router.get("/alertas")
+@router.get(
+    "/alertas",
+    summary="Alertas de tránsito SUTRAN por estado de vía",
+    description="""Lista alertas de tránsito (vías en estado normal, restringido o
+interrumpido) a nivel nacional. Intenta primero obtener datos en vivo de la API de SUTRAN
+(`sutran_service.fetch_alertas`); cada alerta obtenida se guarda/actualiza (upsert) como evento
+genérico en base de datos (fuente `sutran`). Si la consulta en vivo falla o no devuelve nada,
+cae de vuelta a los eventos ya almacenados en base de datos, agrupados por el mismo esquema de
+buckets. Filtra opcionalmente por rango de fechas. No requiere autenticación.""",
+)
 def get_alertas(
     desde: Optional[str] = Query(None, description="YYYY-MM-DD"),
     hasta: Optional[str] = Query(None, description="YYYY-MM-DD"),
@@ -94,7 +103,13 @@ def get_alertas(
     return data
 
 
-@router.get("/comisarias")
+@router.get(
+    "/comisarias",
+    summary="Listar comisarías registradas por SUTRAN",
+    description="""Lista las comisarías registradas en la API de SUTRAN, consultada en vivo.
+No hay fallback a base de datos: si la consulta falla, devuelve `{"comisarias": []}` con código
+200. No requiere autenticación.""",
+)
 def get_comisarias():
     try:
         return {"comisarias": sutran_service.fetch_comisarias()}
@@ -102,7 +117,13 @@ def get_comisarias():
         return {"comisarias": []}
 
 
-@router.get("/desprcar")
+@router.get(
+    "/desprcar",
+    summary="Listar puntos de despiste/accidente de carretera (DESPRCAR)",
+    description="""Lista los puntos de despiste u otros incidentes de carretera reportados por
+SUTRAN (DESPRCAR), consultados en vivo. No hay fallback a base de datos: si la consulta falla,
+devuelve `{"desprcar": []}` con código 200. No requiere autenticación.""",
+)
 def get_desprcar():
     try:
         return {"desprcar": sutran_service.fetch_desprcar()}
@@ -110,8 +131,15 @@ def get_desprcar():
         return {"desprcar": []}
 
 
-@router.get("/rutas-alternas")
-def get_rutas_alternas(region: Optional[str] = None):
+@router.get(
+    "/rutas-alternas",
+    summary="Rutas alternas de carretera por región",
+    description="""Si se indica `region`, devuelve las rutas alternas sugeridas por SUTRAN para
+esa región (consulta en vivo); si no, devuelve el listado completo de regiones con rutas
+disponibles. No hay fallback a base de datos: si la consulta falla, devuelve `[]` (con `region`)
+o `{}` (sin `region`), ambos con código 200. No requiere autenticación.""",
+)
+def get_rutas_alternas(region: Optional[str] = Query(None, description="Región para la que se buscan rutas alternas (opcional)")):
     try:
         if region:
             return sutran_service.fetch_rutas_alternas(region)

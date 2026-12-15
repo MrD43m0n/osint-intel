@@ -8,14 +8,25 @@ from app.services.external_event_service import upsert_event, get_events
 router = APIRouter(prefix="/cnat", tags=["CNAT - Tsunamis"])
 
 
-@router.get("/eventos")
+@router.get(
+    "/eventos",
+    summary="Listar eventos de tsunami (CNAT/DHN)",
+    description="""Lista eventos sísmicos/de tsunami monitoreados por el Centro Nacional de
+Alerta de Tsunamis (CNAT), filtrables por tipo, fuente, magnitud mínima, rango de fechas y si
+se restringe solo a eventos relevantes para Perú. Intenta primero obtener datos en vivo
+(`cnat_service.fetch_eventos`); cada evento obtenido se guarda/actualiza (upsert) como evento
+genérico en base de datos (fuente `tsunami`), con severidad derivada de la evaluación (crítico
+si `ALARMA`, alto si `ALERTA`, bajo en otro caso). Si la consulta en vivo falla o no devuelve
+nada, cae de vuelta a los eventos ya almacenados en base de datos (sin reaplicar los filtros
+sobre el fallback). No requiere autenticación.""",
+)
 def get_eventos(
-    solo_peru: bool = Query(True),
-    tipo: str | None = Query(None),
-    fuente: str | None = Query(None),
-    magnitud_min: float = Query(0, ge=0),
-    fecha_desde: str | None = Query(None),
-    fecha_hasta: str | None = Query(None),
+    solo_peru: bool = Query(True, description="Si es true, restringe a eventos relevantes para Perú"),
+    tipo: str | None = Query(None, description="Filtra por tipo de evento"),
+    fuente: str | None = Query(None, description="Filtra por fuente del evento"),
+    magnitud_min: float = Query(0, ge=0, description="Magnitud mínima del evento"),
+    fecha_desde: str | None = Query(None, description="YYYY-MM-DD"),
+    fecha_hasta: str | None = Query(None, description="YYYY-MM-DD"),
     db: Session = Depends(get_db),
 ):
     try:
@@ -69,7 +80,13 @@ def get_eventos(
     return {"eventos": eventos}
 
 
-@router.get("/tsunami")
+@router.get(
+    "/tsunami",
+    summary="Historial de tsunamis",
+    description="""Devuelve el historial de tsunamis registrados por la fuente CNAT, consultado
+en vivo. No hay fallback a base de datos: si la consulta falla, devuelve `{"tsunami": []}` con
+código 200. No requiere autenticación.""",
+)
 def get_tsunami_historial():
     try:
         return {"tsunami": cnat_service.fetch_historial_tsunami()}

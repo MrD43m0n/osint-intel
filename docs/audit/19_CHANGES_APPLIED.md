@@ -953,3 +953,66 @@ Segundo lote del ítem `PW-D01`, documentando 2 decisiones reales más tomadas e
 | `docs/adr/README.md` | Actualizado | Se agregan las filas 0006 y 0007 al índice | PW-D01 |
 
 **Estado de PW-D01:** se mantiene **"En progreso"** — 7 ADRs en total. Sigue pendiente el resto del alcance original del ítem (decisiones arquitectónicas originales del proyecto: FastAPI, Kafka, pgvector, spaCy — sin evidencia documental de una evaluación real de alternativas).
+
+---
+
+## 40. Testing de Frontend — `SutranPage`/`NoticiasPage` — PW-T01 (2026-12-15, ronda 12)
+
+Duodécima ronda del ítem `PW-T01`. Cubre 2 páginas grandes más de fuentes OSINT, sin ningún test previo.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/src/components/pages/SutranPage.test.tsx` | Test nuevo | 13 tests: carga, render combinando alertas normal/restringido/interrumpido, casos vacío/error HTTP/error de red, filtros de búsqueda y motivo, refetch por rango de fechas y botón "Actualizar", selección desde lista y desde marcador, resumen por motivo, flujo "Importar a COP" (`POST /api/c2/incidents`). Mockea `react-leaflet` completo (mismo patrón que `BomberosPage.test.tsx`) | Página sin cobertura; usa `react-leaflet` directamente | PW-T01 | 13 pass | OK | Eliminar archivo |
+| `frontend/src/components/pages/NoticiasPage.test.tsx` | Test nuevo | 13 tests: carga, estadísticas (total/críticas/alto valor), estado vacío, manejo de error (`detail` del backend y mensaje genérico), filtros (búsqueda/fuente/valor mínimo/fecha), botón "Actualizar", orden "Mayor valor"/"Más recientes", selección/deselección de noticia, render de categorías. Mockea `utils/api` (`api.get`), sin componente de mapa | Página sin cobertura | PW-T01 | 13 pass | OK | Eliminar archivo |
+
+**Resultado de verificación (2026-12-15):**
+- `npm run test` → **32 archivos de test, 363 tests, todos pasando** (antes: 30 archivos, 337 tests).
+- `npm run test:coverage` → `SutranPage.tsx` 100% statements/89.88% branch; `NoticiasPage.tsx` 89.81% statements/82.56% branch. Cobertura global de `frontend/src/`: statements 42.73%→**49.3%**, branches 31.81%→**39.72%**, funciones 37.91%→**43.71%**, líneas 45.4%→**52.02%** — salto grande porque ambos archivos eran grandes (402/410 líneas) y pasaron de 0% a ~100%.
+- `npm run lint`/`npx tsc -b` → sin regresiones (26/15, 0 errores).
+- No se encontraron bugs nuevos en estas 2 páginas durante la ronda.
+
+**Estado de PW-T01:** se mantiene **"En progreso"**, pero **statements (49.3%), branches (39.72%, al borde), funciones (43.71%) y líneas (52.02%) ya están todos cerca o por encima del 40%** del criterio de éxito — el criterio pide "componentes críticos", no necesariamente el 100% de `frontend/src/`, así que el ítem podría considerarse cerca de cumplirse; se deja "En progreso" hasta confirmar explícitamente cuáles son los "componentes críticos" exactos y que todos ellos individualmente superen el 40%. Falta: `CopMap.tsx`/capas de mapa, paneles grandes de COP, y `MilitaresPage`/`SismosCnatUnificadoPage`.
+
+---
+
+## 41. Documentación OpenAPI — tercer lote de 6 routers (fuentes OSINT peruanas) — PW-D03 (2026-12-15, ronda 12)
+
+Tercer avance del ítem `PW-D03`. Alcance: los 6 routers de fuentes OSINT peruanas restantes más centrales: `datacrim.py` (11), `bomberos.py` (4), `sutran.py` (4), `sismos.py` (2), `cnat.py` (2), `militares.py` (2) — 25 endpoints en total.
+
+| Archivo | Tipo | Descripción | Ítem afectado | Resultado |
+|---------|------|-------------|----------------|-----------|
+| `backend/app/routes/datacrim.py` | Documentación | 11 endpoints (crime-types, years, departments, provinces, districts, heatmap, aggregated, year-totals, multi-year-totals, layer-count, update-info) | PW-D03 | OK |
+| `backend/app/routes/bomberos.py` | Documentación | 4 endpoints (incidents, detalle, mapa, resumen de vehículos) | PW-D03 | OK |
+| `backend/app/routes/sutran.py` | Documentación | 4 endpoints (alertas, comisarías, desprcar, rutas alternas) | PW-D03 | OK |
+| `backend/app/routes/sismos.py` | Documentación | 2 endpoints (reportes, último) | PW-D03 | OK |
+| `backend/app/routes/cnat.py` | Documentación | 2 endpoints (eventos, tsunami) | PW-D03 | OK |
+| `backend/app/routes/militares.py` | Documentación | 2 endpoints | PW-D03 | OK |
+
+**Nota de honestidad documentada por el agente:** ninguno de estos 25 endpoints lanza `HTTPException` real (todos capturan excepciones y devuelven payloads de fallback con código 200) — por eso ninguno recibió `responses={...}`, para no inventar códigos de error que no existen; ese comportamiento de "no levanta error, cae a un valor por defecto" quedó documentado en el `description` de cada uno. Ninguno de los 6 routers exige autenticación (solo el rate limiting global).
+
+**Resultado de verificación (2026-12-15):**
+- `ast.parse` sobre los 6 archivos → sin errores de sintaxis.
+- Schema OpenAPI real generado sin error (217963 bytes serializados).
+- `ruff check` → 61 hallazgos, idéntico al baseline comparado contra `HEAD` (mismo conteo por regla: B008=6, BLE001=30, FURB162=2, I001=6, S110=4, S112=1, UP045=12) — sin regresiones.
+
+**Estado de PW-D03:** se mantiene **"En progreso"** — acumulado 106 endpoints (22+59+25) en 18 de los 29 routers totales. Quedan 11 routers pendientes: `nlp.py`, `activity.py`, `event_types.py`, `sources.py`, `entities.py`, `noticias.py`, `mapa.py`, `c2_enhanced.py`, `ml.py`, `files.py`, `admin.py`, `ai.py` (nota: el agente reportó 12 nombres contra 11 pendientes esperados — habrá que recontar al planificar el próximo lote, puede que alguno de estos ya tenga documentación parcial).
+
+---
+
+## 42. `npm audit fix` real — cierra el cabo suelto npm de RSK-010 (2026-12-15, ronda 12)
+
+Cierra el cabo suelto explícito de RSK-010 que quedaba abierto tras la migración de `python-jose`→`PyJWT` (sección 33): "las dependencias npm del frontend siguen sin triar". Se verificó primero con `npm audit --audit-level=high --json` que había 17 vulnerabilidades reales (9 moderate, 7 high, 1 critical: `cross-spawn`, `brace-expansion`, `nanoid`, `react-router`, `react-router-dom`, `source-map-js`, `vite`, `zod`) y con `npm audit fix --dry-run` que las 17 se resolvían sin necesitar `--force` (actualizaciones semver-compatibles).
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/package-lock.json` | Dependencias | `npm audit fix` (sin `--force`): `react-router-dom`/`react-router` 7.18.1→7.18.7 (patch), `vite` 8.1.5→8.4.3 (minor), más dependencias transitivas de dev. Ningún paquete subió de versión MAJOR. `frontend/package.json` no cambió de texto (los rangos `^` ya permitían las versiones nuevas) | Resolver las 17 vulnerabilidades conocidas (incluida 1 crítica en `cross-spawn`) sin `--force` | RSK-010 | Ver "Resultado de verificación" | OK | `git checkout` del lockfile + `npm install` con las versiones anteriores |
+
+**Resultado de verificación (2026-12-15):**
+- `npm audit --audit-level=high --json` (segunda corrida) → **0 vulnerabilidades en todas las severidades** (confirmado también por el orquestador tras los cambios de la ronda).
+- `npm run test` → 337 passed en el momento del fix (antes de que PW-T01 agregara sus 2 páginas nuevas en paralelo); confirmado por el orquestador al final de la ronda con el estado final: 363 passed.
+- `npm run lint` → 26 errores/15 warnings, idénticos al baseline (ninguno causado por el update de dependencias).
+- `npx tsc -b` → 0 errores.
+- `npm run build` → build de producción exitoso con Vite 8.4.3, 1896 módulos transformados.
+- `npm run test:e2e` → 8 passed, incluyendo los flujos que ejercitan `react-router-dom` en runtime (navegación tras login).
+
+**Estado de RSK-010:** el hallazgo concreto de las 17 vulnerabilidades (incluida la crítica) queda **resuelto**, verificado con un segundo `npm audit` limpio. Riesgo residual explícito (no cerrado, es de fondo): `npm audit` solo cubre vulnerabilidades conocidas y reportadas en el momento de ejecución, no protege contra un paquete comprometido sin CVE todavía (supply-chain attack real); ningún escaneo adicional (SBOM, verificación de integridad de lockfile, Socket.dev) se corrió en esta tarea.
