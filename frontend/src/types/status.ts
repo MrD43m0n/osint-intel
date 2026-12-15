@@ -152,6 +152,7 @@ export const STATUS_BADGE: Record<string, { label: string; colors: string }> = {
   en_progreso: { label: "En Progreso", colors: "bg-indigo-500/20 text-indigo-400" },
   descartado: { label: "Descartado", colors: "bg-red-500/20 text-red-400" },
   cerrado: { label: "Cerrado", colors: "bg-gray-500/20 text-gray-400" },
+  informativo: { label: "Informativo", colors: "bg-gray-500/20 text-gray-400" },
   // Resource
   disponible: { label: "Disponible", colors: "bg-green-500/20 text-green-400" },
   en_ruta: { label: "En Ruta", colors: "bg-yellow-500/20 text-yellow-400" },

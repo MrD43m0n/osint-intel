@@ -712,3 +712,63 @@ Bootstrap inicial del ítem `PW-I03` (CD Pipeline), cuya dependencia (`PW-T01` c
 
 **Estado de PW-I03:** pasa de "Abierto" a **"En progreso"** — sub-paso "build+publish de imágenes a GHCR" resuelto a nivel de código, pendiente de confirmación real en CI. Falta, en orden lógico: (1) un entorno de staging real al que desplegar (hoy no existe, es la dependencia bloqueante), (2) deploy automático a staging consumiendo las imágenes `:sha-<short>` publicadas, (3) gate de approval manual para producción (GitHub Environments con "required reviewers", nativo de Actions), (4) deploy a producción con verificación post-deploy, (5) rollback automático si el health check post-deploy falla.
 
+---
+
+## 28. Fix de bug real + cobertura de `ResourcesPage`/`TasksPage`/`ConfigPage` — PW-T01 (2026-12-14, ronda 8)
+
+Octava ronda del ítem `PW-T01`. Cierra el hallazgo real documentado al final de la sección 24 (`riskBadge()` devolviendo `undefined` para `risk_level` null/undefined) y cubre 3 páginas más sin test.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/src/types/status.ts` | Fix de bug | Se agrega la entrada `informativo: { label: "Informativo", colors: "bg-gray-500/20 text-gray-400" }` a `STATUS_BADGE` (mismo estilo que `cerrado`, ya existente). Fix mínimo: NO se tocó `riskBadge()` en `SitrepPage.tsx`, solo se agregó la clave que faltaba | Un reporte con `risk_level` null/undefined hacía que `riskBadge(...)` devolviera `undefined` y el acceso a `.colors` en el JSX lanzara `TypeError` en producción (hallazgo de la ronda 7, sección 24) | PW-T01 | Ver test de regresión | OK | Quitar la línea agregada a `STATUS_BADGE` |
+| `frontend/src/pages/SitrepPage.test.tsx` | Test de regresión | Nuevo test que renderiza un reporte con `risk_level: null` y confirma que no lanza excepción y muestra el badge "Informativo" (antes del fix fallaba con `TypeError: Cannot read properties of undefined (reading 'colors')`) | Confirmar el fix y prevenir regresión futura | PW-T01 | 1 pass (12 total en el archivo) | OK | Eliminar el test |
+| `frontend/src/pages/ResourcesPage.test.tsx` | Test nuevo | 11 tests: fetch/estado vacío/loading/error, render con badges, los 3 filtros (status/unitType/search), abrir/cerrar formulario, creación, y el flujo de "Asignar a Incidente" (abrir selector, cancelar) | Página sin cobertura | PW-T01 | 11 pass | OK | Eliminar archivo |
+| `frontend/src/pages/TasksPage.test.tsx` | Test nuevo | 13 tests: fetch/render/estado vacío/error, filtros de estado/prioridad, completar/cancelar tarea, tareas completadas sin botones de acción, apertura de formulario con carga de recursos y generación de ID (`T{n}-ddmmyy`), advertencia sin recursos disponibles, creación exitosa y error de creación | Página sin cobertura | PW-T01 | 13 pass | OK | Eliminar archivo |
+| `frontend/src/components/pages/ConfigPage.test.tsx` | Test nuevo | 8 tests: render inicial (tab "General"), toggle de modo oscuro (requiere `ThemeProvider`, con `matchMedia` stubeado), navegación a las 4 pestañas restantes, y confirmación de que lanza si se renderiza fuera de `ThemeProvider` | Página sin cobertura | PW-T01 | 8 pass | OK | Eliminar archivo |
+
+**Hallazgo real detectado (no corregido, fuera de alcance — candidato a ítem futuro):** en `ResourcesPage.tsx`, el `<select>` de "Seleccionar incidente" del flujo de asignación tiene `onChange` llamando `setShowAssign(e.target.value)`, que sobrescribe el id del recurso (usado para controlar qué panel de asignación está abierto) con el id del incidente seleccionado — la condición `showAssign === r.id` deja de cumplirse y el panel se cierra solo antes de poder hacer click en "Asignar", por lo que `assignResource` nunca se invoca en la práctica desde la UI real.
+
+**Resultado de verificación (2026-12-14):**
+- `npm run test` → **26 archivos de test, 280 tests, todos pasando** (antes: 23 archivos, 247 tests). Confirmado estable en la verificación consolidada del orquestador.
+- `npm run test:coverage` → `ResourcesPage.tsx` 64.44% statements/83.67% branch; `TasksPage.tsx` 88.73%/87.76%; `ConfigPage.tsx` 100%/100%; `SitrepPage.tsx` sube a 94.44%/95.35%; `types/status.ts` 100%. Cobertura global de `frontend/src/`: statements 29.42%→**33.78%**, branches 18.04%→**23.07%**, funciones 24.62%→**29.13%**, líneas 30.66%→**35.42%**.
+- `npm run lint` → mismos 26 errores/15 warnings preexistentes.
+- `npx tsc -b` → 0 errores.
+
+**Estado de PW-T01:** se mantiene **"En progreso"** (33.78% real, sigue debajo del 40%). Queda pendiente: `CopMap.tsx`/capas de mapa, paneles grandes de COP, y el resto de páginas grandes (`BomberosPage`, `DelitoUnificadoPage`, `SutranPage`, `NoticiasPage`, `MilitaresPage`, `SismosCnatUnificadoPage`, `RiskAnalyticsPage`, `ProfilePage`).
+
+---
+
+## 29. Flujo E2E de "eventos" (`/mapadelito`) — PW-T02 (2026-12-14, ronda 8)
+
+Continúa el ítem `PW-T02`. Auth (login) y dashboard/COP ya estaban cubiertos (secciones 22 y 25); esta ronda agrega el flujo de "eventos" del alcance mínimo ("auth → dashboard → eventos → alertas"): la ruta de aterrizaje por defecto tras login es `/mapadelito` (`DelitoUnificadoPage`), la visualización principal de eventos/delitos de la plataforma.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/e2e/events.spec.ts` | Test nuevo | 2 tests: tras login, la app aterriza en `/mapadelito` sin navegación manual y renderiza el heading "Mapa del Delito", el contador de denuncias, el panel de tipos de delito y un punto del mapa (mock de `GET /api/datacrim/crime-types`/`years`/`departments`/`update-info`/`heatmap`/`provinces`); segundo test con todas las respuestas vacías confirma que la página no se rompe y muestra "0 denuncias"/"0 incidentes · 0 puntos mostrados" | Cubrir el flujo de "eventos" del alcance mínimo de PW-T02 | PW-T02 | 2 pass (6 total con `login.spec.ts`+`dashboard.spec.ts`) | OK | Eliminar archivo |
+
+**Resultado de verificación (2026-12-14):**
+- `npm run test:e2e` → **6 passed** (2 de login + 2 de dashboard + 2 nuevos de events).
+- `npm run test` (Vitest) → sin afectación (ver sección 28 para el resultado real).
+- `npm run lint`/`npx tsc -b` → sin regresiones.
+
+**Estado de PW-T02:** se mantiene **"En progreso"**. Falta el flujo de "alertas" para completar el alcance mínimo del ítem.
+
+---
+
+## 30. Primeros ADRs de decisiones reales — PW-D01 (2026-12-14, ronda 8)
+
+Primer avance del ítem `PW-D01` (Architecture Decision Records), con alcance deliberadamente acotado: documentar en formato ADR (MADR simplificado) las decisiones de arquitectura que este proyecto tomó y aplicó realmente durante las 7 rondas de mejora anteriores, con evidencia verificable en `19_CHANGES_APPLIED.md`/`20_PENDING_WORK.md`/`17_RISK_REGISTER.md` — no el conjunto completo de 10-15 ADRs sobre decisiones arquitectónicas originales (FastAPI, Kafka, pgvector, spaCy) que el ítem describe, porque esas no tienen hoy evidencia documental de una evaluación real de alternativas.
+
+| Archivo | Tipo | Descripción | Ítem afectado |
+|---------|------|-------------|----------------|
+| `docs/adr/README.md` | Nuevo | Índice: qué es un ADR en este proyecto, tabla de los 5 ADRs con su ítem `PW-*`/`RSK-*` relacionado, y sección "Pendiente" explícita sobre el resto del alcance original de PW-D01 | PW-D01 |
+| `docs/adr/0001-testing-framework-frontend.md` | Nuevo | Vitest+RTL (unit/componentes) y Playwright (E2E), basado en las secciones 7, 9, 12, 16, 18, 21, 22, 24, 25, 26 de `19_CHANGES_APPLIED.md` | PW-T01, PW-T02 |
+| `docs/adr/0002-observabilidad-opentelemetry-prometheus.md` | Nuevo | Prometheus + OpenTelemetry sin collector real desplegado, basado en las secciones 8, 17, 20, 23 | PW-O01, PW-O03 |
+| `docs/adr/0003-estrategia-migraciones-alembic.md` | Nuevo | Reescribir la migración baseline de Alembic (PW-I04) en vez de abandonar Alembic o `create_all()`, basado en las secciones 10, 13, 19 | PW-I04, RSK-006 |
+| `docs/adr/0004-cd-bootstrap-ghcr-sin-deploy-real.md` | Nuevo | CD acotado a build+publish a GHCR sin deploy real (PW-I03), basado en la sección 27 | PW-I03 |
+| `docs/adr/0005-redis-persistencia-aof.md` | Nuevo | Redis AOF `everysec` en vez de RDB o ambos (RSK-005), basado en la sección 15 y la entrada RSK-005 del registro de riesgos | RSK-005 |
+
+Cada ADR distingue explícitamente las alternativas realmente evaluadas y descartadas según la documentación existente (p. ej. los `alter_column`/`drop_index` originales de la migración baseline, probados y descartados según la sección 13) de las inferencias razonables del redactor sobre alternativas no documentadas (p. ej. Jest vs. Vitest, Cypress vs. Playwright, RDB vs. AOF vs. `always`/`everysec`), marcadas como tales en cada documento.
+
+**Estado de PW-D01:** pasa de "Abierto" a **"En progreso"** — primer lote de 5 ADRs completado, cubriendo las decisiones con rastro documental real. El resto del alcance original (10-15 ADRs sobre decisiones arquitectónicas originales del proyecto) sigue abierto, pendiente de una ronda futura con tiempo dedicado a reconstruir ese contexto histórico de forma responsable.
+

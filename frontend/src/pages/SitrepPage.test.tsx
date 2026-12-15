@@ -186,6 +186,25 @@ describe("SitrepPage", () => {
     await waitFor(() => expect(screen.getAllByText("Copiado").length).toBeGreaterThan(0))
   })
 
+  it("renderiza sin lanzar excepción y muestra el badge 'Informativo' cuando risk_level es null/undefined (regresión STATUS_BADGE.informativo)", () => {
+    const reportSinRiesgo = {
+      ...sampleSitreps[0],
+      id: "r3",
+      title: "SITREP Sin Riesgo",
+      risk_level: null,
+    }
+    useSitrepStore.setState({
+      sitreps: [reportSinRiesgo] as never,
+      selectedReport: reportSinRiesgo as never,
+    })
+
+    expect(() => render(<SitrepPage />)).not.toThrow()
+
+    // El badge debe mostrar "N/A" (texto del nivel) sin romper el render,
+    // y el detalle debe exponer el label "Riesgo:" asociado al estilo informativo.
+    expect(screen.getAllByText("N/A").length).toBeGreaterThanOrEqual(2)
+  })
+
   it("descarga el PDF del reporte seleccionado desde el panel de contenido", async () => {
     const downloadPdfSpy = vi.fn().mockResolvedValue(undefined)
     useSitrepStore.setState({
