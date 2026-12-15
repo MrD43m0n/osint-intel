@@ -31,8 +31,18 @@ cualquier otro valor se degrada silenciosamente a `viewer`. Sujeto a rate limiti
 2 solicitudes / 10 min por IP, ver `app.core.rate_limiter.RATE_LIMITS`). Registra un evento
 `user.register` en la bitácora de auditoría.""",
     responses={
-        400: {"description": "El nombre de usuario o el email ya están registrados"},
-        429: {"description": "Demasiadas solicitudes de registro desde esta IP"},
+        400: {
+            "description": "El nombre de usuario o el email ya están registrados",
+            "content": {"application/json": {"example": {"detail": "Usuario o email ya existe"}}},
+        },
+        429: {
+            "description": "Demasiadas solicitudes de registro desde esta IP",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Demasiadas solicitudes. Intente nuevamente más tarde."}
+                }
+            },
+        },
     },
 )
 def register(data: UserCreate, _rl: bool = Depends(rate_limit("register")), db: Session = Depends(get_db)):
@@ -62,9 +72,22 @@ límite adicional anti fuerza-bruta por combinación usuario+IP (`login_failed`:
 ver `check_login_failed_limit`/`record_login_failure`). Tanto el intento exitoso como el fallido quedan
 registrados en la bitácora de auditoría (`user.login` / `user.login_failed`).""",
     responses={
-        401: {"description": "Usuario inexistente o contraseña incorrecta"},
-        403: {"description": "El usuario existe pero está desactivado (`is_active=False`)"},
-        429: {"description": "Demasiados intentos fallidos de login desde esta combinación usuario/IP, o demasiadas solicitudes de login desde esta IP"},
+        401: {
+            "description": "Usuario inexistente o contraseña incorrecta",
+            "content": {"application/json": {"example": {"detail": "Credenciales inválidas"}}},
+        },
+        403: {
+            "description": "El usuario existe pero está desactivado (`is_active=False`)",
+            "content": {"application/json": {"example": {"detail": "Usuario desactivado"}}},
+        },
+        429: {
+            "description": "Demasiados intentos fallidos de login desde esta combinación usuario/IP, o demasiadas solicitudes de login desde esta IP",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Demasiados intentos fallidos. Espere 15 minutos."}
+                }
+            },
+        },
     },
 )
 def login(data: LoginRequest, request: Request, _rl: bool = Depends(rate_limit("login")), db: Session = Depends(get_db)):
@@ -100,7 +123,12 @@ def login(data: LoginRequest, request: Request, _rl: bool = Depends(rate_limit("
     response_model=UserOut,
     summary="Obtener el perfil del usuario autenticado",
     description="Devuelve los datos del usuario actualmente autenticado (JWT Bearer o `X-API-Key`).",
-    responses={401: {"description": "No autenticado: falta un token Bearer válido o una API key"}},
+    responses={
+        401: {
+            "description": "No autenticado: falta un token Bearer válido o una API key",
+            "content": {"application/json": {"example": {"detail": "No autenticado"}}},
+        }
+    },
 )
 def me(current_user: User = Depends(get_current_user)):
     return current_user
@@ -113,8 +141,14 @@ def me(current_user: User = Depends(get_current_user)):
 
 Requiere autenticación. Registra un evento `profile.update` en la bitácora de auditoría.""",
     responses={
-        400: {"description": "El nuevo nombre de usuario o email ya está en uso por otra cuenta"},
-        401: {"description": "No autenticado"},
+        400: {
+            "description": "El nuevo nombre de usuario o email ya está en uso por otra cuenta",
+            "content": {"application/json": {"example": {"detail": "Nombre de usuario ya existe"}}},
+        },
+        401: {
+            "description": "No autenticado",
+            "content": {"application/json": {"example": {"detail": "No autenticado"}}},
+        },
     },
 )
 def update_profile(
@@ -146,9 +180,28 @@ Requiere autenticación. Sujeto a rate limiting (`password_change`: 3 solicitude
 `rate_limit_middleware` sobre la ruta `/auth/me/password`). Registra un evento `password.change` en la
 bitácora de auditoría.""",
     responses={
-        400: {"description": "La contraseña actual proporcionada es incorrecta"},
-        401: {"description": "No autenticado"},
-        429: {"description": "Demasiadas solicitudes de cambio de contraseña"},
+        200: {
+            "description": "Contraseña cambiada correctamente",
+            "content": {
+                "application/json": {"example": {"message": "Contraseña actualizada correctamente"}}
+            },
+        },
+        400: {
+            "description": "La contraseña actual proporcionada es incorrecta",
+            "content": {"application/json": {"example": {"detail": "Contraseña actual incorrecta"}}},
+        },
+        401: {
+            "description": "No autenticado",
+            "content": {"application/json": {"example": {"detail": "No autenticado"}}},
+        },
+        429: {
+            "description": "Demasiadas solicitudes de cambio de contraseña",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Demasiadas solicitudes. Intente nuevamente más tarde."}
+                }
+            },
+        },
     },
 )
 def change_password(
@@ -170,9 +223,23 @@ def change_password(
 
 No requiere header `Authorization`: el refresh token se envía en el cuerpo de la solicitud.""",
     responses={
+        200: {
+            "description": "Nuevo access token emitido",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3IiwidHlwZSI6ImFjY2VzcyJ9.4f6b1b4b3c9d2e5a7f8c0b1d9e3a6f2c",
+                        "token_type": "bearer",
+                    }
+                }
+            },
+        },
         401: {
             "description": "Refresh token inválido o expirado, de tipo distinto a `refresh`, "
-            "o usuario inexistente/desactivado"
+            "o usuario inexistente/desactivado",
+            "content": {
+                "application/json": {"example": {"detail": "Refresh token inválido o expirado"}}
+            },
         },
     },
 )
@@ -196,7 +263,23 @@ def refresh(data: RefreshRequest, db: Session = Depends(get_db)):
     "/check",
     summary="Verificar validez de la sesión actual",
     description="Endpoint ligero para que el frontend confirme que el token/API key actual sigue siendo válido.",
-    responses={401: {"description": "No autenticado"}},
+    responses={
+        200: {
+            "description": "Sesión válida",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "authenticated": True,
+                        "user": {"id": 7, "username": "jperez", "role": "analyst"},
+                    }
+                }
+            },
+        },
+        401: {
+            "description": "No autenticado",
+            "content": {"application/json": {"example": {"detail": "No autenticado"}}},
+        },
+    },
 )
 def check(current_user: User = Depends(get_current_user)):
     return {"authenticated": True, "user": {"id": current_user.id, "username": current_user.username, "role": current_user.role}}

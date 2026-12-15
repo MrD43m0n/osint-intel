@@ -1138,9 +1138,67 @@ Quinto y último avance del ítem `PW-D03`. Alcance: `nlp.py` (1), `activity.py`
 - `grep -L "summary=" backend/app/routes/*.py` (excluyendo `__init__.py`), corrido tanto por el agente como por el orquestador → **sin salida: los 30 routers reales ya tienen `summary=`**.
 
 **Estado de PW-D03:** se mantiene **"En progreso"**, pero con el grueso del alcance mínimo cumplido: los 30 routers reales del proyecto (131 endpoints documentados en total a lo largo de 5 lotes) ya tienen `summary`/`description`/`responses` donde corresponde, y el schema OpenAPI/Swagger UI generado es completo y navegable. **No se marca "Cerrado"** porque el criterio de éxito también pide "ejemplos funcionales" de request/response, y eso no se hizo de forma sistemática (solo descripción textual del comportamiento en la mayoría de endpoints, sin `examples=` explícitos en los `Body`/`Query` más complejos) — queda como el único trabajo real pendiente del ítem para una ronda futura.
-**Resultado de verificación (2026-12-15):**
-- `ast.parse` sobre los 6 archivos → sin errores de sintaxis.
-- Schema OpenAPI real generado sin error (230570 bytes serializados, confirmado también por el orquestador).
-- `ruff check` → 47 hallazgos, idéntico al baseline comparado contra `HEAD` (mismo desglose por regla: B008=16, BLE001=12, UP045=7, I001=7, S110=3, FURB162=1, F401=1) — sin regresiones.
 
-**Estado de PW-D03:** se mantiene **"En progreso"** — acumulado 125 endpoints (22+59+25+19) en 24 de los 29 routers totales. Quedan exactamente **5 routers pendientes**, confirmado con un grep directo de `summary=` sobre todos los archivos de `app/routes/` (no por listas acumuladas de rondas anteriores, que habían arrastrado un conteo confuso): `nlp.py`, `activity.py`, `event_types.py`, `sources.py`, `entities.py`.
+---
+
+## 49. Testing de Frontend — `SitrepGenerator`/`FileUpload`/`CopToolbar` — PW-T01 (2026-12-15, ronda 15)
+
+Decimoquinta ronda del ítem `PW-T01`. Cubre 3 paneles más de `components/cop/`, sin ningún test previo.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/src/components/cop/SitrepGenerator.test.tsx` | Test nuevo | 9 tests: render por defecto (scope "general"), aparición condicional de inputs según scope ("region"/"threat"), `generateSitrep(scope, region, threatType)` con los argumentos correctos, callback `onGenerated` solo si la promesa resuelve `true`, estado "Generando..." con botón deshabilitado | Panel sin cobertura | PW-T01 | 9 pass | OK | Eliminar archivo |
+| `frontend/src/components/cop/FileUpload.test.tsx` | Test nuevo | 9 tests: fetch de lista al montar, estado vacío, render con tamaño formateado y miniatura/ícono según tipo MIME, subida exitosa/fallida, eliminación exitosa/fallida (con logs de error esperados). Mockea `filesService` completo | Panel sin cobertura | PW-T01 | 9 pass | OK | Eliminar archivo |
+| `frontend/src/components/cop/CopToolbar.test.tsx` | Test nuevo | 12 tests: inputs/selects con valores desde `filters` del store, `setFilter`+`fetchIncidents()` en búsqueda/severidad/rango de tiempo, botón "Actualizar", toggle de pantalla completa, badge de notificaciones (0/singular/plural) | Panel sin cobertura | PW-T01 | 12 pass | OK | Eliminar archivo |
+
+**Hallazgo preexistente señalado (no corregido, no nuevo):** `FileUpload.tsx:17` tiene un `react-hooks/set-state-in-effect` real (`setLoading(true)` síncrono dentro de un `useEffect`) — ya estaba ahí antes de esta ronda, solo se deja registrado.
+
+**Hallazgo de infraestructura de testing corregido por el orquestador (no por el subagente):** se confirmó que el baseline histórico de "26 errores/15 warnings" de `npm run lint`, usado en todas las rondas desde que se bootstrapeó Vitest, estaba inflado en 4 warnings espurios: `frontend/eslint.config.js` solo ignoraba `dist`, no `coverage/` — cualquier corrida previa de `npm run test:coverage` que dejara esa carpeta en disco hacía que ESLint lintiara los archivos JS del reporte HTML generado (`block-navigation.js`, `prettify.js`, etc.), agregando 4 warnings falsos. Se agregó `'coverage'` a `globalIgnores(...)` en `frontend/eslint.config.js`; verificado que con la carpeta `coverage/` presente en disco, `npm run lint` ahora da consistentemente **26 errores/11 warnings** (el número real), sin importar si se corrió `test:coverage` antes o no. El baseline correcto de aquí en adelante es **26/11**, no 26/15.
+
+**Resultado de verificación (2026-12-15):**
+- `npm run test` → **40 archivos de test, 441 tests, todos pasando** (antes: 37 archivos, 411 tests).
+- `npm run test:coverage` → `SitrepGenerator.tsx`/`CopToolbar.tsx` 100% statements/branch/funcs; `FileUpload.tsx` 95% statements/83.33% branch (rama del spinner "uploading" no ejercitada). Cobertura global de `frontend/src/`: statements 60.83%→**63.49%**, branches 51.88%→**53.65%**, funciones 53.92%→**56.82%**, líneas 63.17%→**65.83%**.
+- `npm run lint` → **26/11** (ver corrección de baseline arriba) sin regresiones.
+- `npx tsc -b` → 0 errores.
+
+**Estado de PW-T01:** se mantiene **"En progreso"**. Queda `CopMap.tsx`/capas de mapa y los paneles grandes restantes de COP (`LayerAdminPanel`, `CriticalAssetManager`, `LayerItemsManager`, `IncidentDetailDrawer`, `LayerRenderer`, `LayerControlPanel`, `GeofenceLayer`, `CriticalAssetsLayer`, `CorrelationPanel`, `RiskScorePanel`) como el gap más grande.
+
+---
+
+## 50. Flujos E2E de Recursos y Tareas — PW-T02 (2026-12-15, ronda 15)
+
+Amplía el ítem `PW-T02` más allá de su alcance mínimo (completo desde la ronda 9).
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/e2e/resources.spec.ts` | Test nuevo | 2 tests: listado de recursos con contador tras login; creación de un recurso nuevo con refetch de la lista | Ampliar cobertura E2E | PW-T02 | 2 pass | OK | Eliminar archivo |
+| `frontend/e2e/tasks.spec.ts` | Test nuevo | 2 tests: listado de tareas con contador tras login; completar una tarea pendiente con refetch y cambio de estado visual | Ampliar cobertura E2E | PW-T02 | 2 pass (15 total con los 5 specs anteriores) | OK | Eliminar archivo |
+
+Durante el desarrollo se corrigió el mismo tipo de selector ambiguo ya documentado en rondas anteriores (`getByText("Asignado"/"Alta"/"Completada", { exact: true })` colisionaba con `<option>` de un `<select>` de filtro) — resuelto con `page.locator("span.rounded-full", { hasText: ... })`, que solo matchea los badges.
+
+**Resultado de verificación (2026-12-15):**
+- `npm run test:e2e` → **15 passed** (11 existentes + 4 nuevos de Recursos/Tareas).
+- `npm run test` (Vitest)/`npm run lint`/`npx tsc -b` → sin regresiones (ver sección 49 para el resultado real).
+
+**Estado de PW-T02:** se mantiene **"En progreso"**. Falta cobertura E2E de los módulos de fuentes OSINT individuales (Bomberos, Sismos, Noticias, SUTRAN), Analítica de Riesgo, y el flujo de administración (usuarios/auditoría).
+
+---
+
+## 51. Primeros ejemplos explícitos de OpenAPI — `auth.py`/`raw_items.py` — PW-D03 (2026-12-15, ronda 15)
+
+Primer avance sobre el único requisito real pendiente de `PW-D03`: ejemplos funcionales de request/response. Alcance: los 2 routers más relevantes para consumidores externos.
+
+| Archivo | Tipo | Descripción | Ítem afectado | Resultado |
+|---------|------|-------------|----------------|-----------|
+| `backend/app/schemas/user.py` | Ejemplos | `model_config = ConfigDict(json_schema_extra={...})` (estilo Pydantic v2, evita el `RUF012` de ruff que sí dispara `class Config` con dict literal) en 7 schemas: `UserCreate`, `UserOut`, `LoginRequest`, `TokenResponse`, `ProfileUpdate`, `PasswordChange`, `RefreshRequest` — ejemplos reutilizados entre `auth.py` y `users.py` donde aplica | PW-D03 | OK |
+| `backend/app/routes/auth.py` | Ejemplos | Los 7 endpoints reciben `content.example` en sus `responses={...}` ya existentes (401/403/429/400), más 3 códigos 200 nuevos que antes no tenían `responses` en absoluto (`/me/password`, `/refresh`, `/check`, que no usan `response_model`) | PW-D03 | OK |
+| `backend/app/routes/raw_items.py` | Ejemplos | Los 5 endpoints reciben `content.example` en `responses`; 2 de ellos (`/alerts/realtime`, `/events/{event_id}/risk`) no tenían `responses=` en absoluto — se agregaron con ejemplos realistas tomados de la forma real de los datos en `risk_consumer.py`/`redis_cache.py` | PW-D03 | OK |
+
+**Resultado de verificación (2026-12-15):**
+- `ast.parse` sobre los 3 archivos → sin errores.
+- Schema OpenAPI real generado sin error (235981/239061 bytes según las env vars usadas, confirmado por el agente y por el orquestador); confirmado por grep que los ejemplos nuevos aparecen en el JSON serializado.
+- `pytest -k "auth"` → 23 passed, 3 failed (mismos 3 fallos preexistentes por infraestructura no disponible: Postgres real no corriendo, servidor HTTP real no levantado — no relacionados).
+- `pytest -m "service or core"` → 14 passed, 2 failed (mismos 2 fallos preexistentes por `sentence_transformers` ausente).
+- `ruff check` → 29 hallazgos, idéntico al baseline (confirmado por el agente y el orquestador) — un primer intento con `class Config: json_schema_extra = {...}` sí introdujo 7 `RUF012` nuevos, corregido migrando a `ConfigDict` antes de reportar.
+
+**Estado de PW-D03:** se mantiene **"En progreso"**. Quedan 28 de los 30 routers sin ejemplos explícitos para rondas futuras.

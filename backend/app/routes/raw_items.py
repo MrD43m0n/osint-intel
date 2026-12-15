@@ -26,7 +26,35 @@ síncrona (NLP + extracción de eventos) en la misma request, sin pasar por Kafk
 Pensado para pruebas/demos del pipeline sin infraestructura de streaming. Requiere autenticación
 (cualquier rol). Rate limit propio: 5 solicitudes / min (clave `ingest-demo`, compartida entre todos
 los usuarios autenticados, ver `app.core.rate_limiter.rate_limiter`).""",
-    responses={429: {"description": "Demasiadas solicitudes a este endpoint (límite: 5/min)"}},
+    responses={
+        200: {
+            "description": "Ítems generados y eventos procesados correctamente",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "raw_items_created": 10,
+                        "events_processed": 10,
+                        "events": [
+                            {
+                                "event_id": 341,
+                                "title": "Sismo de magnitud 4.5 reportado en Ica",
+                                "risk_level": "medio",
+                                "mentions": 1,
+                            }
+                        ],
+                    }
+                }
+            },
+        },
+        429: {
+            "description": "Demasiadas solicitudes a este endpoint (límite: 5/min)",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Demasiadas solicitudes"}
+                }
+            },
+        },
+    },
 )
 def ingest_demo(db: Session = Depends(get_db)):
     if not rate_limiter.check("ingest-demo", max_requests=5, window_seconds=60):
@@ -79,7 +107,28 @@ tracing (OpenTelemetry) como headers del mensaje Kafka.
 
 Requiere autenticación (cualquier rol). Rate limit propio: 5 solicitudes / min (clave `ingest-stream`).
 Si Kafka no está disponible, no lanza error: responde con `status="kafka_unavailable"` y `items_sent=0`.""",
-    responses={429: {"description": "Demasiadas solicitudes a este endpoint (límite: 5/min)"}},
+    responses={
+        200: {
+            "description": "Ítems publicados en Kafka (o `kafka_unavailable` si el broker no responde)",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "status": "queued",
+                        "items_sent": 10,
+                        "pipeline": "kafka-streaming",
+                    }
+                }
+            },
+        },
+        429: {
+            "description": "Demasiadas solicitudes a este endpoint (límite: 5/min)",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Demasiadas solicitudes"}
+                }
+            },
+        },
+    },
 )
 def ingest_stream():
     if not rate_limiter.check("ingest-stream", max_requests=5, window_seconds=60):
@@ -113,7 +162,28 @@ def ingest_stream():
 
 Requiere autenticación (cualquier rol). Rate limit propio: 2 solicitudes / min (clave `ingest-real`),
 más restrictivo que los endpoints demo por el costo de golpear fuentes externas reales.""",
-    responses={429: {"description": "Demasiadas solicitudes a este endpoint (límite: 2/min)"}},
+    responses={
+        200: {
+            "description": "Ingesta real ejecutada y resultado agregado de la recolección",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "status": "ok",
+                        "total_collected": 47,
+                        "sent_to_kafka": 32,
+                    }
+                }
+            },
+        },
+        429: {
+            "description": "Demasiadas solicitudes a este endpoint (límite: 2/min)",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Demasiadas solicitudes"}
+                }
+            },
+        },
+    },
 )
 def ingest_real():
     if not rate_limiter.check("ingest-real", max_requests=2, window_seconds=60):
@@ -130,6 +200,27 @@ pipeline de streaming (producidas por el motor de riesgo/correlación en vivo).
 
 Requiere autenticación (cualquier rol). Cada llamada consume las alertas devueltas: no quedan
 disponibles para una siguiente lectura.""",
+    responses={
+        200: {
+            "description": "Alertas pendientes extraídas de la cola (puede venir vacía)",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "alerts": [
+                            {
+                                "event_id": 341,
+                                "severity": "alto",
+                                "risk_score": 0.82,
+                                "message": "Evento Sismo de magnitud 4.5 en Ica clasificado como ALTO",
+                                "timestamp": "2026-02-01T09:15:00Z",
+                            }
+                        ],
+                        "count": 1,
+                    }
+                }
+            },
+        }
+    },
 )
 def get_realtime_alerts():
     alerts = cache.pop_alerts(count=20)
@@ -148,6 +239,29 @@ Redis para un evento, calculados por el motor de riesgo en vivo (`risk_engine`).
 
 Requiere autenticación (cualquier rol). No valida que `event_id` exista: si no hay datos en caché,
 `state` y `risk` se devuelven como `null`/vacío sin lanzar error.""",
+    responses={
+        200: {
+            "description": "Estado y riesgo cacheados para el evento (o `null` si no hay datos en caché)",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "event_id": 341,
+                        "state": {
+                            "title": "Sismo de magnitud 4.5 reportado en Ica",
+                            "type": "sismo",
+                            "mentions": 3,
+                            "updated_at": "2026-02-01T09:12:00Z",
+                        },
+                        "risk": {
+                            "score": 0.82,
+                            "level": "alto",
+                            "signals": {"mentions_1h": 3, "is_spike": True},
+                        },
+                    }
+                }
+            },
+        }
+    },
 )
 def get_event_risk(event_id: int):
     state = cache.get_event_state(event_id)
