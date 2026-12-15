@@ -182,4 +182,40 @@ describe("ResourcesPage", () => {
     expect(screen.queryByLabelText("Seleccionar incidente")).not.toBeInTheDocument()
     expect(screen.getByText("Asignar a Incidente")).toBeInTheDocument()
   })
+
+  it("completa el flujo de asignación: selecciona un incidente y al hacer click en 'Asignar' llama a assignResource con el recurso y el incidente elegido, y cierra el panel", async () => {
+    const assignResourceSpy = vi.fn().mockResolvedValue(true)
+    useResourceStore.setState({ resources: sampleResources as never, assignResource: assignResourceSpy })
+    useCopStore.setState({ incidents: sampleIncidents } as never)
+
+    const user = userEvent.setup()
+    render(<ResourcesPage />)
+
+    await user.click(screen.getByText("Asignar a Incidente"))
+    await user.selectOptions(screen.getByLabelText("Seleccionar incidente"), "inc-1")
+    expect(screen.getByLabelText("Seleccionar incidente")).toHaveValue("inc-1")
+
+    await user.click(screen.getByRole("button", { name: "Asignar" }))
+
+    await waitFor(() => expect(assignResourceSpy).toHaveBeenCalledWith("res-1", "inc-1"))
+    // El panel se cierra tras asignar exitosamente
+    await waitFor(() => expect(screen.queryByLabelText("Seleccionar incidente")).not.toBeInTheDocument())
+    expect(screen.getByText("Asignar a Incidente")).toBeInTheDocument()
+  })
+
+  it("no llama a assignResource si se hace click en 'Asignar' sin haber seleccionado ningún incidente", async () => {
+    const assignResourceSpy = vi.fn().mockResolvedValue(true)
+    useResourceStore.setState({ resources: sampleResources as never, assignResource: assignResourceSpy })
+    useCopStore.setState({ incidents: sampleIncidents } as never)
+
+    const user = userEvent.setup()
+    render(<ResourcesPage />)
+
+    await user.click(screen.getByText("Asignar a Incidente"))
+    await user.click(screen.getByRole("button", { name: "Asignar" }))
+
+    expect(assignResourceSpy).not.toHaveBeenCalled()
+    // El panel sigue abierto porque no se asignó nada
+    expect(screen.getByLabelText("Seleccionar incidente")).toBeInTheDocument()
+  })
 })

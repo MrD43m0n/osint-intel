@@ -240,9 +240,9 @@ Baja:      4–7     → Monitorear
 | **Probabilidad** | 2 (Baja) — Riesgo bajo pero impacto catastrófico |
 | **Prioridad** | 8 — Media |
 | **Esfuerzo de mitigación** | Medio (1-2 semanas: lock files + scanning + SBOM) |
-| **Estado** | Abierto |
-| **Mitigación actual** | Dependabot configurado (`.github/dependabot.yml`: `pip` en `/backend`, `npm` en `/frontend`, chequeo semanal). `pip-audit` y `npm audit --audit-level=high` corren de verdad en CI (`.github/workflows/ci.yml`, jobs `backend-lint` y `frontend-lint`) — corrige discrepancia detectada en esta ronda: el campo anterior decía "pip-audit en CI/CD" pero el workflow no lo ejecutaba. Ambos steps nuevos son **no bloqueantes** (`continue-on-error: true`) a propósito, porque ya existen vulnerabilidades conocidas sin triar (ver `docs/audit/19_CHANGES_APPLIED.md` para el detalle real encontrado). |
-| **Mitigación propuesta** | SBOM generation + Trivy image scanning + hash pinning + decidir y aplicar cuándo `pip-audit`/`npm audit` deben bloquear el build (una vez triadas las vulnerabilidades actuales de `python-jose`/`ecdsa` y las de npm) |
+| **Estado** | Mitigado parcialmente |
+| **Mitigación actual** | Dependabot configurado (`.github/dependabot.yml`: `pip` en `/backend`, `npm` en `/frontend`, chequeo semanal). `pip-audit` y `npm audit --audit-level=high` corren de verdad en CI (`.github/workflows/ci.yml`, jobs `backend-lint` y `frontend-lint`) — corrige discrepancia detectada en esta ronda: el campo anterior decía "pip-audit en CI/CD" pero el workflow no lo ejecutaba. Ambos steps nuevos son **no bloqueantes** (`continue-on-error: true`) a propósito, porque ya existen vulnerabilidades conocidas sin triar (ver `docs/audit/19_CHANGES_APPLIED.md` para el detalle real encontrado). (2026-12-14, ver sección 33 de `19_CHANGES_APPLIED.md`) Se migró `python-jose` → `PyJWT` en los 4 archivos que lo usaban, eliminando de `requirements.txt` y del entorno tanto `python-jose` (sin fix upstream para CVE-2024-33663/PYSEC-2024-232) como su dependencia transitiva `ecdsa` 0.19.2 (vulnerable a Minerva timing attack, sin fix) — confirmado con `pip show`/`pip list` que ninguno de los dos sigue instalado. Tests de autenticación (20 passed) y `pytest -m "service or core"` sin regresiones. |
+| **Mitigación propuesta** | SBOM generation + Trivy image scanning + hash pinning + decidir y aplicar cuándo `pip-audit`/`npm audit` deben bloquear el build (las vulnerabilidades de `python-jose`/`ecdsa` ya están resueltas; quedan las de npm del frontend sin triar) |
 | **Propietario** | Equipo de seguridad |
 
 ---
@@ -258,7 +258,7 @@ RSK-004 (Kafka)         ████████████          12  ⚠️
 RSK-007 (NLP Drift)     █████████             9   ⚠️  Media — Planificar en 2 meses
 RSK-009 (Key Person)    █████████             9   ⚠️  Media — Planificar en 2 meses
 RSK-006 (DB Corrupt)    ████████              8   ⚠️  Media — Planificar en 2 meses
-RSK-010 (Supply Chain)  ████████              8   ⚠️  Media — Planificar en 2 meses
+RSK-010 (Supply Chain)  ████████              8   ⚠️  Media — Planificar en 2 meses (mitigado parcialmente: python-jose/ecdsa ya resueltos; npm sin triar)
 RSK-005 (Redis)         ██████                6   🟢 Baja — Monitorear (mitigado parcialmente: AOF + volumen; falta Sentinel)
 ```
 

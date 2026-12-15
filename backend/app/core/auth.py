@@ -6,7 +6,7 @@ from typing import Optional
 import bcrypt as _bcrypt
 from fastapi import Depends, HTTPException, status, Header
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from jose import JWTError, jwt
+import jwt
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -70,7 +70,7 @@ def decode_token(token: str) -> dict:
     secret = get_jwt_secret()
     try:
         return jwt.decode(token, secret, algorithms=[settings.JWT_ALGORITHM])
-    except JWTError:
+    except jwt.PyJWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token inválido o expirado",

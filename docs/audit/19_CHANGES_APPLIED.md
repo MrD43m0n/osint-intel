@@ -770,5 +770,63 @@ Primer avance del ítem `PW-D01` (Architecture Decision Records), con alcance de
 
 Cada ADR distingue explícitamente las alternativas realmente evaluadas y descartadas según la documentación existente (p. ej. los `alter_column`/`drop_index` originales de la migración baseline, probados y descartados según la sección 13) de las inferencias razonables del redactor sobre alternativas no documentadas (p. ej. Jest vs. Vitest, Cypress vs. Playwright, RDB vs. AOF vs. `always`/`everysec`), marcadas como tales en cada documento.
 
+---
+
+## 31. Fix del bug de asignación en `ResourcesPage` + cobertura de `ProfilePage` — PW-T01 (2026-12-14, ronda 9)
+
+Novena ronda del ítem `PW-T01`. Cierra el hallazgo real documentado al final de la sección 28 (el `<select>` de asignación de `ResourcesPage.tsx` cerraba el panel solo, impidiendo asignar un recurso desde la UI real) y cubre `ProfilePage.tsx`, la última página pequeña/mediana sin test.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/src/pages/ResourcesPage.tsx` | Fix de bug | Se introduce un estado separado `selectedIncidentId` (antes el `<select>` de "Seleccionar incidente" sobrescribía `showAssign`, el mismo estado que controla qué panel de asignación está abierto, comparándolo contra `r.id`). `handleAssign` ahora usa `selectedIncidentId` para llamar a `assignResource`, y se limpia al abrir/cancelar/asignar con éxito | El bug hacía que el panel de asignación se cerrara solo al elegir un incidente, antes de poder confirmar — `assignResource` nunca se invocaba desde la UI real | PW-T01 | Ver tests ampliados | OK | Revertir al estado único `showAssign` (reintroduce el bug) |
+| `frontend/src/pages/ResourcesPage.test.tsx` | Test ampliado | 2 tests nuevos sobre los 2 ya existentes: flujo completo de asignación exitosa (selecciona incidente, click en "Asignar", confirma `assignResource` llamado con `(recurso, incidente)` y panel cerrado) y caso borde (click en "Asignar" sin incidente seleccionado no llama a `assignResource`) | Confirmar el fix y cubrir el caso borde | PW-T01 | 4 pass (archivo completo) | OK | Eliminar los 2 tests nuevos |
+| `frontend/src/components/pages/ProfilePage.test.tsx` | Test nuevo | 7 tests: render de datos del usuario actual, guardar perfil (`PUT /api/auth/me` + actualización de `useAuthStore` + mensaje de éxito), error del backend al guardar, validación cliente de contraseñas no coincidentes, cambio de contraseña exitoso (`PUT /api/auth/me/password` + limpieza de campos), error del backend al cambiar contraseña, toggle de visibilidad de contraseña | Página sin cobertura (usa `fetch` directo + `useAuthStore`, sin `ThemeProvider`) | PW-T01 | 7 pass | OK | Eliminar archivo |
+
+**Resultado de verificación (2026-12-14):**
+- `npm run test` → **27 archivos de test, 289 tests, todos pasando** (antes: 26 archivos, 280 tests).
+- `npm run test:coverage` → `ResourcesPage.tsx` sube a 81.63% statements/89.79% branch (antes 64.44%/83.67%); `ProfilePage.tsx` 91.37% statements/78.26% branch. Cobertura global de `frontend/src/`: statements 33.78%→**36.13%**, branches 23.07%→**24.89%**, funciones 29.13%→**30.32%**, líneas 35.42%→**38.08%**.
+- `npm run lint`/`npx tsc -b` → sin regresiones (26/15, 0 errores).
+
+**Estado de PW-T01:** se mantiene **"En progreso"** (36.13% real, sigue debajo del 40%, pero cada vez más cerca). Ya no queda ningún hallazgo de bug conocido sin corregir en las páginas cubiertas. Falta: `CopMap.tsx`/capas de mapa, paneles grandes de COP, y el resto de páginas grandes (`BomberosPage`, `DelitoUnificadoPage`, `SutranPage`, `NoticiasPage`, `MilitaresPage`, `SismosCnatUnificadoPage`, `RiskAnalyticsPage`).
+
+---
+
+## 32. Flujo E2E de "alertas" en vivo (WebSocket) — completa el alcance mínimo de PW-T02 (2026-12-14, ronda 9)
+
+Completa el ítem `PW-T02`: auth, dashboard/COP y eventos ya estaban cubiertos (secciones 22, 25, 29); esta ronda agrega el último tramo del alcance mínimo ("auth → dashboard → eventos → **alertas**"). Las alertas de este proyecto no son una página ni un endpoint de polling: son un toast en tiempo real (`LiveAlertToast.tsx`, montado en `CopPage`) que reacciona a mensajes de un WebSocket (`useWebSocketStore`).
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/e2e/alerts.spec.ts` | Test nuevo | 2 tests usando `page.routeWebSocket()` (Playwright 1.66) para interceptar la conexión real que abre `useWebSocketStore` al montar `CopPage` y enviar desde el servidor simulado un mensaje `{"type": "critical_alert.created", "data": {"title", "message", "severity"}}` (formato confirmado leyendo `useWebSocketStore.ts` y `LiveAlertToast.tsx`, no asumido): confirma que aparece un toast con el título/mensaje esperado, y que el botón "Descartar alerta" lo quita de pantalla | Cerrar el último flujo del alcance mínimo de PW-T02 | PW-T02 | 2 pass (8 total con los 3 specs anteriores) | OK | Eliminar archivo |
+
+**Resultado de verificación (2026-12-14):**
+- `npm run test:e2e` → **8 passed** (2 login + 2 dashboard + 2 eventos + 2 alertas).
+- `npm run test` (Vitest) → sin afectación (ver sección 31 para el resultado real).
+- `npm run lint`/`npx tsc -b` → sin regresiones.
+
+**Estado de PW-T02:** con esta ronda, el alcance mínimo del ítem ("auth → dashboard → eventos → alertas") queda **completo**: los 4 flujos están cubiertos con 8 tests E2E pasando de verdad. Queda abierto para rondas futuras: `storageState` para no repetir el mock de login en cada spec, cobertura de más flujos (SITREP, recursos, tareas), y evaluar pasar el job de CI a bloqueante.
+
+---
+
+## 33. Migración `python-jose` → `PyJWT` — cierra RSK-010 a nivel de dependencias (2026-12-14, ronda 9)
+
+Cierra el cabo suelto de RSK-010 (`docs/audit/17_RISK_REGISTER.md`) sobre `python-jose` (sin fix upstream para CVE-2024-33663/PYSEC-2024-232, proyecto prácticamente sin mantenimiento) y su dependencia transitiva `ecdsa` 0.19.2 (vulnerable a Minerva timing attack, sin fix). Antes de delegar la tarea se verificó (búsqueda web + lectura de código) que `backend/app/core/auth.py` ya mitigaba el vector específico del CVE (allowlist explícito `algorithms=[settings.JWT_ALGORITHM]`, con `JWT_ALGORITHM="HS256"` simétrico, no el escenario ECDSA/asimétrico del CVE) — el riesgo práctico de este proyecto para ese CVE puntual ya era bajo, pero `python-jose` seguía siendo una dependencia sin mantenimiento que arrastraba innecesariamente a `ecdsa`.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `backend/requirements.txt` | Dependencia | `python-jose[cryptography]>=3.3.0` → `PyJWT>=2.8.0` | `PyJWT` es la librería JWT para Python activamente mantenida, usa `cryptography` directamente sin depender de `ecdsa` | RSK-010 | Instalación real verificada (`pip show`) | OK | Revertir la línea del requirements |
+| `backend/app/core/auth.py` | Migración | `from jose import JWTError, jwt` → `import jwt`; `except JWTError` → `except jwt.PyJWTError`. API de `encode`/`decode` idéntica para HS256, sin cambio de comportamiento | Mismo patrón en los 4 archivos que usaban `jose` | RSK-010 | Ver "Resultado de verificación" | OK | Revertir el import y el except |
+| `backend/app/core/ws_auth.py` | Migración | Se quita `from jose import JWTError` (el `except (JWTError, Exception)` ya era equivalente a `except Exception`, sin cambio de comportamiento) | Mismo patrón | RSK-010 | Ver "Resultado de verificación" | OK | Revertir el import |
+| `backend/app/main.py` | Limpieza | Se quita `from jose import JWTError`, un import ya sin uso antes de este cambio | Import muerto detectado de paso | RSK-010 | — | OK | Revertir el import |
+| `backend/app/routes/auth.py` | Migración | `from jose import JWTError, jwt` → `import jwt`; `except JWTError` → `except jwt.PyJWTError` | Mismo patrón | RSK-010 | Ver "Resultado de verificación" | OK | Revertir el import y el except |
+
+**Resultado de verificación (2026-12-14):**
+- `pip show python-jose` → ya no existe; `pip list | grep -iE "jose|ecdsa|pyjwt"` → solo `PyJWT 2.15.1`. Confirmado que nada más en el entorno depende de `ecdsa`/`rsa` tras la desinstalación (`pip check`); `pyasn1` se reinstaló por ser requerido por herramientas de pentesting ajenas a este proyecto en el mismo entorno Python compartido (no un venv dedicado — señalado explícitamente por el agente).
+- `pytest -k "auth or jwt or token"` → 20 passed, 3 failed — los 3 fallos son preexistentes e infra (1 `ConnectionError` contra un servidor HTTP real no levantado en `test_e2e.py`, 2 `sqlite3.OperationalError: no such table: users` en `test_integration.py` por el fixture `client` de `conftest.py` que no dispara el `lifespan` de FastAPI) — confirmado que ocurren antes de llegar a cualquier código JWT, no relacionados con esta migración.
+- `pytest -m "service or core"` → 14 passed, 2 failed (mismos 2 fallos preexistentes por `sentence_transformers` ausente).
+- `ruff check` sobre los 4 archivos con `--select=ALL --isolated` comparando antes/después → 160 hallazgos antes, 160 después (mismo total); por regla, `F401` bajó de 3 a 2 (una mejora: un import sin uso menos, por quitar `JWTError`/`jwt` de `jose` ya no usados) — sin regresión.
+- Nuevo warning benigno (no un fallo): `InsecureKeyLengthWarning` de PyJWT en `tests/test_auth.py` porque el secreto de prueba de `conftest.py` (`"test_secret_not_for_production"`, 30 bytes) es más corto que el mínimo recomendado de 32 bytes para HS256 — es un secreto de test explícitamente marcado como no-productivo, `python-jose` simplemente no emitía esta advertencia; no requiere acción.
+
+**Estado de RSK-010:** la mención específica de `python-jose`/`ecdsa` en el campo "Mitigación propuesta" queda **resuelta a nivel de código** — ninguno de los dos paquetes sigue en `requirements.txt` ni en el entorno. Cabo suelto explícito que sigue abierto (mismo campo de RSK-010): las dependencias **npm del frontend** sin triar siguen sin revisar, fuera del alcance de esta tarea (solo backend/Python).
 **Estado de PW-D01:** pasa de "Abierto" a **"En progreso"** — primer lote de 5 ADRs completado, cubriendo las decisiones con rastro documental real. El resto del alcance original (10-15 ADRs sobre decisiones arquitectónicas originales del proyecto) sigue abierto, pendiente de una ronda futura con tiempo dedicado a reconstruir ese contexto histórico de forma responsable.
 

@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from typing import Optional
 
 from fastapi import WebSocket, WebSocketDisconnect
-from jose import JWTError
 
 from app.core.auth import decode_token, ROLE_HIERARCHY
 
@@ -43,7 +42,7 @@ async def authenticate_ws(
 
     try:
         payload = decode_token(token)
-    except (JWTError, Exception):
+    except Exception:
         await websocket.close(code=4001, reason="Token inválido o expirado")
         return None
 

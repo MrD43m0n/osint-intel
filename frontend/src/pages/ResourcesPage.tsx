@@ -13,6 +13,7 @@ export function ResourcesPage() {
 
   const [showCreate, setShowCreate] = useState(false)
   const [showAssign, setShowAssign] = useState<string | null>(null)
+  const [selectedIncidentId, setSelectedIncidentId] = useState("")
   const [form, setForm] = useState({
     name: "", unit_type: "patrulla", call_sign: "",
     status: "disponible", region: "", operator_name: "", operator_contact: "",
@@ -43,9 +44,12 @@ export function ResourcesPage() {
   }
 
   const handleAssign = async (resourceId: string) => {
-    if (!showAssign) return
-    const ok = await assignResource(resourceId, showAssign)
-    if (ok) setShowAssign(null)
+    if (!selectedIncidentId) return
+    const ok = await assignResource(resourceId, selectedIncidentId)
+    if (ok) {
+      setShowAssign(null)
+      setSelectedIncidentId("")
+    }
   }
 
   const badge = (s: string) => STATUS_BADGE[s] || { label: s, colors: "bg-gray-500/20 text-gray-400" }
@@ -197,9 +201,9 @@ export function ResourcesPage() {
                   {showAssign === r.id ? (
                     <div className="flex gap-1 w-full">
                       <select
-                        onChange={(e) => setShowAssign(e.target.value)}
+                        onChange={(e) => setSelectedIncidentId(e.target.value)}
                         className="flex-1 bg-bg-primary border border-border rounded px-2 py-1 text-[10px] text-text-primary"
-                        value=""
+                        value={selectedIncidentId}
                         aria-label="Seleccionar incidente"
                       >
                         <option value="">Seleccionar incidente</option>
@@ -210,11 +214,11 @@ export function ResourcesPage() {
                       <button onClick={() => handleAssign(r.id)} className="text-[10px] px-2 py-1 bg-green-600/20 text-green-400 rounded">
                         Asignar
                       </button>
-                      <button onClick={() => setShowAssign(null)} aria-label="Cancelar asignación" className="text-[10px] px-2 py-1 bg-gray-600/20 text-gray-400 rounded">X</button>
+                      <button onClick={() => { setShowAssign(null); setSelectedIncidentId("") }} aria-label="Cancelar asignación" className="text-[10px] px-2 py-1 bg-gray-600/20 text-gray-400 rounded">X</button>
                     </div>
                   ) : (
                     <button
-                      onClick={() => setShowAssign(r.id)}
+                      onClick={() => { setShowAssign(r.id); setSelectedIncidentId("") }}
                       className="flex items-center gap-1 text-[10px] px-2 py-1 bg-blue-600/20 text-blue-400 rounded hover:bg-blue-600/30"
                     >
                       <MapPin className="w-3 h-3" />

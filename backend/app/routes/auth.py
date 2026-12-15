@@ -2,7 +2,7 @@
 from app.utils.time_utils import utcnow
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from jose import JWTError, jwt
+import jwt
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -108,7 +108,7 @@ def change_password(
 def refresh(data: RefreshRequest, db: Session = Depends(get_db)):
     try:
         payload = jwt.decode(data.refresh_token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
-    except JWTError:
+    except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Refresh token inválido o expirado")
 
     if payload.get("type") != "refresh":

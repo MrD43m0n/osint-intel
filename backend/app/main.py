@@ -6,7 +6,6 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
-from jose import JWTError
 from app.core.database import Base, engine
 from app.core.config import settings
 from app.core.logging_config import setup_logging, get_logger, request_id_var
