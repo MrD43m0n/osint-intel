@@ -12,6 +12,7 @@ from app.models.raw_item import RawItem
 from app.core.kafka_producer import produce
 from app.core.config import settings
 from app.core.metrics import metrics
+from app.core.tracing import inject_trace_context_as_kafka_headers, start_span
 from app.services import scrapers
 from app.utils.content_hash import compute_content_hash
 
@@ -293,6 +294,19 @@ def ingest_real_to_kafka():
     for item in filtered:
         item["pipeline_trace_id"] = str(uuid.uuid4())
         item["content_hash"] = compute_content_hash(item, "title", "content", "source")
-        success = produce("raw_items", item)
-        metrics.record_pipeline("ingestion", success=success)
+        # Si esta función corre dentro de una request HTTP (POST /raw-items/ingest-real),
+        # este span se abre como hijo real del span de esa request (contexto activo
+        # de OTel ya propagado por la auto-instrumentación de FastAPI). Si corre desde
+        # el scheduler (sin request HTTP), este span queda como su propio root span.
+        with start_span(
+            "pipeline.ingestion.process_item",
+            **{
+                "pipeline.trace_id": item["pipeline_trace_id"],
+                "pipeline.stage": "ingestion",
+                "raw_item.source": item.get("source"),
+            },
+        ):
+            outgoing_headers = inject_trace_context_as_kafka_headers()
+            success = produce("raw_items", item, headers=outgoing_headers)
+            metrics.record_pipeline("ingestion", success=success)
     return {"status": "ok", "total_collected": len(items), "sent_to_kafka": len(filtered)}

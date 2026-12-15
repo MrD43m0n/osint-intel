@@ -7,6 +7,7 @@ from app.core.auth import get_current_user
 from app.core.rate_limiter import rate_limiter
 from app.core.kafka_producer import produce
 from app.core.redis_cache import cache
+from app.core.tracing import inject_trace_context_as_kafka_headers
 from app.services.ingestion_service import generate_demo_items, save_items, ingest_real_to_kafka
 from app.services.nlp_service import analyze
 from app.services.event_engine import process_event
@@ -68,7 +69,10 @@ def ingest_stream():
     for item in items:
         item["pipeline_trace_id"] = str(uuid.uuid4())
         item["content_hash"] = compute_content_hash(item, "title", "content", "source")
-        if produce("raw_items", item):
+        # Reusa el span activo de FastAPI (auto-instrumentado por setup_tracing)
+        # para que el trace del pipeline arranque desde esta request HTTP.
+        outgoing_headers = inject_trace_context_as_kafka_headers()
+        if produce("raw_items", item, headers=outgoing_headers):
             sent += 1
 
     return {

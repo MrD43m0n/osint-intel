@@ -161,6 +161,50 @@ def test_kafka_header_propagation_links_consumer_span_as_child_of_producer_span(
 
 
 @pytest.mark.core
+def test_inject_trace_context_captures_active_span_as_headers(monkeypatch):
+    """Simula el primer productor del pipeline (`raw_items`, ver
+    `routes/raw_items.py` / `services/ingestion_service.py`): con un span
+    activo real (p.ej. el de una request HTTP auto-instrumentada por
+    FastAPI, o un span manual de `start_span()`), `inject_trace_context_as_kafka_headers()`
+    debe devolver headers `traceparent` no vacíos que capturan ese span como
+    contexto -- no `None` como en el caso sin ningún span activo.
+    """
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
+        InMemorySpanExporter,
+    )
+
+    import app.core.tracing as tracing_module
+
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    test_tracer = provider.get_tracer("osint-intel.pipeline.test")
+
+    monkeypatch.setattr(tracing_module, "get_tracer", lambda name="osint-intel": test_tracer)
+
+    with tracing_module.start_span("pipeline.ingestion.process_item"):
+        kafka_headers = tracing_module.inject_trace_context_as_kafka_headers()
+
+    assert kafka_headers is not None
+    assert any(key == "traceparent" for key, _ in kafka_headers)
+    assert all(isinstance(value, bytes) for _, value in kafka_headers)
+
+    spans = exporter.get_finished_spans()
+    assert len(spans) == 1
+    producer_span = spans[0]
+
+    # El traceparent inyectado debe corresponder realmente al span activo
+    # capturado (mismo trace_id/span_id), no a uno arbitrario.
+    traceparent = next(value for key, value in kafka_headers if key == "traceparent").decode("utf-8")
+    trace_id_hex = format(producer_span.context.trace_id, "032x")
+    span_id_hex = format(producer_span.context.span_id, "016x")
+    assert trace_id_hex in traceparent
+    assert span_id_hex in traceparent
+
+
+@pytest.mark.core
 def test_start_span_is_safe_noop_if_tracer_unavailable(monkeypatch):
     """Si obtener el tracer falla (OTel roto/no configurado), start_span debe
     degradarse a un no-op silencioso en vez de lanzar."""

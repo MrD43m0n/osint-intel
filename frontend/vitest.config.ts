@@ -8,6 +8,10 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
     globals: true,
+    // Excluye los specs de Playwright (PW-T02): sin esto, Vitest también intenta
+    // recolectar e2e/*.spec.ts con su propio runner, y falla porque ese archivo
+    // llama a test.describe() de @playwright/test, no al de Vitest.
+    exclude: ["**/node_modules/**", "**/dist/**", "e2e/**"],
     coverage: {
       // `all: true` es intencional y permanente (PW-T01, ver docs/audit/20_PENDING_WORK.md):
       // sin esto, `npm run test:coverage` solo mide los archivos que los tests importan,

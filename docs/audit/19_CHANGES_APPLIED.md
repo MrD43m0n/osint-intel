@@ -587,3 +587,65 @@ Cierra el gap explícito señalado al final de la sección 17: "no hay propagaci
 
 **Estado de PW-O01:** se mantiene **"En progreso"**. Con esta ronda el trace de OTel ya es continuo y real desde `nlp_consumer` → `event_consumer` → `risk_consumer` (mismo `trace_id`, parent/child correctos), verificable en cualquier backend compatible una vez haya un collector desplegado. Gaps que quedan, fuera de alcance: (1) el primer productor del pipeline (`raw-items`, en `services/ingestion_service.py`/`routes/raw_items.py`) todavía no inyecta headers de tracing, así que el primer span real nace en `nlp_consumer` (root span), no conectado al trace de la request HTTP que originó la ingesta — pendiente para una ronda futura; (2) sigue sin haber un collector real desplegado (Jaeger/Tempo), eso requiere tocar `docker-compose.yml` con confirmación explícita del usuario.
 
+---
+
+## 21. Testing de Frontend — `useDelitoStore`/`useStore`/`importToCop` al 90-100% — PW-T01 (2026-12-14, ronda 6)
+
+Sexta ronda del ítem `PW-T01`. Cierra los 3 últimos archivos en 0% de cobertura fuera de los componentes/páginas grandes de COP (ya documentados como pendientes en la sección 18): `useDelitoStore.ts`, `useStore.ts` e `importToCop.ts`.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/src/store/useDelitoStore.test.ts` | Test nuevo | 29 tests: las 6 acciones `fetch*` (éxito/no-ok/error de red) y las 5 acciones `set*` en cascada (`setYear`/`setCrimeType`/`setDepartment`/`setProvince`/`setDistrict`), verificando limpieza de campos dependientes, refetch correctos y construcción de `URLSearchParams`. Este store llama `fetch` crudo + `authHeaders()` directamente, no un `*.service.ts` — se mockeó `fetch` global en vez de un servicio | Store sin cobertura | PW-T01 | 29 pass | OK | Eliminar archivo |
+| `frontend/src/store/useStore.test.ts` | Test nuevo | 31 tests: las 8 acciones `fetch*` (incluye `fetchEvents` con construcción completa de query params — `TYPE_MAP`/`RISK_MAP`, regiones, distritos, rango de tiempo, búsqueda), `fetchAlerts`, `fetchAll`, y las acciones síncronas (`toggleFilterRegion`/`toggleFilterDistrict`/`setFilterType`/`setFilterRisk`/`setTimeRange`/`setSearchQuery`/`incrementNotifications`). Mockea `utils/api` completo y `useAuthStore` (`token: null`) para que `connectWebSocket()` interno corte temprano sin abrir un WebSocket real | Store sin cobertura, el más grande de los 3 (293 líneas) | PW-T01 | 31 pass | OK | Eliminar archivo |
+| `frontend/src/services/importToCop.test.ts` | Test nuevo | 3 tests: defaults aplicados con campos mínimos, campos opcionales pasados tal cual, y manejo del `catch` que devuelve `false` sin propagar la excepción cuando `createIncident` rechaza. Mockea el store hermano `useCopStore` | Servicio sin cobertura | PW-T01 | 3 pass | OK | Eliminar archivo |
+
+**Resultado de verificación (2026-12-14):**
+- `npm run test` → **20 archivos de test, 224 tests, todos pasando** (antes: 17 archivos, 161 tests).
+- `npm run test:coverage` → `useDelitoStore.ts` 100% statements/100% funcs/87.10% branch; `useStore.ts` 90.15% statements/87.10% funcs/70.83% branch (lo no cubierto es `connectWebSocket()` interno: parseo de mensajes WS y reconexión, deliberadamente no ejercitado para no abrir un WebSocket real en el test); `importToCop.ts` 100%/100%/100%. Cobertura global de `frontend/src/`: statements 17.15%→**25.05%**, branches 8.95%→**14.26%**, funciones 16.88%→**21.39%**, líneas 17.8%→**25.81%**.
+- `npm run lint` → mismos 26 errores/15 warnings preexistentes (ninguno en los 3 archivos nuevos; el único error en código de producción tocado — `importToCop.ts:22` `any` — ya existía antes, no se modificó esa línea).
+- `npx tsc -b` → 0 errores.
+
+**Estado de PW-T01:** se mantiene **"En progreso"** (25.05% real, sigue debajo del 40% del criterio de éxito). Con esta ronda ya no queda ningún store o servicio de los existentes en 0% de cobertura — la masa pendiente para llegar al 40% es exclusivamente de componentes/páginas grandes (`CopMap.tsx` y capas de mapa, paneles grandes de `components/cop/`, casi todas las páginas de `components/pages/`/`src/pages/`), ya detallada en la sección 16.
+
+---
+
+## 22. Bootstrap de Playwright E2E — PW-T02 (2026-12-14, ronda 6)
+
+Bootstrap inicial del ítem `PW-T02` (Tests E2E), cuya dependencia (`PW-T01` con framework instalado) está satisfecha desde hace varias rondas. Alcance deliberadamente acotado a esta ronda: instalar, configurar mínimamente, y un flujo de prueba de concepto real (login) con la red mockeada — no la suite completa de flujos críticos (dashboard/eventos/alertas/SITREP) que describe el ítem, eso queda para rondas futuras.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/package.json`, `package-lock.json` | Dependencia | `@playwright/test` como devDependency; scripts `test:e2e`/`test:e2e:ui` | Framework E2E pedido por PW-T02 | PW-T02 | — | OK | `npm uninstall @playwright/test` + quitar scripts |
+| `frontend/playwright.config.ts` | Config nueva | `testDir: "./e2e"`, proyecto único Chromium, `webServer` que corre `npm run build && npm run preview -- --port 4173 --strictPort` (bundle propio por corrida, no depende de un `dist/` dejado por otro job), `baseURL: http://localhost:4173` | Config mínima para correr E2E contra un build real del frontend, sin backend real | PW-T02 | — | OK | Eliminar archivo |
+| `frontend/e2e/login.spec.ts` | Test nuevo | 2 tests: login exitoso (mock `POST **/api/auth/login` + `GET **/api/auth/check`, confirma navegación fuera de `/login`) y login fallido (mock de error, confirma mensaje de error y permanencia en `/login`). Hallazgo documentado en el spec: la app no tiene una ruta `/login` real en React Router (`ProtectedRoute.tsx` renderiza `LoginPage` directamente mientras la sesión no sea válida); el "sale de /login" se confirma por el montaje de `<Routes>` y su catch-all redirigiendo a `/mapadelito` tras login exitoso — no es un bug introducido, es cómo ya funciona la app | Flujo crítico más simple como prueba de concepto de la configuración E2E | PW-T02 | 2 pass | OK | Eliminar archivo |
+| `frontend/.gitignore` | Config | Agrega `playwright-report/`, `test-results/`, `e2e/.auth/`, `blob-report/` | Artefactos de Playwright no deben trackearse | PW-T02 | — | OK | Quitar las 4 líneas |
+| `.github/workflows/ci.yml` | CI | Nuevo job `frontend-e2e` (`continue-on-error: true`, mismo patrón que `pip-audit`/`npm audit`/`backend-migration-test`): instala Chromium, corre `npm run test:e2e`, sube `playwright-report/` como artifact con `if: always()` | Integrar el E2E a CI sin bloquear el pipeline hasta que la suite crezca y se estabilice | PW-T02 | — | OK | Quitar el job `frontend-e2e` |
+| `frontend/vitest.config.ts` | Fix de regresión | Se agrega `test.exclude: ["**/node_modules/**", "**/dist/**", "e2e/**"]` | **Corrección aplicada por el orquestador, no por el subagente**: sin esto, Vitest también intentaba recolectar `e2e/login.spec.ts` con su propio runner (coincide con el glob por defecto de Vitest para `*.spec.ts`) y fallaba con `Error: Playwright Test did not expect test.describe() to be called here` — detectado en la verificación consolidada de esta ronda, no por el subagente de PW-T02 | PW-T02 | Ver "Resultado de verificación" | OK | Quitar la línea `exclude` agregada |
+
+**Resultado de verificación (2026-12-14):**
+- `npm run test:e2e` → **2 passed (5.7s)**.
+- `npm run test` (Vitest) → tras el fix de `vitest.config.ts`: **20 archivos, 224 tests, todos pasando** (antes del fix, Vitest reportaba "1 failed | 20 passed" por intentar correr `e2e/login.spec.ts` con su propio runner).
+- `npm run lint` → mismos 26 errores/15 warnings preexistentes.
+- `npx tsc -b` → 0 errores (`e2e/` y `playwright.config.ts` quedan fuera del build de TS del proyecto principal sin exclusión explícita, porque `tsconfig.app.json` ya solo incluye `src`).
+
+**Estado de PW-T02:** pasa de "Abierto" a **"En progreso"**. Falta, para avanzar más: cobertura de los flujos críticos reales (dashboard/COP, eventos, alertas, SITREP, recursos/tareas), persistencia de sesión autenticada entre tests (`storageState`) para no repetir el mock de login en cada spec, considerar un job adicional contra un backend real (staging) para detectar drift de contrato de API, y evaluar pasar el job de CI a bloqueante una vez que la suite crezca y se estabilice.
+
+---
+
+## 23. Instrumentación del primer productor del pipeline — cierra el último gap de contexto de PW-O01 (2026-12-14, ronda 6)
+
+Cierra el gap explícito señalado al final de la sección 20: "el primer productor del pipeline (`raw-items`) todavía no inyecta headers de tracing, así que el trace real no arranca desde la request HTTP que originó la ingesta".
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `backend/app/routes/raw_items.py` | Instrumentación | En `ingest_stream()`, antes de cada `produce("raw_items", item)` se llama `inject_trace_context_as_kafka_headers()` (reusa el span activo de la request HTTP, auto-instrumentado por `FastAPIInstrumentor` vía `setup_tracing()`, sin abrir un span manual nuevo) y se pasan los headers a `produce(..., headers=...)` | El endpoint HTTP es la entrada real de ese flujo de ingesta; el span de FastAPI ya existe, solo faltaba propagarlo a Kafka | PW-O01 | Ver tests | OK | Quitar la llamada a `inject_trace_context_as_kafka_headers` y el parámetro `headers` |
+| `backend/app/services/ingestion_service.py` | Instrumentación | En `ingest_real_to_kafka()`, cada iteración del loop `for item in filtered:` se envuelve con `start_span("pipeline.ingestion.process_item", **{"pipeline.trace_id": ..., "pipeline.stage": "ingestion", ...})` (mismo patrón que los 3 consumers), inyectando los headers del span recién abierto en `produce(..., headers=...)`. Como `start_span()` sin `parent_context` usa el contexto activo, cuando esta función corre dentro del endpoint HTTP `POST /raw-items/ingest-real` el span queda como hijo real de esa request; cuando corre desde el scheduler (sin request HTTP), queda como su propio root span | Esta función la invoca tanto el scheduler como un endpoint HTTP — necesitaba su propio span real en ambos casos | PW-O01 | Ver tests | OK | Quitar el `with start_span(...)` y la inyección de headers |
+| `backend/tests/core/test_tracing.py` | Test nuevo | `test_inject_trace_context_captures_active_span_as_headers`: abre un span real con `start_span()`, llama `inject_trace_context_as_kafka_headers()` dentro de ese `with`, y confirma que el header `traceparent` devuelto contiene el `trace_id`/`span_id` exactos del span capturado por un `InMemorySpanExporter` | Confirmar que la inyección captura de verdad el span activo de una request, sin necesitar Kafka/collector corriendo | PW-O01 | 1 pass (11 total en el archivo) | OK | Eliminar el test |
+
+**Resultado de verificación (2026-12-14):**
+- `pytest tests/core/test_tracing.py -v` → **11 passed** (10 preexistentes + 1 nuevo).
+- `pytest -m "service or core"` → 14 passed, 2 failed (mismos 2 fallos preexistentes por `sentence_transformers` ausente).
+- `ruff check app/routes/raw_items.py app/services/ingestion_service.py app/core/tracing.py` → 18 errores, **idénticos antes y después** (confirmado con `git stash`/`git stash pop`) — ninguno nuevo.
+
+**Estado de PW-O01:** se mantiene **"En progreso"** (no se cierra: sigue sin desplegarse un collector real). Pero a nivel de código, la propagación de contexto distribuido queda ahora completa de extremo a extremo: request HTTP (`POST /raw-items/ingest-stream` o `/ingest-real`) → productor `raw_items` (headers inyectados) → `nlp_consumer` → productor `nlp_results` → `event_consumer` → productor del siguiente topic → `risk_consumer`. Un `trace_id` de OTel real puede seguirse desde la request HTTP original hasta el resultado del risk engine, con `pipeline_trace_id` como atributo humano-legible en paralelo. Lo único que falta para el criterio de éxito completo es desplegar un collector OTLP/Jaeger real para visualizarlo — eso sigue requiriendo tocar `docker-compose.yml` con confirmación explícita del usuario.
+
