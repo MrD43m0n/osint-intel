@@ -1,6 +1,7 @@
 import logging
 import time
 from app.services.nlp_service import analyze
+from app.services.classifier_trainer import classify
 from app.core.kafka_producer import produce
 from app.core.kafka_consumer import get_consumer
 from app.core.kafka_config import TOPICS
@@ -45,6 +46,17 @@ def run_nlp_consumer():
                         text = f"{raw_item['title']} {raw_item['content']}"
                         nlp_result = analyze(text, title=raw_item['title'])
 
+                        ml_category = None
+                        ml_confidence = None
+                        ml_method = None
+                        try:
+                            ml_result = classify(text)
+                            ml_category = ml_result.get("category")
+                            ml_confidence = ml_result.get("confidence")
+                            ml_method = ml_result.get("method")
+                        except Exception as ml_e:
+                            logger.error("ML classifier error: %s", ml_e)
+
                         enriched = {
                             "raw_item_id": raw_item.get("id"),
                             "title": raw_item["title"],
@@ -59,6 +71,9 @@ def run_nlp_consumer():
                             "location": nlp_result.get("location"),
                             "region": nlp_result.get("region"),
                             "district": nlp_result.get("district"),
+                            "ml_category": ml_category,
+                            "ml_confidence": ml_confidence,
+                            "ml_method": ml_method,
                             "pipeline_trace_id": raw_item.get("pipeline_trace_id"),
                         }
 
@@ -67,6 +82,7 @@ def run_nlp_consumer():
                         metrics.record_pipeline("nlp", success=True)
                         if span is not None:
                             span.set_attribute("nlp.event_type", nlp_result["event_type"] or "")
+                            span.set_attribute("nlp.ml_category", ml_category or "")
                     except Exception as inner_e:
                         logger.error("NLP processing error: %s", inner_e)
                         metrics.record_pipeline("nlp", success=False)

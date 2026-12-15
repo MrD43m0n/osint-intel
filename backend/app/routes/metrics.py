@@ -6,7 +6,14 @@ from app.core.metrics import metrics
 router = APIRouter(tags=["Metrics"])
 
 
-@router.get("/metrics")
+@router.get(
+    "/metrics",
+    summary="Exponer métricas en formato Prometheus",
+    description="""Exposición de métricas en formato Prometheus (text exposition format).
+
+Endpoint pensado para scraping por Prometheus: sin autenticación JWT y excluido del rate limiting
+agresivo (ver `app.core.rate_limiter.rate_limit_middleware`).""",
+)
 def prometheus_metrics() -> Response:
     """Exposición de métricas en formato Prometheus (text exposition format).
 

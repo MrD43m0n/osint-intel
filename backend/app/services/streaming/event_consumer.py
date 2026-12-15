@@ -60,6 +60,10 @@ def run_event_consumer():
 
                         if span is not None:
                             span.set_attribute("event.id", event.id)
+                            if nlp_data.get("ml_category") is not None:
+                                span.set_attribute("nlp.ml_category", nlp_data["ml_category"])
+                            if nlp_data.get("ml_confidence") is not None:
+                                span.set_attribute("nlp.ml_confidence", nlp_data["ml_confidence"])
 
                         event_payload = {
                             "event_id": event.id,

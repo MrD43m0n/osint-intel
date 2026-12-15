@@ -69,7 +69,15 @@ def _check_pool() -> dict:
         return {"status": "error", "detail": str(e)}
 
 
-@router.get("/health")
+@router.get(
+    "/health",
+    summary="Chequeo de salud detallado (DB, Redis, Kafka, connection pool)",
+    description="""Ejecuta en paralelo (hilos) un chequeo de PostgreSQL, Redis, Kafka y del pool de
+conexiones de SQLAlchemy, con timeout de 5s por chequeo.
+
+No requiere autenticación. Siempre responde HTTP 200; el estado de salud real va en el body
+(`status: "ok"` si todos los servicios están `ok`, `status: "degraded"` si alguno falla).""",
+)
 def health():
     start = time()
     checks = {
@@ -97,12 +105,27 @@ def health():
     }
 
 
-@router.get("/health/live")
+@router.get(
+    "/health/live",
+    summary="Liveness probe",
+    description="""Chequeo mínimo de "el proceso está vivo", sin verificar dependencias externas.
+
+No requiere autenticación. Pensado para el `livenessProbe` de Kubernetes/Docker: siempre responde
+HTTP 200 mientras el proceso de FastAPI esté corriendo.""",
+)
 def health_live():
     return {"status": "alive"}
 
 
-@router.get("/health/ready")
+@router.get(
+    "/health/ready",
+    summary="Readiness probe (DB + Redis)",
+    description="""Chequeo de "está listo para recibir tráfico": verifica PostgreSQL y Redis
+(no verifica Kafka).
+
+No requiere autenticación. Pensado para el `readinessProbe` de Kubernetes/Docker. Siempre responde
+HTTP 200; el estado real va en el body (`status: "ready"` o `"not_ready"`).""",
+)
 def health_ready():
     db = _check_db()
     redis = _check_redis()

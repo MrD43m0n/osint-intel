@@ -16,7 +16,18 @@ from app.utils.content_hash import compute_content_hash
 router = APIRouter(prefix="/raw-items", tags=["Raw Items"], dependencies=[Depends(get_current_user)])
 
 
-@router.post("/ingest-demo", response_model=dict)
+@router.post(
+    "/ingest-demo",
+    response_model=dict,
+    summary="Generar e ingerir ítems demo sincrónicamente (sin Kafka)",
+    description="""Genera 10 ítems sintéticos, los guarda como `raw_items` y los procesa de forma
+síncrona (NLP + extracción de eventos) en la misma request, sin pasar por Kafka.
+
+Pensado para pruebas/demos del pipeline sin infraestructura de streaming. Requiere autenticación
+(cualquier rol). Rate limit propio: 5 solicitudes / min (clave `ingest-demo`, compartida entre todos
+los usuarios autenticados, ver `app.core.rate_limiter.rate_limiter`).""",
+    responses={429: {"description": "Demasiadas solicitudes a este endpoint (límite: 5/min)"}},
+)
 def ingest_demo(db: Session = Depends(get_db)):
     if not rate_limiter.check("ingest-demo", max_requests=5, window_seconds=60):
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Demasiadas solicitudes")
@@ -58,7 +69,18 @@ def ingest_demo(db: Session = Depends(get_db)):
     }
 
 
-@router.post("/ingest-stream", response_model=dict)
+@router.post(
+    "/ingest-stream",
+    response_model=dict,
+    summary="Generar ítems demo y publicarlos en Kafka (pipeline de streaming)",
+    description="""Genera 10 ítems sintéticos y los publica en el tópico `raw_items` de Kafka para que
+sigan el pipeline normal de streaming (NLP → eventos → correlación → riesgo), propagando el contexto de
+tracing (OpenTelemetry) como headers del mensaje Kafka.
+
+Requiere autenticación (cualquier rol). Rate limit propio: 5 solicitudes / min (clave `ingest-stream`).
+Si Kafka no está disponible, no lanza error: responde con `status="kafka_unavailable"` y `items_sent=0`.""",
+    responses={429: {"description": "Demasiadas solicitudes a este endpoint (límite: 5/min)"}},
+)
 def ingest_stream():
     if not rate_limiter.check("ingest-stream", max_requests=5, window_seconds=60):
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Demasiadas solicitudes")
@@ -82,14 +104,33 @@ def ingest_stream():
     }
 
 
-@router.post("/ingest-real", response_model=dict)
+@router.post(
+    "/ingest-real",
+    response_model=dict,
+    summary="Disparar la ingesta real de fuentes OSINT hacia Kafka",
+    description="""Dispara la ingesta de fuentes OSINT reales (scrapers/APIs configurados en
+`ingestion_service.ingest_real_to_kafka`) y publica los ítems resultantes en Kafka.
+
+Requiere autenticación (cualquier rol). Rate limit propio: 2 solicitudes / min (clave `ingest-real`),
+más restrictivo que los endpoints demo por el costo de golpear fuentes externas reales.""",
+    responses={429: {"description": "Demasiadas solicitudes a este endpoint (límite: 2/min)"}},
+)
 def ingest_real():
     if not rate_limiter.check("ingest-real", max_requests=2, window_seconds=60):
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Demasiadas solicitudes")
     return ingest_real_to_kafka()
 
 
-@router.get("/alerts/realtime", response_model=dict)
+@router.get(
+    "/alerts/realtime",
+    response_model=dict,
+    summary="Consumir alertas en tiempo real generadas por el pipeline",
+    description="""Extrae (pop, destructivo) hasta 20 alertas pendientes acumuladas en Redis por el
+pipeline de streaming (producidas por el motor de riesgo/correlación en vivo).
+
+Requiere autenticación (cualquier rol). Cada llamada consume las alertas devueltas: no quedan
+disponibles para una siguiente lectura.""",
+)
 def get_realtime_alerts():
     alerts = cache.pop_alerts(count=20)
     return {
@@ -98,7 +139,16 @@ def get_realtime_alerts():
     }
 
 
-@router.get("/events/{event_id}/risk", response_model=dict)
+@router.get(
+    "/events/{event_id}/risk",
+    response_model=dict,
+    summary="Consultar el estado y riesgo cacheados de un evento",
+    description="""Devuelve el estado de pipeline (`state`) y el score de riesgo (`risk`) cacheados en
+Redis para un evento, calculados por el motor de riesgo en vivo (`risk_engine`).
+
+Requiere autenticación (cualquier rol). No valida que `event_id` exista: si no hay datos en caché,
+`state` y `risk` se devuelven como `null`/vacío sin lanzar error.""",
+)
 def get_event_risk(event_id: int):
     state = cache.get_event_state(event_id)
     risk = cache.get_risk_score(event_id)

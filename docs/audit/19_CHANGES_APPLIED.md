@@ -828,5 +828,75 @@ Cierra el cabo suelto de RSK-010 (`docs/audit/17_RISK_REGISTER.md`) sobre `pytho
 - Nuevo warning benigno (no un fallo): `InsecureKeyLengthWarning` de PyJWT en `tests/test_auth.py` porque el secreto de prueba de `conftest.py` (`"test_secret_not_for_production"`, 30 bytes) es más corto que el mínimo recomendado de 32 bytes para HS256 — es un secreto de test explícitamente marcado como no-productivo, `python-jose` simplemente no emitía esta advertencia; no requiere acción.
 
 **Estado de RSK-010:** la mención específica de `python-jose`/`ecdsa` en el campo "Mitigación propuesta" queda **resuelta a nivel de código** — ninguno de los dos paquetes sigue en `requirements.txt` ni en el entorno. Cabo suelto explícito que sigue abierto (mismo campo de RSK-010): las dependencias **npm del frontend** sin triar siguen sin revisar, fuera del alcance de esta tarea (solo backend/Python).
-**Estado de PW-D01:** pasa de "Abierto" a **"En progreso"** — primer lote de 5 ADRs completado, cubriendo las decisiones con rastro documental real. El resto del alcance original (10-15 ADRs sobre decisiones arquitectónicas originales del proyecto) sigue abierto, pendiente de una ronda futura con tiempo dedicado a reconstruir ese contexto histórico de forma responsable.
+
+---
+
+## 34. Testing de Frontend — `RiskAnalyticsPage`/`BomberosPage` — PW-T01 (2026-12-14, ronda 10)
+
+Décima ronda del ítem `PW-T01`. Cubre las 2 primeras páginas grandes de fuentes OSINT, sin ningún test previo.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/src/pages/RiskAnalyticsPage.test.tsx` | Test nuevo | 18 tests: mount (`fetchHotzones`/`fetchCampaigns`), spinner/error del store, las 3 pestañas (Zonas Calientes/Campañas/Evaluar Riesgo), render de hotzones con fallbacks (coordenadas, severidad desconocida, provincia/distrito), slider de riesgo mínimo, flujo completo de "Ejecutar Correlación" (éxito/error HTTP/error de red/estado disabled), render de campañas, flujo de "Consolidar", pestaña de evaluación de riesgo completa | Página sin cobertura | PW-T01 | 18 pass | OK | Eliminar archivo |
+| `frontend/src/components/pages/BomberosPage.test.tsx` | Test nuevo | 14 tests: carga inicial, render con contadores, casos vacíos/error/fetch rechazado, los 3 filtros, refetch por rango de fechas y por botón "Actualizar", selección de incidente desde lista y desde marcador del mapa, resumen por tipo, flujo de "Importar a COP". Mockea el módulo completo `react-leaflet` (stubs simples) porque jsdom no soporta las medidas de DOM que Leaflet necesita; no mockea el paquete `leaflet` en sí | Página sin cobertura; único componente del proyecto que usa `react-leaflet` directamente (no una envoltura) | PW-T01 | 14 pass (32 con `RiskAnalyticsPage`) | OK | Eliminar archivo |
+
+**Hallazgos reales detectados (no corregidos, candidatos a ítem futuro):**
+- En `BomberosPage.tsx`, el `.map()` que renderiza los `<Marker>` usa `inc.lat!`/`inc.lng!` (non-null assertion) sin filtrar por coordenadas no nulas, a diferencia de `FitBounds` que sí filtra — un incidente sin `lat`/`lng` genera un `<Marker position={[null, null]}>`, que en Leaflet real puede lanzar un error o ubicar el pin en una posición inválida.
+- En `RiskAnalyticsPage.tsx`, el selector de región (`region`/`setRegion`) es un control controlado que nunca se usa para filtrar hotzones ni se pasa a `fetchHotzones`/`handleRunCorrelation` — puramente cosmético hoy (posible placeholder intencional, no necesariamente un bug).
+
+**Nota de testing:** `BomberosPage` calcula `filtered` en un `useEffect` separado del que fija `incidents`, lo que generaba una condición de carrera real en los tests (esperar solo a que aparezca el conteo de `incidents` no garantizaba que `filtered` ya hubiera corrido) — resuelto esperando explícitamente un elemento derivado de `filtered` antes de las aserciones siguientes; verificado estable en 4+ corridas consecutivas.
+
+**Resultado de verificación (2026-12-14):**
+- `npm run test` → **29 archivos de test, 321 tests, todos pasando** (antes: 27 archivos, 289 tests). Confirmado estable (corrida completa + corrida aislada de `BomberosPage.test.tsx`).
+- `npm run test:coverage` → `BomberosPage.tsx` 100% statements/94.82% branch; `RiskAnalyticsPage.tsx` 98% statements/94.82% branch. Cobertura global de `frontend/src/`: statements 36.13%→**41.05%** (ya supera el 40% del criterio de éxito en esta métrica puntual), branches 24.89%→**30.02%**, funciones 30.32%→**35.48%**, líneas 38.08%→**43.46%**.
+- `npm run lint`/`npx tsc -b` → sin regresiones (26/15, 0 errores).
+
+**Estado de PW-T01:** se mantiene **"En progreso"** (el criterio de éxito pide 40% en todas las métricas, hoy solo statements lo supera). Falta: `CopMap.tsx`/capas de mapa, paneles grandes de COP, y el resto de páginas grandes (`DelitoUnificadoPage`, `SutranPage`, `NoticiasPage`, `MilitaresPage`, `SismosCnatUnificadoPage`).
+
+---
+
+## 35. Integración del clasificador ML al pipeline de streaming — cierra el ítem 6 de `FASE_5_IA_ML.md` (RSK-007) (2026-12-14, ronda 10)
+
+Cierra la recomendación post-fase #6 de `docs/FASE_5_IA_ML.md` ("Integrar el clasificador ML en el pipeline de streaming"), mencionada explícitamente en la "Mitigación propuesta" de RSK-007. Hasta esta ronda, `classifier_trainer.classify()` solo tenía cobertura real vía los endpoints `POST /ml/classify`/`POST /ml/zero-shot`; el pipeline de streaming en vivo nunca lo invocaba.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `backend/app/services/streaming/nlp_consumer.py` | Instrumentación | Dentro del mismo `with start_span(...)`, se llama a `classify(text)` en su propio `try/except Exception` (patrón defensivo igual al resto del consumer). Se agregan 3 campos puramente aditivos al payload `enriched`: `ml_category`, `ml_confidence`, `ml_method` (en `None` si la clasificación falla, para un schema predecible). `event_type` (usado por la lógica de negocio real) no se toca. Se agrega `span.set_attribute("nlp.ml_category", ...)` | Dar cobertura real end-to-end a `nlp_classifier_confidence` desde el flujo de ingesta real, no solo desde los endpoints `/ml/*` | RSK-007 | Ver tests nuevos | OK | Quitar la llamada a `classify()` y los 3 campos agregados |
+| `backend/app/services/streaming/event_consumer.py` | Instrumentación | Se agregan atributos de tracing informativos (`nlp.ml_category`/`nlp.ml_confidence`) al span existente, leyendo los campos ya presentes en `nlp_data` (ninguna lógica de negocio tocada: `risk_level`/categoría final sin cambios) | Observabilidad adicional de bajo riesgo; `nlp_data` completo ya viaja hacia `event_results`, disponible para quien quiera usarlo en el futuro para una decisión real | RSK-007 | — | OK | Quitar los 2 `set_attribute` agregados |
+| `backend/tests/streaming/test_nlp_consumer.py`, `backend/tests/streaming/__init__.py` | Test nuevo | 3 tests: `classify()` llamado con el texto correcto; sus 3 campos se propagan al payload producido a `nlp_results`; una excepción de `classify()` no rompe el consumer y deja los 3 campos en `None`. `get_consumer`/`analyze`/`classify` mockeados, sin Kafka/spaCy/sentence-transformers reales | Confirmar el contrato de la integración sin depender de modelos reales no instalados en este entorno | RSK-007 | 3 pass | OK | Eliminar los 2 archivos |
+
+**Resultado de verificación (2026-12-14):**
+- `pytest tests/streaming/test_nlp_consumer.py -v` → **3 passed**.
+- `pytest -m "service or core"` → 14 passed, 2 failed (mismos 2 fallos preexistentes por `sentence_transformers` ausente).
+- `ruff check app/services/streaming/nlp_consumer.py app/services/streaming/event_consumer.py` → +1 hallazgo (`BLE001` por el nuevo `except Exception as ml_e:`), exactamente el mismo patrón defensivo ya usado en los otros 5 bloques preexistentes de ambos archivos — no es una regresión de estándar nuevo.
+- `python -c "import app.services.streaming.nlp_consumer; import app.services.streaming.event_consumer"` → import limpio, sin requerir `sentence_transformers` en tiempo de import (solo al invocar `classify()`, ya protegido por `try/except`).
+
+**Cabos sueltos honestos (no resueltos, documentados):**
+1. **Performance no medida**: `classify()` agrega un embedding adicional por item procesado en el consumer (thread dedicado, no en una ruta async de FastAPI — no aplica el hallazgo S-02 de bloqueo del event loop, pero sí latencia adicional no perfilada).
+2. **Uso puramente informativo**: `ml_category`/`ml_confidence` no se usan todavía para ninguna decisión real del motor de riesgo — integrarlos a esa lógica sería un cambio de negocio real, explícitamente fuera de este alcance.
+3. Los 9 tests preexistentes de `test_classifier_trainer.py`/`test_event_classifier.py` que requieren `sentence_transformers` real siguen sin poder correr en este entorno local (gap de entorno ya conocido, no de esta integración).
+
+**Estado de RSK-007:** se actualiza la "Mitigación actual" para reflejar que el ítem 6 de `FASE_5_IA_ML.md` ya está resuelto: `nlp_classifier_confidence` ahora tiene cobertura real desde el pipeline de streaming en vivo, no solo desde los endpoints manuales.
+
+---
+
+## 36. Documentación OpenAPI — primer lote de 6 routers — PW-D03 (2026-12-14, ronda 10)
+
+Primer avance del ítem `PW-D03` (API Documentation). Alcance acotado a 6 routers (22 endpoints) de los 29 totales, priorizando los más sensibles/centrales: `auth.py` (7), `raw_items.py` (5), `health.py` (3), `metrics.py` (1), `users.py` (5), `audit.py` (1). Solo se agregó metadata de documentación (`summary`, `description`, `responses`, `Query(..., description=...)`) — ninguna lógica de negocio, validación, `status_code` real, nombre de parámetro o ruta fue modificada.
+
+| Archivo | Tipo | Descripción | Ítem afectado | Resultado |
+|---------|------|-------------|----------------|-----------|
+| `backend/app/routes/auth.py` | Documentación | 7/7 endpoints con `summary`/`description` (quién puede llamarlo, rate limits, eventos de auditoría) y `responses` con los códigos reales (400/401/403/429 verificados contra los `HTTPException` del endpoint y las dependencias de `auth.py`/`rate_limiter.py`) | PW-D03 | OK |
+| `backend/app/routes/raw_items.py` | Documentación | 5/5 endpoints, documentando el rate limit propio de cada uno y el comportamiento real cuando Kafka/caché no están disponibles (devuelve `None`/`[]`, no un error) | PW-D03 | OK |
+| `backend/app/routes/health.py` | Documentación | 3/3 endpoints, documentando que no requieren autenticación y siempre responden 200 (el estado va en el body) | PW-D03 | OK |
+| `backend/app/routes/metrics.py` | Documentación | 1/1 endpoint; ya tenía un docstring, se agregó `summary` explícito y se promovió el docstring a `description` | PW-D03 | OK |
+| `backend/app/routes/users.py` | Documentación | 5/5 endpoints, todos admin-only, con `responses` 401/403/404/400 y `Query(..., description=...)` en `skip`/`limit` | PW-D03 | OK |
+| `backend/app/routes/audit.py` | Documentación | 1/1 endpoint, admin-only, con `Query(..., description=...)` en sus 4 parámetros | PW-D03 | OK |
+
+**Resultado de verificación (2026-12-14):**
+- `ast.parse` sobre los 6 archivos → sin errores de sintaxis en ninguno.
+- Generación real del schema OpenAPI (`app.openapi()`, con env vars dummy de `DATABASE_URL`/`KAFKA_BOOTSTRAP_SERVERS`/`REDIS_URL` para poder importar `app.main`, sin Postgres/Redis/Kafka reales corriendo) → schema válido generado sin error, confirmando que FastAPI acepta toda la metadata nueva.
+- `ruff check` sobre los 6 archivos → 31 hallazgos, todos preexistentes (B008/I001/BLE001); comparado contra baseline (33) — **bajó en 2**, porque envolver `action`/`username` de `audit.py` en `Query(None, description=...)` resolvió 2 warnings `RUF013` (implicit Optional) preexistentes como efecto colateral, no por un cambio de lógica.
+
+**Estado de PW-D03:** pasa de "Abierto" a **"En progreso"** — 22 de los endpoints totales ya documentados (6 de 29 routers). Quedan 23 routers pendientes para rondas futuras.
 

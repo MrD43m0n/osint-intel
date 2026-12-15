@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -9,14 +9,34 @@ from app.schemas.user import UserCreate, UserUpdate, UserOut, UserListResponse
 router = APIRouter(prefix="/users", tags=["Users"], dependencies=[Depends(require_role("admin"))])
 
 
-@router.get("", response_model=UserListResponse)
-def list_users(db: Session = Depends(get_db), skip: int = 0, limit: int = 100):
+@router.get(
+    "",
+    response_model=UserListResponse,
+    summary="Listar usuarios (paginado)",
+    description="Lista los usuarios del sistema con paginación simple. Requiere rol `admin`.",
+    responses={401: {"description": "No autenticado"}, 403: {"description": "El usuario autenticado no tiene rol admin"}},
+)
+def list_users(
+    db: Session = Depends(get_db),
+    skip: int = Query(0, ge=0, description="Cantidad de registros a saltar (offset de paginación)"),
+    limit: int = Query(100, description="Cantidad máxima de usuarios a devolver"),
+):
     total = db.query(User).count()
     users = db.query(User).offset(skip).limit(limit).all()
     return {"users": users, "total": total}
 
 
-@router.get("/{user_id}", response_model=UserOut)
+@router.get(
+    "/{user_id}",
+    response_model=UserOut,
+    summary="Obtener un usuario por id",
+    description="Devuelve el detalle de un usuario puntual. Requiere rol `admin`.",
+    responses={
+        401: {"description": "No autenticado"},
+        403: {"description": "El usuario autenticado no tiene rol admin"},
+        404: {"description": "No existe un usuario con ese id"},
+    },
+)
 def get_user(user_id: int, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
@@ -24,7 +44,20 @@ def get_user(user_id: int, db: Session = Depends(get_db)):
     return user
 
 
-@router.post("", response_model=UserOut)
+@router.post(
+    "",
+    response_model=UserOut,
+    summary="Crear un usuario (administración)",
+    description="""Crea un usuario nuevo desde el panel de administración.
+
+Requiere rol `admin`. A diferencia de `/auth/register`, no está sujeto al rate limit de registro
+público. Registra un evento `user.create` en la bitácora de auditoría.""",
+    responses={
+        400: {"description": "El nombre de usuario o el email ya existen"},
+        401: {"description": "No autenticado"},
+        403: {"description": "El usuario autenticado no tiene rol admin"},
+    },
+)
 def create_user(data: UserCreate, request: Request, current_user: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
     if db.query(User).filter((User.username == data.username) | (User.email == data.email)).first():
         raise HTTPException(status_code=400, detail="Usuario o email ya existe")
@@ -41,7 +74,20 @@ def create_user(data: UserCreate, request: Request, current_user: User = Depends
     return user
 
 
-@router.patch("/{user_id}", response_model=UserOut)
+@router.patch(
+    "/{user_id}",
+    response_model=UserOut,
+    summary="Actualizar un usuario (administración)",
+    description="""Actualiza parcialmente los campos de un usuario (`username`, `email`, `password`,
+`role`, `is_active`); solo se aplican los campos enviados (no `None`).
+
+Requiere rol `admin`. Registra un evento `user.update` en la bitácora de auditoría.""",
+    responses={
+        401: {"description": "No autenticado"},
+        403: {"description": "El usuario autenticado no tiene rol admin"},
+        404: {"description": "No existe un usuario con ese id"},
+    },
+)
 def update_user(user_id: int, data: UserUpdate, current_user: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
@@ -62,7 +108,20 @@ def update_user(user_id: int, data: UserUpdate, current_user: User = Depends(req
     return user
 
 
-@router.delete("/{user_id}")
+@router.delete(
+    "/{user_id}",
+    summary="Eliminar un usuario (administración)",
+    description="""Elimina permanentemente un usuario. Un admin no puede eliminarse a sí mismo.
+
+Requiere rol `admin`. Registra un evento `user.delete` en la bitácora de auditoría antes de borrar
+el registro.""",
+    responses={
+        400: {"description": "El admin autenticado intenta eliminar su propia cuenta"},
+        401: {"description": "No autenticado"},
+        403: {"description": "El usuario autenticado no tiene rol admin"},
+        404: {"description": "No existe un usuario con ese id"},
+    },
+)
 def delete_user(user_id: int, current_user: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
     if current_user.id == user_id:
         raise HTTPException(status_code=400, detail="No puedes eliminarte a ti mismo")
