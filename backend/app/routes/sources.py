@@ -11,7 +11,18 @@ router = APIRouter(prefix="/sources", tags=["Sources"], dependencies=[Depends(ge
 
 
 @cached(ttl=60)
-@router.get("")
+@router.get(
+    "",
+    summary="Top 20 fuentes de ingesta por volumen de items",
+    description="""Agrupa los `raw_items` ingeridos por nombre de fuente (`source`, recortado con
+`trim`) y devuelve las 20 fuentes con más items, ordenadas de mayor a menor. El campo `trend`
+siempre se devuelve en 0 (no hay cálculo de tendencia implementado todavía). Si no hay ningún
+item en base de datos, devuelve una lista fija de fuentes de ejemplo con conteo 0 en vez de una
+lista vacía. El resultado se cachea 60 segundos (`@cached(ttl=60)`).
+
+Requiere estar autenticado (dependencia a nivel de router).""",
+    responses={401: {"description": "No autenticado"}},
+)
 def get_sources(db: Session = Depends(get_db)):
     source_counts = (
         db.query(func.trim(RawItem.source), func.count(RawItem.id))
@@ -44,7 +55,17 @@ def get_sources(db: Session = Depends(get_db)):
     return {"sources": sources}
 
 
-@router.get("/{source_name}/items")
+@router.get(
+    "/{source_name}/items",
+    summary="Últimos items ingeridos de una fuente específica",
+    description="""Devuelve hasta 50 `raw_items` de la fuente indicada (comparación exacta tras
+recortar espacios con `trim`), ordenados del más reciente al más antiguo según `collected_at`.
+El contenido de cada item se recorta a 300 caracteres. Si la fuente no existe o no tiene items,
+devuelve `items: []` y `total: 0` (no es un error).
+
+Requiere estar autenticado (dependencia a nivel de router).""",
+    responses={401: {"description": "No autenticado"}},
+)
 def get_source_items(source_name: str, db: Session = Depends(get_db)):
     normalized = source_name.strip()
     items = (

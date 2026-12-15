@@ -27,7 +27,17 @@ COLORS = {
 
 
 @cached(ttl=120)
-@router.get("")
+@router.get(
+    "",
+    summary="Distribución de eventos por tipo",
+    description="""Agrupa todos los eventos almacenados por su campo `type` y devuelve, para cada
+tipo, el conteo total junto con una etiqueta legible en español y un color asociado (tablas
+`LABELS`/`COLORS` de este módulo; un tipo no listado se muestra con su valor crudo y color gris
+por defecto). El resultado se cachea 120 segundos (`@cached(ttl=120)`).
+
+Requiere estar autenticado (dependencia a nivel de router).""",
+    responses={401: {"description": "No autenticado"}},
+)
 def get_event_types(db: Session = Depends(get_db)):
     type_counts = (
         db.query(Event.type, func.count(Event.id))

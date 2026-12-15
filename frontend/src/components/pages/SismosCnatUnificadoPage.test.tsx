@@ -497,13 +497,11 @@ describe("SismosCnatUnificadoPage", () => {
     })
   })
 
-  // Bug conocido (no corregido aquí, solo documentado): `getTsunamiLabel` comprueba
-  // `includes("ALERTA")` antes que `includes("CANCELACI")`. Las evaluaciones reales de CNAT
-  // suelen tener el formato "Cancelación de Alerta de Tsunami", que contiene la subcadena
-  // "ALERTA" y por lo tanto cae en la rama "ALERTA" (naranja) en vez de "Cancelada" (verde).
-  // Este test fija el comportamiento actual (buggy) para que un cambio de clasificación no
-  // pase inadvertido; si se corrige el orden de las condiciones, este test deberá actualizarse.
-  it("[bug conocido] clasifica una evaluación de 'Cancelación de Alerta' como 'ALERTA' en vez de 'Cancelada'", async () => {
+  // `getTsunamiLabel` comprueba `includes("CANCELACI")` antes que `includes("ALERTA")`. Las
+  // evaluaciones reales de CNAT suelen tener el formato "Cancelación de Alerta de Tsunami", que
+  // contiene la subcadena "ALERTA"; el orden correcto evita que caiga en la rama "ALERTA"
+  // (naranja) y la clasifica como "Cancelada" (verde).
+  it("clasifica una evaluación de 'Cancelación de Alerta' como 'Cancelada'", async () => {
     const eventoCancelado = buildEvento({
       id: 3,
       codigo: "CNAT003",
@@ -521,7 +519,7 @@ describe("SismosCnatUnificadoPage", () => {
     await waitFor(() => expect(screen.getByTestId("marker--13--78")).toBeInTheDocument())
 
     const evaluaciones = screen.getByText("Evaluaciones").nextElementSibling as HTMLElement
-    expect(within(evaluaciones).getByText("ALERTA")).toBeInTheDocument()
-    expect(within(evaluaciones).queryByText("Cancelada")).not.toBeInTheDocument()
+    expect(within(evaluaciones).getByText("Cancelada")).toBeInTheDocument()
+    expect(within(evaluaciones).queryByText("ALERTA")).not.toBeInTheDocument()
   })
 })

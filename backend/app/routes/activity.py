@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func, text
 from datetime import timedelta
@@ -12,8 +12,20 @@ from app.models.alert import Alert
 router = APIRouter(prefix="/activity", tags=["Activity"], dependencies=[Depends(get_current_user)])
 
 
-@router.get("")
-def get_activity_data(db: Session = Depends(get_db), hours: int = 24):
+@router.get(
+    "",
+    summary="Serie horaria de eventos y alertas recientes",
+    description="""Devuelve, para cada una de las últimas `hours` horas, el conteo de eventos y
+de alertas creados en esa hora (agrupado con `date_trunc('hour', ...)` sobre `created_at`). Las
+horas sin eventos/alertas aparecen con conteo 0 (no se omiten).
+
+Requiere estar autenticado (dependencia a nivel de router).""",
+    responses={401: {"description": "No autenticado"}},
+)
+def get_activity_data(
+    db: Session = Depends(get_db),
+    hours: int = Query(24, description="Cantidad de horas hacia atrás a incluir en la serie, contando la hora actual"),
+):
     now = utcnow()
     cutoff = now - timedelta(hours=hours)
 

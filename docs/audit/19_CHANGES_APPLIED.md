@@ -1076,6 +1076,68 @@ Cuarto avance del ítem `PW-D03`. Alcance: `ml.py` (3), `ai.py` (2), `admin.py` 
 
 **Hallazgo de seguridad real detectado (no corregido, candidato a ítem futuro de `docs/audit/20_PENDING_WORK.md`/`17_RISK_REGISTER.md`):** en `files.py`, todo el router exige autenticación pero **sin restricción de rol adicional ni de autoría** — cualquier usuario autenticado puede descargar o borrar cualquier archivo subido por otro usuario (`file_service.delete_file`/`get_file_path` no filtran por `uploaded_by_id`). Confirmado leyendo el código real, no inventado; documentado explícitamente en la `description` del endpoint en vez de ocultarlo.
 
+---
+
+## 46. Fix de autorización real en `files.py` — cierra el hallazgo de seguridad de la sección 45 (2026-12-15, ronda 14)
+
+Corrige el hallazgo real documentado al final de la sección 45: cualquier usuario autenticado podía borrar o descargar archivos subidos por otro usuario, sin chequeo de rol ni de autoría.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `backend/app/routes/files.py` | Fix de seguridad | `DELETE /files/{file_id}` ahora exige `current_user` y aplica: `is_owner = db_file.uploaded_by_id is not None and db_file.uploaded_by_id == current_user.id`, `is_admin = current_user.role == "admin"`; si ninguna de las 2 es cierta, `403 Forbidden` antes de borrar (si `uploaded_by_id` es `None` — archivo legado sin autor — se trata como "no autorizado" salvo admin). `GET /files/{file_id}/download` **se deja sin cambios de comportamiento**, por decisión de producto explícita: los archivos de evidencia de un incidente/evento son compartidos por todo el equipo del COP, no solo por quien los subió — restringir la descarga rompería ese flujo legítimo sin ganancia real de seguridad | El borrado es destructivo e irreversible (mayor riesgo); la descarga es un flujo de equipo legítimo que no debía romperse | Hallazgo sección 45 | 7 pass | OK | Quitar el chequeo `is_owner`/`is_admin` y el `403` (reintroduce el bug) |
+| `backend/tests/routes/test_files.py` | Test nuevo | 7 tests: borrado requiere auth (401); el autor puede borrar su propio archivo; un admin puede borrar el archivo de otro usuario; un usuario no-autor no-admin recibe 403 (y `db.delete` no se invoca); un archivo sin autor registrado (`uploaded_by_id=None`) requiere admin; 404 si el archivo no existe; descarga sigue funcionando para cualquier usuario autenticado (test de regresión explícito, verificado byte a byte) | Confirmar el fix y la ausencia de regresión en descarga | Hallazgo sección 45 | 7 pass | OK | Eliminar archivo |
+
+**Resultado de verificación (2026-12-15):**
+- `pytest tests/routes/test_files.py -v` → **7 passed**.
+- `pytest -m "service or core"` → 14 passed, 2 failed (mismos 2 fallos preexistentes por `sentence_transformers` ausente).
+- `ruff check app/routes/files.py` → 14 errores (antes 13, +1 `B008` por el nuevo `Depends(get_current_user)` en `delete_file`, mismo patrón ya usado en `upload_file`) — consistente con lo esperado por el propio fix, sin categoría nueva de error.
+
+**Estado del hallazgo:** cerrado para el riesgo concreto de borrado no autorizado. La descarga compartida queda documentada como decisión de producto intencional, no como vulnerabilidad pendiente.
+
+---
+
+## 47. Fix del bug de clasificación de CNAT + cobertura de 3 paneles de COP — PW-T01 (2026-12-15, ronda 14)
+
+Decimocuarta ronda del ítem `PW-T01`. Corrige el hallazgo real documentado al final de la sección 43 y cubre 3 paneles pequeños de `components/cop/` sin ningún test previo.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/src/components/pages/SismosCnatUnificadoPage.tsx` | Fix de bug | `getTsunamiLabel()`: se reordenan las 2 condiciones para evaluar `includes("CANCELACI")` antes que `includes("ALERTA")`. Ahora "Cancelación de Alerta de Tsunami" clasifica correctamente como "Cancelada" (verde) en vez de "ALERTA" (naranja) | El orden anterior hacía que la rama "Cancelada" fuera prácticamente inalcanzable para el formato de texto real de CNAT | PW-T01 | Ver test actualizado | OK | Revertir el orden de las 2 líneas (reintroduce el bug) |
+| `frontend/src/components/pages/SismosCnatUnificadoPage.test.tsx` | Test actualizado | El test que antes documentaba el bug (marcado `[bug conocido]`) ahora confirma el comportamiento correcto, sin la marca | Confirmar el fix | PW-T01 | 21 pass (archivo completo) | OK | Revertir la aserción |
+| `frontend/src/components/cop/CommandKpiCards.test.tsx` | Test nuevo | 4 tests: no renderiza sin `kpis`, render de las 6 tarjetas con valores correctos, `0` cuando falta una clave, estado `loading` muestra "..." sin exponer valores | Componente sin cobertura | PW-T01 | 4 pass | OK | Eliminar archivo |
+| `frontend/src/components/cop/RecommendationsPanel.test.tsx` | Test nuevo | 5 tests: no renderiza sin incidente/sin recomendaciones, render de lista con conteo de pendientes, marca visual de recomendaciones aplicadas (oculta botón descartar), click en "Descartar" llama a `dismissRecommendation(id)` del store | Componente sin cobertura | PW-T01 | 5 pass | OK | Eliminar archivo |
+| `frontend/src/components/cop/ResourcesPanel.test.tsx` | Test nuevo | 4 tests: estado vacío, render con campos opcionales presentes/ausentes, varios recursos con distintos estados | Componente sin cobertura | PW-T01 | 4 pass | OK | Eliminar archivo |
+
+**Resultado de verificación (2026-12-15):**
+- `npm run test` → **37 archivos de test, 411 tests, todos pasando** (antes: 34 archivos, 398 tests).
+- `npm run test:coverage` → `CommandKpiCards.tsx`/`RecommendationsPanel.tsx` 100% statements/branch/funcs; `ResourcesPanel.tsx` 100% statements/funcs, 83.33% branch (fallback de ícono por defecto no ejercitado). Cobertura global de `frontend/src/`: statements 59.89%→**60.83%**, branches 50.39%→**51.88%**, funciones 52.63%→**53.92%**, líneas 62.32%→**63.17%**.
+- `npm run lint`/`npx tsc -b`/`npm run test:e2e` (11 passed) → sin regresiones.
+
+**Estado de PW-T01:** se mantiene **"En progreso"** (las 4 métricas siguen por encima del 40%). Ya no queda ningún hallazgo de bug conocido sin corregir. Queda `CopMap.tsx`/capas de mapa y los paneles grandes restantes de `components/cop/` (`LayerAdminPanel`, `CriticalAssetManager`, `LayerItemsManager`, `IncidentDetailDrawer`, `LayerRenderer`, etc.) como el gap más grande.
+
+---
+
+## 48. Documentación OpenAPI — quinto y último lote — PW-D03 completo (2026-12-15, ronda 14)
+
+Quinto y último avance del ítem `PW-D03`. Alcance: `nlp.py` (1), `activity.py` (1), `event_types.py` (1), `sources.py` (2), `entities.py` (1) — 6 endpoints en total.
+
+| Archivo | Tipo | Descripción | Ítem afectado | Resultado |
+|---------|------|-------------|----------------|-----------|
+| `backend/app/routes/nlp.py` | Documentación | 1 endpoint (`/nlp/analyze`); solo 401 por auth a nivel de router, sin errores propios | PW-D03 | OK |
+| `backend/app/routes/activity.py` | Documentación | 1 endpoint (`/activity`); `Query(24, description=...)` agregado al parámetro `hours` | PW-D03 | OK |
+| `backend/app/routes/event_types.py` | Documentación | 1 endpoint (`/event-types`); documentado el cacheo `@cached(ttl=120)` y el fallback de label/color | PW-D03 | OK |
+| `backend/app/routes/sources.py` | Documentación | 2 endpoints; documentado el fallback a datos de ejemplo y que `trend` siempre es 0 (no implementado) | PW-D03 | OK |
+| `backend/app/routes/entities.py` | Documentación | 1 endpoint; `Query(12, description=...)` agregado a `limit`; documentado que `type` siempre es `"GPE"` y el fallback Lima/Callao | PW-D03 | OK |
+
+**Corrección de conteo (importante):** el directorio `backend/app/routes/` tiene en realidad **30 archivos de router** (no 29 como se venía asumiendo desde rondas anteriores) — confirmado contando tanto los archivos `.py` (excluyendo `__init__.py`) como las líneas `app.include_router(...)` en `app/main.py` (30 en ambos casos). El número "29" usado en las notas de avance de rondas 10-13 era impreciso.
+
+**Resultado de verificación (2026-12-15):**
+- `ast.parse` sobre los 5 archivos → sin errores.
+- Schema OpenAPI real generado sin error (235041 bytes, confirmado también por el orquestador).
+- `ruff check` → 10 hallazgos, idéntico al baseline (mismo desglose: I001=5, B008=5) — sin regresiones.
+- `grep -L "summary=" backend/app/routes/*.py` (excluyendo `__init__.py`), corrido tanto por el agente como por el orquestador → **sin salida: los 30 routers reales ya tienen `summary=`**.
+
+**Estado de PW-D03:** se mantiene **"En progreso"**, pero con el grueso del alcance mínimo cumplido: los 30 routers reales del proyecto (131 endpoints documentados en total a lo largo de 5 lotes) ya tienen `summary`/`description`/`responses` donde corresponde, y el schema OpenAPI/Swagger UI generado es completo y navegable. **No se marca "Cerrado"** porque el criterio de éxito también pide "ejemplos funcionales" de request/response, y eso no se hizo de forma sistemática (solo descripción textual del comportamiento en la mayoría de endpoints, sin `examples=` explícitos en los `Body`/`Query` más complejos) — queda como el único trabajo real pendiente del ítem para una ronda futura.
 **Resultado de verificación (2026-12-15):**
 - `ast.parse` sobre los 6 archivos → sin errores de sintaxis.
 - Schema OpenAPI real generado sin error (230570 bytes serializados, confirmado también por el orquestador).

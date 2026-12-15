@@ -43,8 +43,8 @@ function getTsunamiColor(evalText: string): string {
 function getTsunamiLabel(evalText: string): string {
   const up = (evalText || "").toUpperCase()
   if (up.includes("ALARMA")) return "ALARMA"
-  if (up.includes("ALERTA")) return "ALERTA"
   if (up.includes("CANCELACI")) return "Cancelada"
+  if (up.includes("ALERTA")) return "ALERTA"
   return "Información"
 }
 

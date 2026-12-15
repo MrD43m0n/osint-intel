@@ -1,7 +1,7 @@
 import os
 import logging
 
-from fastapi import APIRouter, Depends, UploadFile, File, Form, Query
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from typing import Optional
@@ -16,8 +16,10 @@ from app.services import file_service
 logger = logging.getLogger(__name__)
 
 # Todo el router exige autenticación (`get_current_user` a nivel de router): 401 si no hay
-# sesión válida. No hay restricción de rol adicional — cualquier usuario autenticado puede
-# subir, listar, ver, descargar y borrar archivos.
+# sesión válida. Subir, listar, ver metadata y descargar no tienen restricción de rol/autoría
+# adicional (ver decisión de producto en la descripción de `/{file_id}/download`). Borrar SÍ
+# exige autorización adicional: solo el autor original o un admin pueden borrar (ver
+# `/{file_id}` DELETE), por ser una acción destructiva e irreversible.
 router = APIRouter(prefix="/files", tags=["Files"], dependencies=[Depends(get_current_user)])
 
 
@@ -80,7 +82,6 @@ def list_files(
 def get_file(file_id: str, db: Session = Depends(get_db)):
     db_file = db.query(UploadedFile).filter(UploadedFile.id == file_id).first()
     if not db_file:
-        from fastapi import HTTPException
         raise HTTPException(404, "Archivo no encontrado")
     return db_file
 
@@ -88,7 +89,10 @@ def get_file(file_id: str, db: Session = Depends(get_db)):
 @router.get(
     "/{file_id}/download",
     summary="Descargar el archivo original",
-    description="Descarga el contenido binario del archivo (no su metadata) con el `media_type`/nombre originales registrados en `uploaded_files`. Requiere autenticación.",
+    description="""Descarga el contenido binario del archivo (no su metadata) con el `media_type`/nombre originales registrados en `uploaded_files`.
+
+    Requiere autenticación, pero deliberadamente NO restringe por autoría: los archivos subidos como evidencia de un incidente o evento (`incident_id`/`event_id`) son recursos compartidos para todo el equipo que trabaja ese caso en la sala situacional (COP), así que cualquier usuario autenticado puede descargarlos, haya sido o no quien los subió. Esto es distinto del borrado (ver `DELETE /{file_id}`), que sí es una acción destructiva restringida al autor o a un admin.
+    """,
     responses={
         404: {"description": "No existe el registro en la base de datos, o el archivo ya no está presente en disco"},
     },
@@ -96,7 +100,6 @@ def get_file(file_id: str, db: Session = Depends(get_db)):
 def download_file(file_id: str, db: Session = Depends(get_db)):
     path = file_service.get_file_path(file_id, db)
     if not path or not os.path.isfile(path):
-        from fastapi import HTTPException
         raise HTTPException(404, "Archivo no encontrado en disco")
     db_file = db.query(UploadedFile).filter(UploadedFile.id == file_id).first()
     media_type = db_file.mime_type if db_file else "application/octet-stream"
@@ -108,15 +111,28 @@ def download_file(file_id: str, db: Session = Depends(get_db)):
     "/{file_id}",
     status_code=204,
     summary="Eliminar un archivo (metadata + disco)",
-    description="""Elimina el registro del archivo en `uploaded_files` y, mejor esfuerzo, sus archivos físicos en disco (original y miniatura, si existía). Requiere autenticación; no hay restricción de rol adicional ni verificación de que el usuario sea el autor de la subida — cualquier usuario autenticado puede borrar cualquier archivo.
+    description="""Elimina el registro del archivo en `uploaded_files` y, mejor esfuerzo, sus archivos físicos en disco (original y miniatura, si existía).
+
+    Requiere autenticación y autorización: solo puede borrar el archivo (a) el usuario que lo subió originalmente (`uploaded_by_id`) o (b) un usuario con rol `admin`. Si el archivo no tiene autor registrado (legado o subido por el sistema, `uploaded_by_id` nulo), solo un admin puede borrarlo. A diferencia de la descarga, que es de acceso compartido por diseño, el borrado es una acción destructiva e irreversible y por eso se restringe.
 
     Si falla el borrado físico en disco, se registra un warning en el log pero la operación se considera exitosa igualmente.
     """,
     responses={
+        403: {"description": "El usuario autenticado no es el autor del archivo ni tiene rol admin"},
         404: {"description": "No existe un archivo con ese ID"},
     },
 )
-def delete_file(file_id: str, db: Session = Depends(get_db)):
-    if not file_service.delete_file(file_id, db):
-        from fastapi import HTTPException
+def delete_file(file_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    db_file = db.query(UploadedFile).filter(UploadedFile.id == file_id).first()
+    if not db_file:
         raise HTTPException(404, "Archivo no encontrado")
+
+    is_owner = db_file.uploaded_by_id is not None and db_file.uploaded_by_id == current_user.id
+    is_admin = current_user.role == "admin"
+    if not is_owner and not is_admin:
+        raise HTTPException(
+            403,
+            "No tienes permiso para eliminar este archivo: solo el autor original o un administrador pueden hacerlo",
+        )
+
+    file_service.delete_file(file_id, db)
