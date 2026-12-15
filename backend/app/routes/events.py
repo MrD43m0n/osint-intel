@@ -14,7 +14,16 @@ router = APIRouter(prefix="/events", tags=["Events"], dependencies=[Depends(get_
 
 MAX_LIMIT = 500
 
-@router.get("/locations")
+@router.get(
+    "/locations",
+    summary="Listar la jerarquía de regiones y distritos conocidos",
+    description="""Devuelve el catálogo de regiones del Perú y sus distritos, tal como está
+cargado en `app.services.nlp_service.LOCATION_HIERARCHY` (usado por el NLP para geolocalizar
+eventos). Pensado para poblar selectores de filtro en el frontend (COP, listado de eventos).
+
+Requiere estar autenticado (dependencia a nivel de router).""",
+    responses={401: {"description": "No autenticado"}},
+)
 def get_locations():
     from app.services.nlp_service import LOCATION_HIERARCHY
     regions = []
@@ -26,18 +35,29 @@ def get_locations():
         })
     return {"regions": regions}
 
-@router.get("", response_model=EventListResponse)
+@router.get(
+    "",
+    response_model=EventListResponse,
+    summary="Listar eventos detectados (paginado y filtrable)",
+    description="""Lista los eventos procesados por el pipeline de correlación/riesgo, ordenados
+del más reciente al más antiguo según `last_updated_at`. Soporta filtros combinables por tipo de
+evento, nivel de riesgo, ubicación (texto parcial), rango de tiempo relativo, búsqueda libre en
+título/resumen/ubicación, y listas de regiones/distritos.
+
+Requiere estar autenticado (dependencia a nivel de router).""",
+    responses={401: {"description": "No autenticado"}},
+)
 def list_events(
     db: Session = Depends(get_db),
-    skip: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=MAX_LIMIT),
-    event_type: Optional[str] = None,
-    risk_level: Optional[str] = None,
-    location: Optional[str] = None,
-    time_range: Optional[str] = None,
-    search: Optional[str] = None,
-    regions: Optional[str] = None,
-    districts: Optional[str] = None,
+    skip: int = Query(0, ge=0, description="Cantidad de registros a saltar (offset de paginación)"),
+    limit: int = Query(100, ge=1, le=MAX_LIMIT, description=f"Cantidad máxima de eventos a devolver (máx. {MAX_LIMIT})"),
+    event_type: Optional[str] = Query(None, description='Filtra por tipo de evento; "all" equivale a no filtrar'),
+    risk_level: Optional[str] = Query(None, description='Filtra por nivel de riesgo ("bajo", "medio", "alto", "critico"); "all" equivale a no filtrar'),
+    location: Optional[str] = Query(None, description='Filtra por coincidencia parcial (LIKE) sobre la ubicación; "all" equivale a no filtrar'),
+    time_range: Optional[str] = Query(None, description='Rango de tiempo relativo sobre `last_updated_at`: "1h", "24h", "7d" o "30d"'),
+    search: Optional[str] = Query(None, description="Búsqueda libre (case-insensitive) sobre título, resumen y ubicación"),
+    regions: Optional[str] = Query(None, description="Lista de regiones separadas por coma para filtrar (coincidencia exacta)"),
+    districts: Optional[str] = Query(None, description="Lista de distritos separados por coma para filtrar (coincidencia exacta)"),
 ):
     query = db.query(Event)
 
@@ -74,7 +94,16 @@ def list_events(
         "page_size": limit,
     }
 
-@router.get("/{event_id}", response_model=EventOut)
+@router.get(
+    "/{event_id}",
+    response_model=EventOut,
+    summary="Obtener el detalle de un evento por id",
+    description="""Devuelve el detalle de un evento puntual del pipeline de correlación/riesgo.
+
+Requiere estar autenticado (dependencia a nivel de router). Nota: si no existe un evento con ese
+id, actualmente la función devuelve `None` en vez de levantar un 404 explícito.""",
+    responses={401: {"description": "No autenticado"}},
+)
 def get_event(event_id: int, db: Session = Depends(get_db)):
     event = db.query(Event).filter(Event.id == event_id).first()
     return event

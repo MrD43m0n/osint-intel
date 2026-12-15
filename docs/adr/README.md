@@ -24,6 +24,8 @@ Este primer lote (parte del ítem `PW-D01` de `docs/audit/20_PENDING_WORK.md`, a
 | [0003](0003-estrategia-migraciones-alembic.md) | Reescribir la migración baseline de Alembic en vez de abandonar Alembic o `create_all()` | PW-I04, RSK-006 |
 | [0004](0004-cd-bootstrap-ghcr-sin-deploy-real.md) | CD acotado a build+publish de imágenes a GHCR, sin deploy real todavía | PW-I03 |
 | [0005](0005-redis-persistencia-aof.md) | Redis AOF (`everysec`) en vez de RDB o ambos, para persistencia | RSK-005 |
+| [0006](0006-migracion-python-jose-a-pyjwt.md) | Migrar de `python-jose` a `PyJWT` en vez de documentar el riesgo como aceptado | RSK-010 |
+| [0007](0007-integracion-clasificador-ml-pipeline-streaming.md) | Integrar el clasificador ML en el pipeline de streaming como campo informativo aditivo | RSK-007 |
 
 ## Pendiente
 

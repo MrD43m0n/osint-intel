@@ -13,13 +13,23 @@ router = APIRouter(prefix="/alerts", tags=["Alerts"], dependencies=[Depends(get_
 
 MAX_LIMIT = 500
 
-@router.get("", response_model=AlertListResponse)
+@router.get(
+    "",
+    response_model=AlertListResponse,
+    summary="Listar alertas generadas (paginado y filtrable)",
+    description="""Lista las alertas generadas por el motor de riesgo/correlación, ordenadas de la
+más reciente a la más antigua. Por defecto solo devuelve alertas con estado `active`; pasar
+`status=None` o cualquier otro valor cambia ese filtro.
+
+Requiere estar autenticado (dependencia a nivel de router).""",
+    responses={401: {"description": "No autenticado"}},
+)
 def list_alerts(
     db: Session = Depends(get_db),
-    skip: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=MAX_LIMIT),
-    severity: Optional[str] = None,
-    status: Optional[str] = "active",
+    skip: int = Query(0, ge=0, description="Cantidad de registros a saltar (offset de paginación)"),
+    limit: int = Query(100, ge=1, le=MAX_LIMIT, description=f"Cantidad máxima de alertas a devolver (máx. {MAX_LIMIT})"),
+    severity: Optional[str] = Query(None, description="Filtra por severidad exacta de la alerta"),
+    status: Optional[str] = Query("active", description='Filtra por estado exacto de la alerta (por defecto "active")'),
 ):
     query = db.query(Alert)
 
@@ -38,12 +48,30 @@ def list_alerts(
         "page_size": limit,
     }
 
-@router.get("/{alert_id}", response_model=AlertOut)
+@router.get(
+    "/{alert_id}",
+    response_model=AlertOut,
+    summary="Obtener el detalle de una alerta por id",
+    description="""Devuelve el detalle de una alerta puntual.
+
+Requiere estar autenticado (dependencia a nivel de router). Nota: si no existe una alerta con ese
+id, actualmente la función devuelve `None` en vez de levantar un 404 explícito.""",
+    responses={401: {"description": "No autenticado"}},
+)
 def get_alert(alert_id: int, db: Session = Depends(get_db)):
     alert = db.query(Alert).filter(Alert.id == alert_id).first()
     return alert
 
-@router.patch("/{alert_id}/review")
+@router.patch(
+    "/{alert_id}/review",
+    summary="Marcar una alerta como revisada",
+    description="""Marca una alerta como revisada por un analista (`status="reviewed"`, registra
+`reviewed_at`). Requiere estar autenticado (dependencia a nivel de router).
+
+Nota: si no existe una alerta con ese id, actualmente la operación no hace nada y de todas formas
+responde `{"status": "ok"}` en vez de levantar un 404 explícito.""",
+    responses={401: {"description": "No autenticado"}},
+)
 def review_alert(alert_id: int, db: Session = Depends(get_db)):
     alert = db.query(Alert).filter(Alert.id == alert_id).first()
     if alert:

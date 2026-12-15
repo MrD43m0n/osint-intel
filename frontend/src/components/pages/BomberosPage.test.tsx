@@ -109,12 +109,14 @@ describe("BomberosPage", () => {
     expect(screen.getByText("2 activas")).toBeInTheDocument()
     expect(screen.getByText("1 cerradas")).toBeInTheDocument()
     expect(screen.getByTestId("marker--12.09--77.04")).toBeInTheDocument()
-    // Nota (hallazgo, no corregido): BomberosPage no filtra por lat/lng antes de
-    // mapear `filtered` a <Marker>, a diferencia de FitBounds que sí lo hace. El
-    // incidente sin coordenadas (Surco, lat/lng null) también genera un <Marker
-    // position={[null, null]}>, lo que en Leaflet real (no mockeado) puede fallar
-    // o ubicar el pin en una posición inválida.
-    expect(screen.getByTestId("marker-null-null")).toBeInTheDocument()
+    // Fix aplicado: BomberosPage ahora filtra por lat/lng no nulos antes de mapear
+    // `filtered` a <Marker>, igual que ya hacía FitBounds. El incidente sin
+    // coordenadas (Surco, lat/lng null) no debe generar ningún <Marker>, pero sí
+    // sigue apareciendo en la lista lateral "Incidentes recientes" (que no depende
+    // de tener coordenadas).
+    expect(screen.queryByTestId("marker-null-null")).not.toBeInTheDocument()
+    const recientesList = screen.getByText("Incidentes recientes").nextElementSibling as HTMLElement
+    expect(within(recientesList).getByText("Surco")).toBeInTheDocument()
   })
 
   it("muestra el mensaje vacío implícito (0 incidentes) cuando el backend responde sin datos", async () => {

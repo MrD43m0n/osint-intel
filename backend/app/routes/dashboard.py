@@ -5,10 +5,21 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
 
-@router.get("/resumen")
+@router.get(
+    "/resumen",
+    summary="Resumen agregado de todas las fuentes OSINT en paralelo",
+    description="""Consulta en paralelo (hilos, `ThreadPoolExecutor`) las fuentes OSINT en vivo
+(bomberos, sismos IGP, tsunamis/avisos marítimos CNAT, noticias, noticias militares, SUTRAN) y
+devuelve, por fuente, totales, subconjuntos relevantes (activos, de alto valor, con alerta, etc.)
+y una muestra de hasta 5 ítems, más un total general.
+
+No requiere autenticación (este router no tiene dependencia de auth). Si una fuente falla, su
+excepción se captura internamente y se devuelve igual con `"error": true` y `"total": 0`: el
+endpoint siempre responde 200, nunca propaga el error de una fuente individual.""",
+)
 def get_dashboard_resumen(
-    fecha_desde: str | None = Query(None, description="YYYY-MM-DD"),
-    fecha_hasta: str | None = Query(None, description="YYYY-MM-DD"),
+    fecha_desde: str | None = Query(None, description="Fecha inicial del rango a consultar en las fuentes, formato YYYY-MM-DD"),
+    fecha_hasta: str | None = Query(None, description="Fecha final del rango a consultar en las fuentes, formato YYYY-MM-DD"),
 ):
     def fetch_bomberos():
         try:

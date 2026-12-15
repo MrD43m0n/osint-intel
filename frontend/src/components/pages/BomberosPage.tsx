@@ -240,7 +240,7 @@ export function BomberosPage() {
                 attribution='&copy; <a href="https://www.openstreetmap.org/">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>'
               />
               <FitBounds incidents={filtered} />
-              {filtered.map((inc) => (
+              {filtered.filter((inc) => inc.lat && inc.lng).map((inc) => (
                 <Marker
                   key={inc.id}
                   position={[inc.lat!, inc.lng!]}

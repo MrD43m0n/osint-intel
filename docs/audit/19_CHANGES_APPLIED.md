@@ -900,3 +900,56 @@ Primer avance del ítem `PW-D03` (API Documentation). Alcance acotado a 6 router
 
 **Estado de PW-D03:** pasa de "Abierto" a **"En progreso"** — 22 de los endpoints totales ya documentados (6 de 29 routers). Quedan 23 routers pendientes para rondas futuras.
 
+## 37. Documentación OpenAPI — segundo lote de 6 routers (módulo COP/SITREP) — PW-D03 (2026-12-14, ronda 11)
+
+Segundo avance del ítem `PW-D03` (API Documentation), siguiendo el mismo patrón de la sección 36. Alcance: los 6 routers más centrales del módulo COP/SITREP (el módulo flagship del proyecto), 59 endpoints en total: `events.py` (3), `alerts.py` (3), `kpis.py` (1), `dashboard.py` (1), `cop.py` (33), `sitrep.py` (18). Solo se agregó metadata de documentación (`summary`, `description`, `responses`, `Query(..., description=...)`) — ninguna lógica de negocio, validación, `status_code` real, nombre de parámetro o ruta fue modificada.
+
+| Archivo | Tipo | Descripción | Ítem afectado | Resultado |
+|---------|------|-------------|----------------|-----------|
+| `backend/app/routes/events.py` | Documentación | 3/3 endpoints, documentando filtros combinables de `list_events` y la dependencia de auth a nivel de router | PW-D03 | OK |
+| `backend/app/routes/alerts.py` | Documentación | 3/3 endpoints, incluyendo nota sobre comportamiento real cuando el id no existe (devuelve `None`/no-op en vez de 404, no se inventó un 404 que no existe en el código) | PW-D03 | OK |
+| `backend/app/routes/kpis.py` | Documentación | 1/1 endpoint, documentando el cacheo de 60s (`@cached(ttl=60)`) | PW-D03 | OK |
+| `backend/app/routes/dashboard.py` | Documentación | 1/1 endpoint, documentando la consulta paralela por hilos a las 6 fuentes OSINT y que los errores por fuente se capturan internamente (siempre responde 200) | PW-D03 | OK |
+| `backend/app/routes/cop.py` | Documentación | 33/33 endpoints (incidentes, capas operacionales, recursos, recomendaciones, activos críticos, geocercas, timeline, route-impacts, snapshot), con `responses` 401/404/409 verificados contra los `HTTPException` reales de cada función | PW-D03 | OK |
+| `backend/app/routes/sitrep.py` | Documentación | 18/18 endpoints; se documentó que la mayoría del router no exige autenticación (solo `POST /sitrep/generate` la requiere) y que `/reports/{id}/pdf` devuelve texto plano, no un PDF binario, pese al nombre | PW-D03 | OK |
+
+**Resultado de verificación (2026-12-14):**
+- `ast.parse` sobre los 6 archivos → sin errores de sintaxis en ninguno.
+- Generación real del schema OpenAPI (`app.openapi()`, con las mismas env vars dummy usadas en `backend/tests/conftest.py` para `DATABASE_URL`/`KAFKA_BOOTSTRAP_SERVERS`/`REDIS_URL`/`JWT_SECRET`/etc., sin Postgres/Redis/Kafka reales corriendo) → schema válido generado sin error (~205 KB serializado), confirmando que FastAPI acepta toda la metadata nueva.
+- `ruff check` sobre los 6 archivos → 107 hallazgos, idéntico al baseline (`git show HEAD:...` de cada archivo antes del cambio) de 107 — **sin regresiones**. Durante la verificación se detectó que envolver un parámetro (`incident_id` de `GET /c2/timeline`) en `Query(None, description=...)` introducía un `B008` nuevo (función `Query` en un default que antes era `None` literal); se revirtió ese caso puntual a `Optional[uuid.UUID] = None` (la descripción del parámetro quedó igual de clara en el `description` del endpoint) para mantener el conteo de `ruff` sin cambios.
+
+**Estado de PW-D03:** se mantiene **"En progreso"** — ya van 81 endpoints documentados (22 + 59) en 12 de los 29 routers totales. Quedan 17 routers pendientes para rondas futuras.
+
+---
+
+## 38. Fix de marcadores nulos en `BomberosPage` + cobertura de `DelitoUnificadoPage` — PW-T01 (2026-12-14, ronda 11)
+
+Undécima ronda del ítem `PW-T01`. Cierra el hallazgo real documentado al final de la sección 34 (marcadores de Leaflet con coordenadas nulas en `BomberosPage.tsx`) y cubre `DelitoUnificadoPage.tsx`, la ruta de aterrizaje por defecto tras login.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/src/components/pages/BomberosPage.tsx` | Fix de bug | El `.map()` que renderiza `<Marker>` ahora filtra `filtered.filter((inc) => inc.lat && inc.lng)` antes de mapear, mismo patrón ya usado por `FitBounds` en el mismo archivo. El `!` en `position={[inc.lat!, inc.lng!]}` se mantiene (TS no hace narrowing a través de `.filter()`) pero ahora es seguro en runtime | Un incidente sin `lat`/`lng` generaba `<Marker position={[null, null]}>`, que en Leaflet real puede lanzar error o ubicar el pin en una posición inválida | PW-T01 | Ver test actualizado | OK | Quitar el `.filter()` agregado (reintroduce el bug) |
+| `frontend/src/components/pages/BomberosPage.test.tsx` | Test actualizado | El test que antes documentaba el bug (`expect(getByTestId("marker-null-null")).toBeInTheDocument()`) ahora confirma lo contrario: el incidente sin coordenadas no genera marcador (`queryByTestId(...)` → `not.toBeInTheDocument()`) pero sigue apareciendo en la lista lateral "Incidentes recientes" (que no depende de `lat`/`lng`) | Confirmar el fix sin perder cobertura del caso borde | PW-T01 | 14 pass (archivo) | OK | Revertir la aserción |
+| `frontend/src/components/pages/DelitoUnificadoPage.test.tsx` | Test nuevo | 18 tests: carga inicial (6 fetches en paralelo), total de denuncias/puntos, estado de carga, bloque ArcGIS/SIDPOL, selectores de año/tipo/departamento/provincia/distrito (incluyendo habilitación condicional), click en tipo de delito, botón "Actualizar", toggle de vista iconos/calor, auto-refresh cada 60s (`vi.useFakeTimers`). Mockea los módulos `DelitoMap`/`CrimeHeatmap` completos (usan `react-leaflet`/`leaflet.heat`, no soportados por jsdom) | Página sin cobertura, ruta de aterrizaje por defecto tras login (`/mapadelito`) | PW-T01 | 18 pass | OK | Eliminar archivo |
+
+**Resultado de verificación (2026-12-14):**
+- `npm run test` → **30 archivos de test, 337 tests, todos pasando** (antes: 29 archivos, 321 tests).
+- `npm run test:coverage` → `BomberosPage.tsx` 100% statements/95% branch; `DelitoUnificadoPage.tsx` 100% statements/84.09% branch. Cobertura global de `frontend/src/`: statements 41.05%→**42.73%**, branches 30.02%→**31.81%**, funciones 35.48%→**37.91%**, líneas 43.46%→**45.4%**.
+- `npm run lint`/`npx tsc -b` → sin regresiones (26/15, 0 errores).
+- `npm run test:e2e` → **8 passed** — el fix de la Parte A no rompió el flujo de eventos (`/mapadelito`) ya cubierto por `events.spec.ts`.
+
+**Estado de PW-T01:** se mantiene **"En progreso"** (42.73% statements, 31.81% branches — statements y lines ya superan el 40%, branches y funcs siguen debajo). Falta: `CopMap.tsx`/capas de mapa, paneles grandes de COP, y `SutranPage`/`NoticiasPage`/`MilitaresPage`/`SismosCnatUnificadoPage`.
+
+---
+
+## 39. ADRs de la migración PyJWT y la integración del clasificador ML — PW-D01 (2026-12-14, ronda 11)
+
+Segundo lote del ítem `PW-D01`, documentando 2 decisiones reales más tomadas en las rondas 9 y 10.
+
+| Archivo | Tipo | Descripción | Ítem afectado |
+|---------|------|-------------|----------------|
+| `docs/adr/0006-migracion-python-jose-a-pyjwt.md` | Nuevo | Migración `python-jose` → `PyJWT` para RSK-010, basado en la sección 33. Documenta la alternativa real descartada (documentar el riesgo como aceptado sin migrar, dado que el vector práctico del CVE ya estaba mitigado) frente a la decisión de migrar igual por la dependencia sin mantenimiento | RSK-010 |
+| `docs/adr/0007-integracion-clasificador-ml-pipeline-streaming.md` | Nuevo | Integración de `classify()` en `nlp_consumer.py` para RSK-007/recomendación #6 de `FASE_5_IA_ML.md`, basado en la sección 35. Documenta la decisión de alcance: campo informativo aditivo, sin tocar el motor de riesgo | RSK-007 |
+| `docs/adr/README.md` | Actualizado | Se agregan las filas 0006 y 0007 al índice | PW-D01 |
+
+**Estado de PW-D01:** se mantiene **"En progreso"** — 7 ADRs en total. Sigue pendiente el resto del alcance original del ítem (decisiones arquitectónicas originales del proyecto: FastAPI, Kafka, pgvector, spaCy — sin evidencia documental de una evaluación real de alternativas).
