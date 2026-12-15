@@ -1,6 +1,6 @@
 import logging
 from io import StringIO
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -11,10 +11,26 @@ from app.core.metrics import metrics
 
 logger = logging.getLogger(__name__)
 
+# Todo el router exige rol admin (`require_role("admin")` a nivel de router, ver app/core/auth.py):
+# 401 si no hay sesión válida (get_current_user), 403 si el usuario autenticado no tiene rol admin
+# (require_role). Ambos códigos se documentan en `responses` de cada endpoint.
+_ADMIN_RESPONSES = {
+    401: {"description": "No autenticado (token ausente, inválido o expirado)"},
+    403: {"description": "Autenticado pero sin rol admin"},
+}
+
 router = APIRouter(prefix="/admin", tags=["Admin"], dependencies=[Depends(require_role("admin"))])
 
 
-@router.get("/stats")
+@router.get(
+    "/stats",
+    summary="Estadísticas operativas del sistema (admin)",
+    description="""Devuelve métricas internas de la aplicación (`app.core.metrics.metrics.get_stats()`) junto con el tamaño de cada tabla de PostgreSQL (`n_live_tup` de `pg_stat_user_tables`).
+
+    Solo accesible con rol admin. Si la consulta a `pg_stat_user_tables` falla, `database_tables` se devuelve vacío en vez de fallar la respuesta completa.
+    """,
+    responses=_ADMIN_RESPONSES,
+)
 def get_stats(db: Session = Depends(get_db)):
     from app.core.database import engine
     db_stats = {}
@@ -31,13 +47,29 @@ def get_stats(db: Session = Depends(get_db)):
     }
 
 
-@router.post("/stats/reset")
+@router.post(
+    "/stats/reset",
+    summary="Reiniciar los contadores de métricas en memoria (admin)",
+    description="""Pone a cero los contadores internos de `app.core.metrics.metrics` (los mismos expuestos por `GET /admin/stats` y `GET /metrics`). Efecto secundario real: pierde el historial acumulado de métricas desde el último reinicio del proceso; no afecta datos persistidos en la base de datos.
+
+    Solo accesible con rol admin.
+    """,
+    responses=_ADMIN_RESPONSES,
+)
 def reset_stats():
     metrics.reset()
     return {"status": "ok", "message": "Metrics reset"}
 
 
-@router.get("/pipeline-status")
+@router.get(
+    "/pipeline-status",
+    summary="Estado de salud de Kafka y Redis (admin)",
+    description="""Verifica en vivo si el productor de Kafka está inicializado (`app.core.kafka_producer.get_producer()`) y si Redis responde a un `PING` (con timeout de 2s), además de las métricas acumuladas.
+
+    Solo accesible con rol admin. No levanta errores propios: si Kafka o Redis no están disponibles, se reporta `"degraded"` en el campo correspondiente en vez de fallar la respuesta.
+    """,
+    responses=_ADMIN_RESPONSES,
+)
 def get_pipeline_status():
     from app.core.kafka_producer import get_producer
 
@@ -60,9 +92,17 @@ def get_pipeline_status():
     }
 
 
-@router.get("/audit/recent")
+@router.get(
+    "/audit/recent",
+    summary="Últimas entradas del log de auditoría (admin)",
+    description="""Devuelve las entradas más recientes de `audit_log` (usuario, acción, recurso, resultado, correlation id, IP, fecha), ordenadas por fecha de creación descendente.
+
+    Solo accesible con rol admin.
+    """,
+    responses=_ADMIN_RESPONSES,
+)
 def get_recent_audit(
-    limit: int = 50,
+    limit: int = Query(50, description="Número máximo de entradas de auditoría a devolver"),
     db: Session = Depends(get_db),
 ):
     from app.models.audit_log import AuditLog
@@ -85,10 +125,18 @@ def get_recent_audit(
     }
 
 
-@router.get("/export/events")
+@router.get(
+    "/export/events",
+    summary="Exportar eventos a JSON o CSV (admin)",
+    description="""Exporta los eventos más recientes (`events`, ordenados por `created_at` descendente) en formato JSON (por defecto) o CSV (`format=csv`, devuelto como `StreamingResponse` con `Content-Disposition: attachment`).
+
+    Solo accesible con rol admin.
+    """,
+    responses=_ADMIN_RESPONSES,
+)
 def export_events(
-    limit: int = 1000,
-    format: str = "json",
+    limit: int = Query(1000, description="Número máximo de eventos a exportar"),
+    format: str = Query("json", description="Formato de salida: 'json' (default) o 'csv' (descarga como archivo adjunto)"),
     db: Session = Depends(get_db),
 ):
     from app.models.event import Event
@@ -126,9 +174,17 @@ def export_events(
     }
 
 
-@router.get("/export/alerts")
+@router.get(
+    "/export/alerts",
+    summary="Exportar alertas a JSON (admin)",
+    description="""Exporta las alertas más recientes (`alerts`, ordenadas por `created_at` descendente) en formato JSON.
+
+    Solo accesible con rol admin.
+    """,
+    responses=_ADMIN_RESPONSES,
+)
 def export_alerts(
-    limit: int = 1000,
+    limit: int = Query(1000, description="Número máximo de alertas a exportar"),
     db: Session = Depends(get_db),
 ):
     from app.models.alert import Alert
@@ -150,7 +206,15 @@ def export_alerts(
     }
 
 
-@router.get("/backup/status")
+@router.get(
+    "/backup/status",
+    summary="Listar backups de PostgreSQL disponibles en disco (admin)",
+    description="""Lista los archivos `.sql.gz` presentes en el directorio de backups (`BACKUP_DIR`, por defecto `/backups/postgres`), con su tamaño y fecha de modificación, limitado a los 20 más recientes.
+
+    Solo accesible con rol admin. No levanta errores propios: si el directorio no existe, devuelve una lista vacía en vez de fallar.
+    """,
+    responses=_ADMIN_RESPONSES,
+)
 def get_backup_status():
     import os
     from datetime import datetime

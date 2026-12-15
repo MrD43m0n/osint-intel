@@ -1016,3 +1016,69 @@ Cierra el cabo suelto explícito de RSK-010 que quedaba abierto tras la migraci�
 - `npm run test:e2e` → 8 passed, incluyendo los flujos que ejercitan `react-router-dom` en runtime (navegación tras login).
 
 **Estado de RSK-010:** el hallazgo concreto de las 17 vulnerabilidades (incluida la crítica) queda **resuelto**, verificado con un segundo `npm audit` limpio. Riesgo residual explícito (no cerrado, es de fondo): `npm audit` solo cubre vulnerabilidades conocidas y reportadas en el momento de ejecución, no protege contra un paquete comprometido sin CVE todavía (supply-chain attack real); ningún escaneo adicional (SBOM, verificación de integridad de lockfile, Socket.dev) se corrió en esta tarea.
+
+---
+
+## 43. Testing de Frontend — `MilitaresPage`/`SismosCnatUnificadoPage` — últimas páginas OSINT sin test — PW-T01 (2026-12-15, ronda 13)
+
+Decimotercera ronda del ítem `PW-T01`. Cubre las 2 últimas páginas grandes de fuentes OSINT sin ningún test, completando la cobertura de todo `components/pages/` orientado a fuentes de datos.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/src/components/pages/MilitaresPage.test.tsx` | Test nuevo | 14 tests: carga, render con contador y resumen por rama, casos vacío (sin filtros/con filtro activo)/error HTTP/error de red, filtros de búsqueda/fechas/valor mínimo (viajan al backend) y por rama (toggle + filtrado client-side adicional), orden "Mayor valor"/"Más recientes", botón "Actualizar", selección/deselección de noticia, enlace "Abrir" con `stopPropagation` | Página sin cobertura | PW-T01 | 14 pass | OK | Eliminar archivo |
+| `frontend/src/components/pages/SismosCnatUnificadoPage.test.tsx` | Test nuevo | 21 tests: pestaña "sismos" (carga, render, error HTTP/red, filtros client-side de búsqueda/magnitud, refetch por año/fechas/botón, selección desde marcador y lista, panel de distribución, "Importar a COP") y pestaña "Tsunamis" (cambio de pestaña dispara fetch a `/cnat/eventos`, filtro de búsqueda, checkbox "Solo Perú", magnitud mínima, selección, panel de evaluaciones, importar a COP con severidad "crítico" para M≥7). Mockea `react-leaflet` (mismo patrón que `SutranPage.test.tsx`/`BomberosPage.test.tsx`); `leaflet` (usado directo vía `L.divIcon`/`L.latLngBounds`) NO se mockea porque solo construye objetos de configuración, sin tocar el DOM | Página sin cobertura; usa `react-leaflet` directamente | PW-T01 | 21 pass | OK | Eliminar archivo |
+
+**Hallazgo real detectado (test de regresión agregado, NO corregido — candidato a ítem futuro):** en `SismosCnatUnificadoPage.tsx`, `getTsunamiLabel()` evalúa `includes("ALERTA")` antes que `includes("CANCELACI")`. Las evaluaciones reales de CNAT suelen tener el formato "Cancelación de Alerta de Tsunami", que contiene la subcadena "ALERTA" y por tanto siempre cae en la rama "ALERTA" (naranja) en vez de "Cancelada" (verde) — la rama "Cancelada" queda prácticamente muerta para ese formato de texto real. Se agregó un test que fija este comportamiento actual, marcado explícitamente como `[bug conocido]`, para que no pase inadvertido si se corrige el orden de las condiciones.
+
+**Fix propio del orquestador durante la verificación (no del subagente):** el test nuevo tipaba el mock de `fetch` con un segundo parámetro `_init?: RequestInit` sin usarlo en el cuerpo, lo que introdujo 1 error nuevo de lint (`no-unused-vars`, 26→27) no detectado por el subagente en su propia corrida. Se corrigió usando el parámetro genérico de `vi.fn<(url: string, init?: RequestInit) => Promise<unknown>>((url) => {...})` en vez de declarar el segundo parámetro en la implementación — mantiene el tipado de 2 elementos en `.mock.calls` (necesario en 2 sitios de aserción) sin un parámetro sin usar. Verificado: lint vuelve a 26/15, `tsc -b` sigue en 0 errores, los 21 tests del archivo y la suite completa (398) siguen pasando.
+
+**Resultado de verificación (2026-12-15):**
+- `npm run test` → **34 archivos de test, 398 tests, todos pasando** (antes: 32 archivos, 363 tests).
+- `npm run test:coverage` → `MilitaresPage.tsx` 94.28% statements/80.15% branch; `SismosCnatUnificadoPage.tsx` 89.26% statements/74.85% branch. Cobertura global de `frontend/src/`: statements 49.3%→**59.89%**, branches 39.72%→**50.39%**, funciones 43.71%→**52.63%**, líneas 52.02%→**62.32%** — salto grande por ser 2 páginas extensas (428/600 líneas) que pasaron de 0% a ~90%+.
+- `npm run lint` → 26 errores/15 warnings tras el fix del orquestador (sin regresiones).
+- `npx tsc -b` → 0 errores.
+
+**Estado de PW-T01:** se mantiene **"En progreso"**, pero **las 4 métricas de cobertura global ya superan cómodamente el 40%** del criterio de éxito (59.89%/50.39%/52.63%/62.32%). Queda `CopMap.tsx`/capas de mapa y los paneles grandes de `components/cop/` sin cubrir — el gap restante más grande, concentrado en el módulo COP.
+
+---
+
+## 44. Flujo E2E de SITREP — PW-T02 (2026-12-15, ronda 13)
+
+Amplía el ítem `PW-T02` más allá de su alcance mínimo (ya completo desde la ronda 9), hacia el flujo de SITREP mencionado como pendiente en notas de avance anteriores.
+
+| Archivo | Tipo | Descripción | Razón | Ítem afectado | Test | Resultado | Reversión |
+|---------|------|-------------|-------|----------------|------|-----------|-----------|
+| `frontend/e2e/sitrep.spec.ts` | Test nuevo | 3 tests: login → navegación a `/sitrep` → listado de reportes con contador; selección de un reporte de la lista → detalle (resumen, nivel de riesgo, texto completo); generar un SITREP nuevo → confirma el POST de generación y el refetch de la lista. Mockea `fetchSitreps`/`getReport`/`getReportText`/`generateSitrep` | Ampliar la cobertura E2E más allá del mínimo de auth→dashboard→eventos→alertas | PW-T02 | 3 pass (11 total con los 4 specs anteriores) | OK | Eliminar archivo |
+
+Durante el desarrollo se corrigieron 2 selectores ambiguos reales (documentados por el propio subagente): `getByText("alto", { exact: true })` colisionaba con el badge corto de la lista y el de detalle (resuelto con una regex sobre el texto compuesto "Riesgo: alto"), y `getByText("SITREP GENERAL", { exact: false })` colisionaba por normalización de mayúsculas/minúsculas con el título del botón/heading (resuelto usando un substring único del cuerpo del reporte).
+
+**Resultado de verificación (2026-12-15):**
+- `npm run test:e2e` → **11 passed** (8 existentes + 3 nuevos de SITREP).
+- `npm run test` (Vitest) → sin afectación (ver sección 43 para el resultado real).
+- `npm run lint`/`npx tsc -b` → sin regresiones.
+
+**Estado de PW-T02:** se mantiene **"En progreso"** (alcance mínimo ya completo desde la ronda 9, esta ronda es ampliación voluntaria). Queda fuera de esta ronda: descarga de PDF (requiere manejar `page.waitForEvent("download")`), copiar al portapapeles (requiere permisos de clipboard en Playwright), variantes de `scope` del selector de alcance, y los módulos de Recursos/Tareas sin cobertura E2E todavía.
+
+---
+
+## 45. Documentación OpenAPI — cuarto lote de 6 routers — PW-D03 (2026-12-15, ronda 13)
+
+Cuarto avance del ítem `PW-D03`. Alcance: `ml.py` (3), `ai.py` (2), `admin.py` (7), `files.py` (5), `mapa.py` (1), `noticias.py` (2) — 19 endpoints en total (recontados exactamente por archivo; el total original aproximado de "6 routers" no cambia).
+
+| Archivo | Tipo | Descripción | Ítem afectado | Resultado |
+|---------|------|-------------|----------------|-----------|
+| `backend/app/routes/ml.py` | Documentación | 3 endpoints (`/ml/classify`, `/ml/zero-shot`, `/ml/train`); `responses={400}` solo en `/train` (único que levanta `HTTPException` real) | PW-D03 | OK |
+| `backend/app/routes/ai.py` | Documentación | 2 endpoints (`/ai/query`, `/ai/suggestions`); ambos exigen auth por endpoint, sin errores propios (fallback interno) | PW-D03 | OK |
+| `backend/app/routes/admin.py` | Documentación | 7 endpoints (stats, stats/reset, pipeline-status, audit/recent, export/events, export/alerts, backup/status); todo el router exige rol admin, documentado 401/403 en cada uno | PW-D03 | OK |
+| `backend/app/routes/files.py` | Documentación | 5 endpoints (upload, list, detalle, download, delete); `responses={400}` en upload (extensión/tamaño inválido, verificado) y `404` en los 3 que consultan por `file_id` | PW-D03 | OK |
+| `backend/app/routes/mapa.py` | Documentación | 1 endpoint (`/mapa/marcadores`), documentando la agregación paralela de 4 fuentes con timeout de 30s y fallback silencioso por fuente | PW-D03 | OK |
+| `backend/app/routes/noticias.py` | Documentación | 2 endpoints, documentando el efecto secundario real de persistencia (`upsert_event`) y el fallback a datos ya persistidos | PW-D03 | OK |
+
+**Hallazgo de seguridad real detectado (no corregido, candidato a ítem futuro de `docs/audit/20_PENDING_WORK.md`/`17_RISK_REGISTER.md`):** en `files.py`, todo el router exige autenticación pero **sin restricción de rol adicional ni de autoría** — cualquier usuario autenticado puede descargar o borrar cualquier archivo subido por otro usuario (`file_service.delete_file`/`get_file_path` no filtran por `uploaded_by_id`). Confirmado leyendo el código real, no inventado; documentado explícitamente en la `description` del endpoint en vez de ocultarlo.
+
+**Resultado de verificación (2026-12-15):**
+- `ast.parse` sobre los 6 archivos → sin errores de sintaxis.
+- Schema OpenAPI real generado sin error (230570 bytes serializados, confirmado también por el orquestador).
+- `ruff check` → 47 hallazgos, idéntico al baseline comparado contra `HEAD` (mismo desglose por regla: B008=16, BLE001=12, UP045=7, I001=7, S110=3, FURB162=1, F401=1) — sin regresiones.
+
+**Estado de PW-D03:** se mantiene **"En progreso"** — acumulado 125 endpoints (22+59+25+19) en 24 de los 29 routers totales. Quedan exactamente **5 routers pendientes**, confirmado con un grep directo de `summary=` sobre todos los archivos de `app/routes/` (no por listas acumuladas de rondas anteriores, que habían arrastrado un conteo confuso): `nlp.py`, `activity.py`, `event_types.py`, `sources.py`, `entities.py`.

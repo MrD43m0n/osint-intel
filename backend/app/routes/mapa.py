@@ -46,12 +46,19 @@ def _en_rango(fecha: str, desde: str | None, hasta: str | None) -> bool:
     return True
 
 
-@router.get("/marcadores")
+@router.get(
+    "/marcadores",
+    summary="Marcadores unificados para el mapa (bomberos, sismos, tsunamis, SUTRAN)",
+    description="""Agrega en un solo listado los marcadores geolocalizados de 4 fuentes OSINT en paralelo (bomberos, sismos IGP, avisos de tsunami CNAT, alertas de tránsito SUTRAN), consultadas concurrentemente con un `ThreadPoolExecutor` (timeout de 30s por fuente), y aplica filtros combinables por tipo de fuente, región/departamento y rango de fechas.
+
+    No requiere autenticación (solo rate limiting global). No levanta errores propios: si una fuente individual falla o tarda más del timeout, esa fuente se omite del resultado (se loguea un warning) y la respuesta se arma igual con las fuentes restantes, siempre con código 200.
+    """,
+)
 def get_marcadores(
-    tipo: str = Query(None, description="Filter by source type: bomberos, sismo, tsunami, sutran"),
-    region: str = Query(None, description="Filter by region/department"),
-    fecha_desde: str = Query(None, description="Start date (ISO format)"),
-    fecha_hasta: str = Query(None, description="End date (ISO format)"),
+    tipo: str = Query(None, description="Filtrar por tipo de fuente, separado por comas si son varios: bomberos, sismo, tsunami, sutran (sutran expande internamente a sutran-normal/restringido/interrumpido)"),
+    region: str = Query(None, description="Filtrar por región/departamento (coincidencia de subcadena, case-insensitive, sobre título/subtítulo/etiqueta/referencia del marcador)"),
+    fecha_desde: str = Query(None, description="Fecha mínima en formato ISO (inclusive)"),
+    fecha_hasta: str = Query(None, description="Fecha máxima en formato ISO (inclusive, hasta el final del día)"),
 ):
     def fetch_bomberos():
         try:

@@ -8,13 +8,20 @@ from app.services.external_event_service import upsert_event, get_events
 router = APIRouter(prefix="/noticias", tags=["Noticias"])
 
 
-@router.get("/")
+@router.get(
+    "/",
+    summary="Listar noticias OSINT (scraping en vivo con fallback a lo persistido)",
+    description="""Obtiene noticias desde `noticias_service.fetch_noticias()` (scraping en vivo de fuentes configuradas), filtrables por fuente, score mínimo, rango de fechas y texto de búsqueda. Efecto secundario real: cada noticia obtenida en vivo se persiste/actualiza (`upsert_event`) en la tabla de eventos externos con `source="noticias"`, clasificando su severidad según el valor numérico (`critico` ≥100, `alto` ≥50, `moderate` ≥25, `bajo` en otro caso).
+
+    No requiere autenticación (solo rate limiting global). No levanta errores propios: si el scraping en vivo falla o devuelve vacío, se cae a devolver lo último persistido en base de datos (`get_events`, hasta 500 registros); si ambas fuentes fallan, devuelve una lista vacía con código 200.
+    """,
+)
 def get_noticias(
-    fuente: str | None = Query(None),
-    valor_min: int = Query(0, ge=0),
+    fuente: str | None = Query(None, description="Filtrar por nombre de la fuente de la noticia"),
+    valor_min: int = Query(0, ge=0, description="Score mínimo de relevancia/impacto de la noticia"),
     desde: str | None = Query(None, description="YYYY-MM-DD"),
     hasta: str | None = Query(None, description="YYYY-MM-DD"),
-    busqueda: str | None = Query(None),
+    busqueda: str | None = Query(None, description="Texto libre a buscar en título/descripción de la noticia"),
     db: Session = Depends(get_db),
 ):
     try:
@@ -64,7 +71,14 @@ def get_noticias(
     return {"noticias": noticias}
 
 
-@router.get("/fuentes")
+@router.get(
+    "/fuentes",
+    summary="Listar fuentes de noticias configuradas",
+    description="""Devuelve la lista de fuentes de noticias que `noticias_service` tiene configuradas para scrapear.
+
+    No requiere autenticación (solo rate limiting global). No levanta errores propios: si `fetch_fuentes()` falla, devuelve una lista vacía con código 200.
+    """,
+)
 def get_fuentes():
     try:
         fuentes = noticias_service.fetch_fuentes()

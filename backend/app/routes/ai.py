@@ -24,19 +24,27 @@ class RagResponseSchema(BaseModel):
     sources: list[str]
 
 
-@router.post("/query", response_model=RagResponseSchema)
+@router.post(
+    "/query",
+    response_model=RagResponseSchema,
+    summary="Consulta OSINT en lenguaje natural (RAG)",
+    description="""Responde una pregunta en lenguaje natural sobre los datos OSINT almacenados (eventos, incidentes, alertas), usando `app.services.rag_service.rag_query`: recupera el contexto relevante de la base de datos y lo usa para generar una respuesta.
+
+    Requiere autenticación (`Depends(get_current_user)`). Puede filtrarse opcionalmente por ubicación y nivel de riesgo mínimo.
+
+    Ejemplos de preguntas:
+    - "¿Qué eventos de alto riesgo ocurrieron en Lima esta semana?"
+    - "¿Hay sismos recientes con riesgo de tsunami?"
+    - "¿Qué zonas tienen mayor actividad delictiva?"
+
+    No levanta errores propios: si no hay contexto relevante, `rag_query` devuelve una respuesta indicándolo en vez de fallar.
+    """,
+)
 def ai_query(
     data: RagRequest,
     current_user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Consulta OSINT en lenguaje natural.
-
-    Ejemplos:
-    - "¿Qué eventos de alto riesgo ocurrieron en Lima esta semana?"
-    - "¿Hay sismos recientes con riesgo de tsunami?"
-    - "¿Qué zonas tienen mayor actividad delictiva?"
-    """
     result: RagResponse = rag_query(
         db,
         data.query,
@@ -53,12 +61,18 @@ def ai_query(
     )
 
 
-@router.get("/suggestions")
+@router.get(
+    "/suggestions",
+    summary="Obtener preguntas sugeridas para el asistente RAG",
+    description="""Genera una lista de preguntas sugeridas para `POST /ai/query`, calculadas a partir de estadísticas reales de la tabla `events` (totales, eventos críticos/de alto riesgo, picos de actividad, regiones con concentración de eventos).
+
+    Requiere autenticación (`Depends(get_current_user)`). No levanta errores propios: si la tabla `events` está vacía, devuelve un set de sugerencias genéricas de fallback (incluyendo la indicación de ingestar datos demo) en vez de fallar.
+    """,
+)
 def get_query_suggestions(
     current_user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Retorna preguntas sugeridas basadas en los datos disponibles."""
     from sqlalchemy import text
 
     stats = db.execute(text("""
