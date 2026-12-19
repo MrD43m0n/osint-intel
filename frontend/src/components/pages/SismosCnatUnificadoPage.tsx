@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from "react"
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
+import { MapContainer, Marker, Popup, useMap } from "react-leaflet"
+import { BaseTileLayer } from "../map/BaseTileLayer"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
 import {
@@ -406,7 +407,7 @@ export function SismosCnatUnificadoPage() {
           <div className="lg:col-span-3">
             <div className="bg-card-primary border border-border rounded-2xl overflow-hidden h-[calc(100vh-18rem)]">
               <MapContainer center={[-9.7, -75.0]} zoom={5} className="w-full h-full" zoomControl={true} scrollWheelZoom={true}>
-                <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" attribution='&copy; <a href="https://www.openstreetmap.org/">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>' />
+                <BaseTileLayer />
                 <FitBounds items={filteredS} />
                 {filteredS.map((sismo) => (
                   <Marker key={sismo.codigo} position={[sismo.latitud, sismo.longitud]} icon={createSismoIcon(sismo.magnitud)} eventHandlers={{ click: () => setSelectedS(sismo) }}>
@@ -500,7 +501,7 @@ export function SismosCnatUnificadoPage() {
             <div className="lg:col-span-3">
               <div className="bg-card-primary border border-border rounded-2xl overflow-hidden h-[calc(100vh-18rem)]">
                 <MapContainer center={[-12, -77]} zoom={5} className="w-full h-full" zoomControl={true} scrollWheelZoom={true}>
-                  <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" attribution='&copy; <a href="https://www.openstreetmap.org/">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>' />
+                  <BaseTileLayer />
                   <FitBounds items={filteredT} />
                   {filteredT.map((evento) => (
                     <Marker key={evento.id} position={[evento.latitud, evento.longitud]} icon={createTsunamiIcon(evento)} eventHandlers={{ click: () => setSelectedT(evento) }}>

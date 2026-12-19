@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from "react"
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
+import { MapContainer, Marker, Popup, useMap } from "react-leaflet"
+import { BaseTileLayer } from "../map/BaseTileLayer"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
 import {
@@ -157,9 +158,9 @@ export function SutranPage() {
           </p>
         </div>
         <div className="flex items-center gap-3 text-xs text-text-secondary">
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500" />{data?.numeros.num_alertas_normal || 0}</span>
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-500" />{data?.numeros.num_alertas_restringido || 0}</span>
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" />{data?.numeros.num_alertas_interrumpido || 0}</span>
+          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500" />{data?.numeros?.num_alertas_normal || 0}</span>
+          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-500" />{data?.numeros?.num_alertas_restringido || 0}</span>
+          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" />{data?.numeros?.num_alertas_interrumpido || 0}</span>
           <span className="font-semibold text-text-primary">{data?.total_alertas || 0} alertas</span>
         </div>
       </div>
@@ -237,10 +238,7 @@ export function SutranPage() {
               zoomControl={true}
               scrollWheelZoom={true}
             >
-              <TileLayer
-                url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-                attribution='&copy; <a href="https://www.openstreetmap.org/">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>'
-              />
+              <BaseTileLayer />
               <FitBounds items={filtered} />
               {filtered.map((alerta) => (
                 <Marker
