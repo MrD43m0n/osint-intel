@@ -2,6 +2,7 @@ from fastapi import APIRouter, Query, Depends
 from typing import Optional
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.core.source_cache import changed, mark_done
 from app.services import sutran_service
 from app.services.external_event_service import upsert_event
 
@@ -30,24 +31,27 @@ def get_alertas(
 
     sutran_has_date = False
     if data:
-        for bucket_key in ("normal", "restringido", "interrumpido"):
-            for inc in data.get(bucket_key, []):
-                upsert_event(
-                    db, source="sutran", external_id=str(inc["id"]),
-                    title=f"SUTRAN: {inc.get('evento','')} - {inc.get('nombre_carretera','')}",
-                    description=inc.get("afectacion"),
-                    status=bucket_key,
-                    severity=bucket_key,
-                    event_type=inc.get("motivo"),
-                    lat=inc.get("latitud"), lng=inc.get("longitud"),
-                    location_text=inc.get("afectacion"),
-                    region=inc.get("ubigeo"),
-                    data=inc,
-                )
-        try:
-            db.commit()
-        except Exception:
-            db.rollback()
+        # Datos en caché: solo se persiste si cambiaron desde el último guardado exitoso.
+        if changed("sutran.upsert", ["alertas"], data):
+            for bucket_key in ("normal", "restringido", "interrumpido"):
+                for inc in data.get(bucket_key, []):
+                    upsert_event(
+                        db, source="sutran", external_id=str(inc["id"]),
+                        title=f"SUTRAN: {inc.get('evento','')} - {inc.get('nombre_carretera','')}",
+                        description=inc.get("afectacion"),
+                        status=bucket_key,
+                        severity=bucket_key,
+                        event_type=inc.get("motivo"),
+                        lat=inc.get("latitud"), lng=inc.get("longitud"),
+                        location_text=inc.get("afectacion"),
+                        region=inc.get("ubigeo"),
+                        data=inc,
+                    )
+            try:
+                db.commit()
+                mark_done("sutran.upsert", ["alertas"], data)
+            except Exception:
+                db.rollback()
 
         if desde or hasta:
             filtered = {"normal": [], "restringido": [], "interrumpido": [], "total_alertas": 0}

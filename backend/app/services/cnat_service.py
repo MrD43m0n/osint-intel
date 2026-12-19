@@ -4,6 +4,8 @@ import logging
 import httpx
 from typing import Any, Optional
 
+from app.core.source_cache import TTL_SLOW, source_cached
+
 logger = logging.getLogger(__name__)
 
 CNAT_URL = "https://www.dhn.mil.pe/cnat/"
@@ -25,6 +27,12 @@ def _extract_data(html: str) -> list[dict[str, Any]]:
     except json.JSONDecodeError as e:
         logger.warning("CNAT JSON parse error: %s", e)
         return []
+
+
+@source_cached("cnat.data", ttl=TTL_SLOW)
+def _fetch_data() -> list[dict[str, Any]]:
+    """Eventos crudos del CNAT (cacheados): los filtros se aplican después, sobre la caché."""
+    return _extract_data(_fetch_html())
 
 
 def _is_peru_relevant(event: dict) -> bool:
@@ -77,8 +85,7 @@ def fetch_eventos(
     source: Optional[str] = None,
 ) -> list[dict]:
     try:
-        html = _fetch_html()
-        raw = _extract_data(html)
+        raw = _fetch_data()
     except Exception as e:
         logger.warning("CNAT fetch_eventos failed: %s", e)
         return []
@@ -110,8 +117,7 @@ def fetch_eventos(
 
 def fetch_historial_tsunami() -> list[dict]:
     try:
-        html = _fetch_html()
-        eventos = _extract_data(html)
+        eventos = _fetch_data()
     except Exception as e:
         logger.warning("CNAT fetch_historial_tsunami failed: %s", e)
         return []

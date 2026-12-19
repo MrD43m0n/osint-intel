@@ -2,6 +2,8 @@ import re
 import requests
 from bs4 import BeautifulSoup
 
+from app.core.source_cache import TTL_FAST, source_cached
+
 BASE_URL = "https://sgonorte.bomberosperu.gob.pe"
 SCRAPE_URL = f"{BASE_URL}/24horas/"
 
@@ -47,6 +49,7 @@ def _parse_emergency_type(style_str: str) -> str:
     return "Otro"
 
 
+@source_cached("bomberos.incidents", ttl=TTL_FAST)
 def fetch_incidents(criterio: str = "") -> list:
     params = {}
     if criterio:

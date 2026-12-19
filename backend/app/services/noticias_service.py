@@ -4,6 +4,8 @@ import requests
 from datetime import datetime
 from typing import Optional
 
+from app.core.source_cache import TTL_SLOW, source_cached
+
 logger = logging.getLogger(__name__)
 
 TIMEOUT = 20
@@ -80,6 +82,7 @@ def _parse_feed(url: str):
         return feedparser.parse("")
 
 
+@source_cached("noticias.list", ttl=TTL_SLOW)
 def fetch_noticias(
     fuente: Optional[str] = None,
     valor_min: int = 0,
@@ -161,6 +164,7 @@ def _extraer_etiquetas(titulo: str, descripcion: str) -> list[str]:
     return etiquetas
 
 
+@source_cached("noticias.fuentes", ttl=TTL_SLOW)
 def fetch_fuentes() -> list[str]:
     try:
         feed = _parse_feed(GOOGLE_NEWS_PERU_RSS)

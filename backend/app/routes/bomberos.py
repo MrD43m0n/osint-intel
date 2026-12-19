@@ -3,6 +3,7 @@ from fastapi import APIRouter, Query, Depends
 from typing import Optional
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.core.source_cache import changed, mark_done
 from app.services import bomberos_service
 from app.services.external_event_service import upsert_event, get_events
 
@@ -32,7 +33,9 @@ def list_incidents(
     except Exception:
         all_incidents = []
 
-    if all_incidents:
+    # Datos en caché: solo se persiste si cambiaron desde el último guardado exitoso.
+    upsert_key = [criterio or ""]
+    if all_incidents and changed("bomberos.upsert", upsert_key, all_incidents):
         try:
             for inc in all_incidents:
                 published = None
@@ -53,6 +56,7 @@ def list_incidents(
                     data=inc,
                 )
             db.commit()
+            mark_done("bomberos.upsert", upsert_key, all_incidents)
         except Exception:
             db.rollback()
 

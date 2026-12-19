@@ -1202,3 +1202,41 @@ Primer avance sobre el único requisito real pendiente de `PW-D03`: ejemplos fun
 - `ruff check` → 29 hallazgos, idéntico al baseline (confirmado por el agente y el orquestador) — un primer intento con `class Config: json_schema_extra = {...}` sí introdujo 7 `RUF012` nuevos, corregido migrando a `ConfigDict` antes de reportar.
 
 **Estado de PW-D03:** se mantiene **"En progreso"**. Quedan 28 de los 30 routers sin ejemplos explícitos para rondas futuras.
+
+---
+
+## 52. Basemap sin API key — los mapas dejaron de mostrar "API KEY REQUIRED" (2026-12-19)
+
+El proveedor de tiles usado por todos los mapas (CARTO `dark_all`, `rastertiles/dark_all` y `voyager`) pasó a exigir API key y devuelve un tile con el texto "API KEY REQUIRED" en vez del mapa. No era un bug de código, sino del proveedor. Verificado visualmente en el navegador; Esri World Dark Gray y OpenStreetMap sí sirven mapa real sin clave.
+
+| Archivo | Tipo | Descripción | Razón | Test | Resultado | Reversión |
+|---------|------|-------------|-------|------|-----------|-----------|
+| `frontend/src/config/basemap.ts` | Config nueva | Basemap central: default Esri World Dark Gray (sin clave, `maxNativeZoom` 16), fallback OSM, y override por entorno Vite (`VITE_MAP_TILE_URL`, `VITE_MAP_TILE_ATTRIBUTION`, `VITE_MAP_TILE_MAX_ZOOM`, `VITE_MAP_API_KEY` que sustituye `{apiKey}`) | La URL estaba copiada en 8 sitios; cambiar de proveedor obligaba a tocarlos todos | `basemap.test.ts` | OK | Eliminar archivo |
+| `frontend/src/components/map/BaseTileLayer.tsx` | Componente nuevo | Envuelve `TileLayer` de `react-leaflet`; tras 6 `tileerror` seguidos cambia a OSM. Solo usa `TileLayer`, sin hooks de mapa, para no romper los mocks de `react-leaflet` de los tests | Mejora: degradación automática si el proveedor falla | — | OK | Eliminar archivo |
+| `CopMap.tsx`, `CrimeHeatmap.tsx`, `DelitoMap.tsx`, `BomberosPage.tsx`, `SutranPage.tsx`, `SismosCnatUnificadoPage.tsx` (2 usos) | Refactor | Cada `<TileLayer url=… attribution=…/>` de CARTO pasa a `<BaseTileLayer />` | Eliminar la dependencia hardcodeada del proveedor | tests existentes de Bomberos/Sutran/SismosCnat | OK | Restaurar los `TileLayer` de CARTO (volvería el problema) |
+| `frontend/src/config/basemap.test.ts` | Test nuevo | 6 tests: default, override por entorno, sustitución de `{apiKey}`, fallback sin clave, zoom inválido, fallback OSM | Cubrir la resolución de configuración | 6 pass | OK | Eliminar archivo |
+| `frontend/.env.example` | Doc nueva | Documenta las variables `VITE_MAP_*` (Vite lee `frontend/.env`, no el `.env` de la raíz) | Que el cambio de proveedor sea reproducible | — | OK | Eliminar archivo |
+
+**Nota de uso:** Esri y OSM sirven para desarrollo/demo; para uso institucional en producción conviene un proveedor con clave propia o tiles auto-alojados, que se activa solo con las variables `VITE_MAP_*`. OSM aplica política de uso justo.
+
+---
+
+## 53. Caché de fuentes OSINT externas — la web dejó de tardar 2-10 s por pantalla (2026-12-19)
+
+Diagnóstico medido en local: el frontend (Vite) carga una página en ~100 ms y los contenedores estaban ociosos; el cuello de botella era el backend. Cada pantalla OSINT llamaba a un endpoint que **raspaba en vivo la fuente externa en cada petición** y además ejecutaba `upsert_event` fila por fila dentro de la lectura. Tiempos antes → después (misma cantidad de datos): sismos 4.5–10 s → ~95 ms, militares 5 s → ~70 ms, bomberos 3–4.5 s → ~25 ms, noticias 2 s → ~25 ms, `/mapa/marcadores` 2.4 s → ~67 ms. La primera llamada tras expirar la caché sigue costando lo que tarde la fuente (la del IGP tarda ~4 s por sí sola).
+
+| Archivo | Tipo | Descripción | Test | Reversión |
+|---------|------|-------------|------|-----------|
+| `backend/app/core/source_cache.py` | Módulo nuevo | Caché con TTL (memoria + Redis best-effort, circuito de 30 s si Redis cae). Stale-on-error (sirve el último dato bueno si la fuente falla o devuelve vacío), single-flight por clave, memoria de fallos de 20 s (evita esperar el timeout de una fuente caída en cada petición), copia independiente por llamada, tope de 500 claves. API: `source_cached` (decorador), `get_or_fetch`, `changed`/`mark_done` (evitar upserts repetidos). TTL: 120 s sismos/bomberos/tránsito, 300 s el resto | `backend/tests/core/test_source_cache.py` (20 tests) | Quitar los decoradores y el archivo |
+| `services/sismos_service.py`, `bomberos_service.py`, `sutran_service.py`, `cnat_service.py`, `militares_service.py`, `noticias_service.py` | Caché | Se cachea la **capa cruda** de cada fuente (`_fetch_year_raw`, `fetch_incidents`, `fetch_alertas`, `_fetch_data`, `_fetch_all`, `fetch_noticias`…) para que los filtros de búsqueda/fechas se apliquen sobre datos ya cacheados sin multiplicar raspadas. `fetch_reportes` se separó en capa cruda por año + normalización/filtros; `cnat_service` ahora usa `_fetch_data()` en vez de `_fetch_html()`+`_extract_data()` | cubiertos por el helper | Quitar el decorador de cada función |
+| `routes/sismos.py`, `bomberos.py`, `sutran.py`, `cnat.py`, `militares.py`, `noticias.py` | Optimización | `upsert_event`+`commit` solo se ejecutan si `changed()` (los datos difieren de lo último persistido con éxito); `mark_done()` tras el commit. El comportamiento de fallback a BD no cambia | — | Quitar `changed`/`mark_done` |
+| `frontend/src/components/pages/SutranPage.tsx` | Fix de bug | `data?.numeros.x` → `data?.numeros?.x` (3 sitios). Con la fuente de SUTRAN caída el backend devuelve su fallback sin `numeros` y la página lanzaba `TypeError`, que tiraba el error boundary de la app hasta recargar | tests de la página (13 pass) | Quitar los 3 `?.` |
+
+**Resultado de verificación (2026-12-19):** `pytest tests/core/test_source_cache.py tests/core/test_cached.py tests/routes/test_files.py` → 34 passed; `ruff` sin hallazgos nuevos en los archivos nuevos (solo 3 `BLE001` intencionales, Redis es best-effort como en `core/cached.py`); frontend `tsc -b` limpio y 75 tests de las 5 páginas OSINT pasando; medición en el navegador integrado tras reiniciar el backend y recarga limpia de Sismos, Bomberos, Militares, Noticias y SUTRAN sin errores.
+
+**Hallazgos NO corregidos (a decidir aparte):**
+- **SUTRAN no devuelve datos en esta máquina**: la fuente (`gis.sutran.gob.pe`) falla la verificación SSL (`self-signed certificate in certificate chain`), por lo que el backend cae a su fallback vacío. Puede ser el certificado del servidor o un antivirus/proxy que intercepta HTTPS; no se desactivó la verificación.
+- `LayerRenderer.tsx` pasa `source_endpoint` (`/api/...`) a `api.get`, que ya antepone `/api` → peticiones `GET /api/api/...` con 404 en COP (capas vacías).
+- `@cached` está colocado *encima* de `@router.get` en `kpis.py`, `entities.py`, `event_types.py`, `sources.py`, `cop.py`, por lo que no cachea nada; además su clave serializa todos los kwargs (incluido `db`).
+- La suite `pytest -m "service or core"` completa se queda colgada en este entorno (probable espera a servicios reales); se ejecutaron solo los archivos relevantes con `--timeout`.
+- `sqlalchemy` 2.1 en el venv usa por defecto el driver `psycopg` v3 con `postgresql://`; se ejecutó con `postgresql+psycopg2://` por variable de entorno (el `.env` sigue con `postgresql://`).

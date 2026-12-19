@@ -2,6 +2,7 @@ from fastapi import APIRouter, Query, Depends
 from datetime import datetime
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.core.source_cache import changed, mark_done
 from app.services import cnat_service
 from app.services.external_event_service import upsert_event, get_events
 
@@ -38,7 +39,9 @@ def get_eventos(
     except Exception:
         eventos = []
 
-    if eventos:
+    # Datos en caché: solo se persiste si cambiaron desde el último guardado exitoso.
+    upsert_key = [solo_peru, tipo, fuente, magnitud_min, fecha_desde, fecha_hasta]
+    if eventos and changed("cnat.upsert", upsert_key, eventos):
         for ev in eventos:
             eid = str(ev.get("id", ev.get("fecha_hora", "")))
             published = None
@@ -61,6 +64,7 @@ def get_eventos(
             )
         try:
             db.commit()
+            mark_done("cnat.upsert", upsert_key, eventos)
         except Exception:
             db.rollback()
 

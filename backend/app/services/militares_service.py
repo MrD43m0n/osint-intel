@@ -4,6 +4,8 @@ from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Optional
 
+from app.core.source_cache import TTL_SLOW, source_cached
+
 TIMEOUT = 20
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
@@ -177,7 +179,10 @@ def _fetch_feed(args: tuple) -> list[dict]:
     return items
 
 
+@source_cached("militares.all", ttl=TTL_SLOW)
 def _fetch_all() -> list[dict]:
+    """Todos los feeds militares (cacheado: son ~8 hilos de scraping, ~5 s). Los filtros y el
+    resumen se calculan después sobre la caché."""
     tasks = []
     for rama, info in FUENTES_MILITARES.items():
         for url in info["urls"]:

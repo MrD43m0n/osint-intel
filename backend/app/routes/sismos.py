@@ -2,6 +2,7 @@ from fastapi import APIRouter, Query, Depends
 from datetime import datetime
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.core.source_cache import changed, mark_done
 from app.services import sismos_service
 from app.services.external_event_service import upsert_event, get_events
 
@@ -30,7 +31,10 @@ def get_reportes(
     except Exception:
         reportes = []
 
-    if reportes:
+    # Los datos vienen de caché (ver source_cache): solo se persiste si cambiaron desde la
+    # última vez que se guardaron, para no hacer N upserts en cada petición de lectura.
+    upsert_key = [year, fecha_desde, fecha_hasta]
+    if reportes and changed("sismos.upsert", upsert_key, reportes):
         for r in reportes:
             eid = str(r.get("codigo", "")) or str(r.get("fecha_local", ""))
             published = None
@@ -52,6 +56,7 @@ def get_reportes(
             )
         try:
             db.commit()
+            mark_done("sismos.upsert", upsert_key, reportes)
         except Exception:
             db.rollback()
 

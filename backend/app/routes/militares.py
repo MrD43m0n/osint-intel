@@ -2,6 +2,7 @@ from fastapi import APIRouter, Query, Depends
 from datetime import datetime
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.core.source_cache import changed, mark_done
 from app.services import militares_service
 from app.services.external_event_service import upsert_event, get_events
 
@@ -34,7 +35,9 @@ def get_noticias_militares(
     except Exception:
         noticias = []
 
-    if noticias:
+    # Datos en caché: solo se persiste si cambiaron desde el último guardado exitoso.
+    upsert_key = [rama, valor_min, desde, hasta, busqueda]
+    if noticias and changed("militares.upsert", upsert_key, noticias):
         for n in noticias:
             published = None
             if n.get("publicado"):
@@ -54,6 +57,7 @@ def get_noticias_militares(
             )
         try:
             db.commit()
+            mark_done("militares.upsert", upsert_key, noticias)
         except Exception:
             db.rollback()
 

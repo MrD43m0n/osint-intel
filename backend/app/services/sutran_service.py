@@ -1,7 +1,9 @@
 import json
 import requests
 
-BASE = "https://gis.sutran.gob.pe/alerta_sutran"
+from app.core.source_cache import TTL_FAST, TTL_SLOW, source_cached
+
+BASE ="https://gis.sutran.gob.pe/alerta_sutran"
 TIMEOUT = 20
 
 MOTIVO_ICONS = {
@@ -25,6 +27,7 @@ def _decode_json(resp: requests.Response) -> dict:
     return json.loads(raw)
 
 
+@source_cached("sutran.alertas", ttl=TTL_FAST)
 def fetch_alertas() -> dict:
     url = f"{BASE}/script_cgm/carga_xlsx.php"
     resp = requests.get(url, params={"tipo": "MAPA"}, timeout=TIMEOUT)
@@ -77,6 +80,7 @@ def fetch_alertas() -> dict:
     return result
 
 
+@source_cached("sutran.comisarias", ttl=TTL_SLOW)
 def fetch_comisarias() -> list:
     try:
         url = f"{BASE}/script_cgm/comisarias_desprcar.php"
@@ -89,6 +93,7 @@ def fetch_comisarias() -> list:
         return []
 
 
+@source_cached("sutran.desprcar", ttl=TTL_SLOW)
 def fetch_desprcar() -> list:
     try:
         url = f"{BASE}/script_cgm/comisarias_desprcar.php"
@@ -121,6 +126,7 @@ def fetch_rutas_alternas(region: str = "") -> dict:
         return {"type": "FeatureCollection", "features": []}
 
 
+@source_cached("sutran.regiones_rutas", ttl=TTL_SLOW)
 def fetch_regiones_rutas() -> dict:
     regiones = [
         "Ancash", "Bayovar", "Cajamarca", "Carretera_Central",
