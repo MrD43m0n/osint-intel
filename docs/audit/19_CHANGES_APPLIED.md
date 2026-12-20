@@ -1605,3 +1605,21 @@ Tests nuevos: `frontend/src/components/cop/layerIcon.test.ts` (5 casos: HTML iny
 
 Verificado: `bash -n` en ambos scripts; con un `pg_dump` falso que falla, no queda archivo; `restore.sh` sin confirmación aborta con mensaje.
 No verificado: backup y restore contra una base real (Docker caído en esta sesión; "restauración nunca probada" de PR-38 sigue abierto hasta hacerlo).
+
+## 72. nginx del frontend: cabeceras, exposición y caché (PR-08, PR-26, PR-28) (aprobado por el usuario)
+
+Archivo de producción: `frontend/nginx.conf` (aprobado por el usuario).
+
+- **PR-08 (cabeceras):** `X-Frame-Options SAMEORIGIN`, `X-Content-Type-Options nosniff`, `Referrer-Policy strict-origin-when-cross-origin`, `Content-Security-Policy` (`script-src 'self'`; `'unsafe-inline'` en estilos por Leaflet/Tailwind; orígenes de fuentes y de tiles listados). `server_tokens off`. HSTS no se añadió: el servicio sirve HTTP; debe añadirse detrás de TLS.
+- **PR-28 (exposición):** `/api/metrics` y `/uploads/` responden 404 desde nginx. Los adjuntos se descargan con token por `/api/files/{id}/download`. El backend mantiene `/uploads` internamente.
+- **PR-26 (caché y log):** `/assets/` con `Cache-Control: public, max-age=31536000, immutable`; `/ws` sin `access_log` porque el token va en la query string (PR-42, pendiente de cambiar a otro mecanismo).
+
+Verificado con `nginx:1.27-alpine` y un backend simulado (`--add-host backend:127.0.0.1`):
+- `nginx -t` → sintaxis correcta.
+- `/` lleva las cabeceras de seguridad y CSP.
+- `/assets/app.js` → una sola `Cache-Control` con `max-age` e `immutable`.
+- `/assets/inexistente.js`, `/api/metrics` y `/uploads/x` → 404.
+
+Limitaciones:
+- Un `add_header` dentro de `location` reemplaza las cabeceras del servidor. `/assets/` solo lleva `nosniff`, sin CSP ni `X-Frame-Options`. Es aceptable para JS estático, pero hay que saberlo.
+- No verificado: el WebSocket a través de nginx con el stack completo, y la carga de mapas con la CSP activa en navegador. Revisar en la app levantada.
