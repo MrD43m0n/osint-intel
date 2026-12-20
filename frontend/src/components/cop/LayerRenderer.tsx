@@ -204,8 +204,8 @@ export function LayerRenderer({ layer }: Props) {
     layerDataService.fetchData(endpoint).then((data) => {
       const mapped = data.map((item: any) => ({
         id: item.id,
-        lat: item.lat ?? item.latitude,
-        lng: item.lng ?? item.longitude,
+        lat: item.lat ?? item.latitude ?? item.latitud,
+        lng: item.lng ?? item.longitude ?? item.longitud,
         name: item.name || item.title,
         description: item.description,
         radius: item.radius || (item.geometry && JSON.parse(typeof item.geometry === "string" ? item.geometry : "{}")?.radius),

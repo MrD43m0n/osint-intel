@@ -3,8 +3,8 @@ import logging
 from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
 from app.core.kafka_producer import produce
-from app.core.kafka_consumer import get_consumer
-from app.core.kafka_config import TOPICS
+from app.core.kafka_consumer import close_consumer, get_consumer
+from app.core.kafka_config import CONSUMER_GROUPS, TOPICS
 from app.core.redis_cache import cache
 from app.core.metrics import metrics
 from app.core.tracing import (
@@ -19,11 +19,14 @@ logger = logging.getLogger(__name__)
 
 
 def run_risk_consumer():
+    # Una sola conexión mientras funcione (ver nlp_consumer.py, PR-14).
+    consumer = None
     while True:
-        consumer = get_consumer(TOPICS["event_results"])
         if consumer is None:
-            time.sleep(10)
-            continue
+            consumer = get_consumer(TOPICS["event_results"], group_id=CONSUMER_GROUPS["risk"])
+            if consumer is None:
+                time.sleep(10)
+                continue
 
         try:
             for message in consumer:
@@ -109,4 +112,6 @@ def run_risk_consumer():
                         db.close()
         except Exception as e:
             logger.error(f"[Risk Consumer] Error: {e}, reconnecting in 10s...")
+            close_consumer(consumer)
+            consumer = None
             time.sleep(10)

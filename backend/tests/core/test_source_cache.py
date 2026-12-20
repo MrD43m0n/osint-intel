@@ -61,9 +61,14 @@ class TestGetOrFetch:
 
         sc.get_or_fetch("ns", ["k"], 120, loader)
         clock.advance(121)
+        # Stale-while-revalidate (PR-30): al vencer se responde con la copia vieja y la
+        # recarga corre en segundo plano; el dato nuevo aparece en la siguiente petición.
         value, fresh = sc.get_or_fetch("ns", ["k"], 120, loader)
+        assert fresh is False
+        assert value == [1]
 
-        assert fresh is True
+        sc.wait_refreshes()
+        value, fresh = sc.get_or_fetch("ns", ["k"], 120, loader)
         assert value == [2]
 
     def test_keys_are_independent(self, clock):
@@ -255,3 +260,92 @@ class TestChangeTracking:
         data = [1]
         sc.changed("up", ["k"], data)  # solo consultar no cuenta como persistido
         assert sc.changed("up", ["k"], data) is True
+
+
+def test_json_decode_happens_outside_global_lock():
+    """PR-18: el json.loads de un acierto no debe ejecutarse con _mem_lock tomado (serializaba
+    todas las lecturas concurrentes)."""
+    import json as _json
+
+    sc.get_or_fetch("ns-lock", ["k"], 60, lambda: {"a": list(range(500))})
+
+    seen_locked = []
+    real_loads = _json.loads
+
+    def spy(s, *args, **kwargs):
+        seen_locked.append(sc._mem_lock.locked())
+        return real_loads(s, *args, **kwargs)
+
+    loader_called = []
+    with patch.object(sc.json, "loads", side_effect=spy):
+        value, fresh = sc.get_or_fetch("ns-lock", ["k"], 60, lambda: loader_called.append(1))
+
+    assert value == {"a": list(range(500))}
+    assert fresh is False
+    assert loader_called == []
+    assert seen_locked, "el acierto debe decodificar el JSON"
+    assert not any(seen_locked), "json.loads no debe correr con _mem_lock tomado"
+
+
+def test_expired_fresh_serves_stale_and_refreshes_in_background():
+    """PR-30: al vencer el fresco se responde al instante con la copia vieja y la recarga corre
+    en segundo plano; la siguiente petición ya ve el dato nuevo."""
+    import time as _time
+
+    value, _ = sc.get_or_fetch("ns-swr", ["k"], 1, lambda: {"v": 1}, stale_factor=5)
+    assert value == {"v": 1}
+    _time.sleep(1.1)  # vence el fresco; el stale vive 5 s
+
+    calls = []
+
+    def new_loader():
+        calls.append(1)
+        return {"v": 2}
+
+    value, fresh = sc.get_or_fetch("ns-swr", ["k"], 1, new_loader, stale_factor=5)
+    assert value == {"v": 1}, "debe responder con el dato viejo sin esperar al raspado"
+    assert fresh is False
+
+    sc.wait_refreshes()
+    assert calls == [1]
+    value, fresh = sc.get_or_fetch("ns-swr", ["k"], 1, lambda: pytest.fail("no debe volver a raspar"), stale_factor=5)
+    assert value == {"v": 2}
+
+
+def test_background_refresh_is_single_flight():
+    """Con una recarga en curso, peticiones concurrentes no lanzan más raspados."""
+    import time as _time
+
+    sc.get_or_fetch("ns-sf", ["k"], 1, lambda: {"v": 1}, stale_factor=5)
+    _time.sleep(1.1)
+
+    release = threading.Event()
+    calls = []
+
+    def slow_loader():
+        calls.append(1)
+        release.wait(5)
+        return {"v": 2}
+
+    for _ in range(5):
+        value, fresh = sc.get_or_fetch("ns-sf", ["k"], 1, slow_loader, stale_factor=5)
+        assert value == {"v": 1} and fresh is False
+    release.set()
+    sc.wait_refreshes()
+    assert calls == [1]
+
+
+def test_failed_background_refresh_keeps_stale_value():
+    import time as _time
+
+    sc.get_or_fetch("ns-fail", ["k"], 1, lambda: {"v": 1}, stale_factor=5)
+    _time.sleep(1.1)
+
+    def failing():
+        raise RuntimeError("fuente caída")
+
+    value, _ = sc.get_or_fetch("ns-fail", ["k"], 1, failing, stale_factor=5)
+    assert value == {"v": 1}
+    sc.wait_refreshes()
+    value, _ = sc.get_or_fetch("ns-fail", ["k"], 1, lambda: {"v": 9}, stale_factor=5)
+    assert value == {"v": 1}, "el dato viejo se conserva mientras la fuente no responda"

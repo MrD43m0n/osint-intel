@@ -1,3 +1,4 @@
+import asyncio
 import os
 import time
 import uuid
@@ -16,7 +17,7 @@ logger = get_logger(__name__)
 from app.models import raw_item, event, alert, user, audit_log, cop, sitrep  # noqa: F401, E402
 
 from app.routes import raw_items, health, nlp, events, alerts, kpis, activity, event_types, sources, entities, auth, users, audit, datacrim, bomberos, sutran, sismos, cnat, noticias, militares, dashboard, mapa, cop as cop_router, sitrep as sitrep_router, c2_enhanced, ml, files, admin, ai, metrics as metrics_router  # noqa: E402
-from app.services.websocket_manager import ws_manager  # noqa: E402
+from app.services.websocket_manager import heartbeat, ws_manager  # noqa: E402
 from app.core.auth import decode_token  # noqa: E402
 from app.core.ws_auth import authenticate_ws  # noqa: E402
 
@@ -168,11 +169,14 @@ async def websocket_endpoint(websocket: WebSocket):
         return
 
     await ws_manager.connect(websocket)
+    keepalive = asyncio.create_task(heartbeat(websocket))
     try:
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
         ws_manager.disconnect(websocket)
+    finally:
+        keepalive.cancel()
 
 
 app.include_router(auth.router)
@@ -220,8 +224,11 @@ async def cop_websocket_endpoint(websocket: WebSocket):
         return
 
     await ws_manager.connect(websocket)
+    keepalive = asyncio.create_task(heartbeat(websocket))
     try:
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
         ws_manager.disconnect(websocket)
+    finally:
+        keepalive.cancel()

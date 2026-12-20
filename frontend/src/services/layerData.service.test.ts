@@ -31,4 +31,41 @@ describe("layerDataService", () => {
 
     expect(result).toEqual([])
   })
+
+  it("fetchData() quita el prefijo /api de source_endpoint para no pedir /api/api/...", async () => {
+    vi.mocked(api.get).mockResolvedValue([])
+
+    await layerDataService.fetchData("/api/sutran/alertas")
+
+    expect(api.get).toHaveBeenCalledWith("/sutran/alertas")
+  })
+
+  it("fetchData() desenvuelve {reportes:[...]} (sismos) en lugar de tratarlo como lista", async () => {
+    vi.mocked(api.get).mockResolvedValue({ reportes: [{ latitud: -12, longitud: -77 }] })
+
+    const result = await layerDataService.fetchData("/api/sismos/reportes")
+
+    expect(result).toEqual([{ latitud: -12, longitud: -77 }])
+  })
+
+  it("fetchData() une los buckets de SUTRAN (normal, restringido, interrumpido)", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      normal: [{ id: 1 }],
+      restringido: [{ id: 2 }],
+      interrumpido: [],
+      total_alertas: 2,
+    })
+
+    const result = await layerDataService.fetchData("/api/sutran/alertas")
+
+    expect(result).toEqual([{ id: 1 }, { id: 2 }])
+  })
+
+  it("fetchData() devuelve [] para un objeto sin listas (sin lanzar)", async () => {
+    vi.mocked(api.get).mockResolvedValue({ total_alertas: 0 })
+
+    const result = await layerDataService.fetchData("/api/sutran/alertas")
+
+    expect(result).toEqual([])
+  })
 })

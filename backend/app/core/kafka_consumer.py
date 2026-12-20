@@ -12,14 +12,24 @@ class JSONDeserializer:
         return json.loads(bytes_obj.decode("utf-8"))
 
 
-def get_consumer(topic: str, retries: int = 3, delay: int = 5) -> KafkaConsumer | None:
+def close_consumer(consumer: KafkaConsumer | None) -> None:
+    """Cierra un consumidor liberando sus conexiones. Nunca lanza excepción."""
+    if consumer is None:
+        return
+    try:
+        consumer.close()
+    except Exception as e:
+        logger.warning("Error cerrando consumidor Kafka: %s", e)
+
+
+def get_consumer(topic: str, group_id: str = CONSUMER_GROUP, retries: int = 3, delay: int = 5) -> KafkaConsumer | None:
     for attempt in range(retries):
         try:
             return KafkaConsumer(
                 topic,
                 bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS,
                 value_deserializer=JSONDeserializer(),
-                group_id=CONSUMER_GROUP,
+                group_id=group_id,
                 auto_offset_reset="earliest",
                 enable_auto_commit=True,
                 consumer_timeout_ms=1000,

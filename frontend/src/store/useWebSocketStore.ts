@@ -5,6 +5,7 @@ import { useRiskStore } from "./useRiskStore"
 import { useResourceStore } from "./useResourceStore"
 
 type WsEventType =
+  | "ping"
   | "incident.created"
   | "incident.updated"
   | "incident.severity_changed"
@@ -40,6 +41,8 @@ const MAX_RECONNECT_DELAY = 30000
 function handleWsMessage(event: MessageEvent) {
   try {
     const msg: WsEvent = JSON.parse(event.data)
+    // Keepalive del backend (heartbeat, PR-25): no es un evento; no debe ensuciar el registro.
+    if (msg.type === "ping") return
     const state = useWebSocketStore.getState()
     useWebSocketStore.setState({
       lastEvent: msg,

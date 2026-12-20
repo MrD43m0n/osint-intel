@@ -1269,3 +1269,162 @@ Corrige los hallazgos PR-01, PR-02, PR-07, PR-10 (parcial), PR-12, PR-13, PR-29 
 - `/files` (subida y descarga) sigue accesible a cualquier rol autenticado; la revisión no lo pidió, se deja para decisión.
 - El backend de desarrollo que corre en `:8001` todavía ejecuta el código anterior: hace falta reiniciarlo para que los cambios tengan efecto en vivo.
 - Sin commit.
+
+---
+
+## 55. Lote 3 de la revisión de producción: Datacrim responde aunque ArcGIS del INEI esté caído (PR-16, 2026-12-20)
+
+Causa: `datacrim_service.py` consultaba el ArcGIS del INEI en cada petición, sin caché, con `TIMEOUT = 30` y en serie (8 capas por año). Con la fuente caída, `/datacrim/years` tardaba más de 200 s y la pantalla de inicio no cargaba.
+
+Cambios (`backend/app/services/datacrim_service.py`):
+- `TIMEOUT` pasa a `(5, 10)` s (conexión, lectura).
+- Cortacircuitos: tras un `Timeout` o `ConnectionError` no se vuelve a consultar ArcGIS durante 30 s (`ARCGIS_BREAKER_SECONDS`). Errores que no son de conexión (JSON inválido) no lo activan.
+- Caché con `source_cached("datacrim", TTL_SLOW)` (5 min) en `get_available_years`, `fetch_year_totals`, `fetch_multi_year_totals`, `fetch_crime_data`, `fetch_aggregated_by_dept`, `fetch_provinces` y `fetch_districts`. Si la fuente falla, se sirve el último dato bueno (stale-on-error).
+
+Pruebas: nuevo `backend/tests/core/test_datacrim_resilience.py` (7 casos: timeout, cortacircuitos, expiración del cortacircuitos, errores que no lo activan, caché, stale-on-error). `tests/core/test_source_cache.py` sigue verde: 27 pasan en total.
+
+En vivo (backend dev reiniciado, ArcGIS caído): `/datacrim/years` pasa de >200 s a 5,1 s en frío y 0,01 s en caliente. La respuesta es `{"years":[]}`: la lista vacía refleja que la fuente no responde, no un fallo de la app. El aviso al usuario de que la fuente está caída queda pendiente.
+
+Pendiente: mostrar en la interfaz que la fuente está caída en vez de una lista vacía.
+
+---
+
+## 56. Lote 3: mapa táctico COP vuelve a pintar capas (PR-15, 2026-12-20)
+
+Causas (dos, independientes):
+1. Los `source_endpoint` por defecto del COP (`cop_service.py`) empiezan con `/api/...` y `api.get` antepone `/api`: la petición iba a `/api/api/...` y daba 404.
+2. Las fuentes devuelven objetos envoltorio, no listas: `{reportes:[...]}` (sismos), `{eventos:[...]}` (CNAT), `{incidents:[...]}` (bomberos) y SUTRAN agrupa por estado `{normal, restringido, interrumpido}`. El renderizador hacía `data.map` sobre un objeto y las coordenadas venían como `latitud/longitud`.
+
+Cambios (frontend):
+- `frontend/src/services/layerData.service.ts`: `normalizeEndpoint` quita el `/api` duplicado; `extractItems` desenvuelve la lista (incluye los buckets de SUTRAN).
+- `frontend/src/components/cop/LayerRenderer.tsx`: acepta también `latitud/longitud`.
+
+Verificación:
+- `layerData.service.test.ts`: 4 casos nuevos (prefijo, envoltorio de sismos, buckets de SUTRAN, objeto sin listas). Con los tests de `src/components/cop`: 60 pasan en 10 archivos. `tsc -b` sin errores.
+- En vivo, a través del proxy de Vite: `/api/sutran/alertas` y `/api/sismos/reportes` → 200; `/api/api/...` → 404.
+
+Pendiente: la comprobación visual del mapa necesita iniciar sesión en el COP; no se hizo porque no hay credenciales de prueba en este turno.
+
+---
+
+## 57. Lote 3: la caché de fuentes ya no serializa las lecturas (PR-18, 2026-12-20)
+
+Causa: `source_cache._read` decodificaba el JSON de un acierto dentro de `_mem_lock`, el lock global de la caché. Con concurrencia, todas las lecturas esperaban a la que estuviera decodificando.
+
+Cambio (`backend/app/core/source_cache.py`): bajo el lock solo se copia el texto; el `json.loads` se hace fuera.
+
+Verificación:
+- Nuevo test `test_json_decode_happens_outside_global_lock` en `tests/core/test_source_cache.py`: comprueba que `json.loads` nunca corre con el lock tomado. Con la caché: 28 pasan entre `test_source_cache.py` y `test_datacrim_resilience.py`.
+- En vivo, `/sismos/reportes` (630 KB, en caché), 40 peticiones con concurrencia 20: antes p95 0,316 s; después p95 0,024 s en la segunda corrida (la primera tras reiniciar dio 0,256 s con la memoria vacía).
+
+Matiz: el informe cita p95 > 4 s en el mapa y el dashboard con 20 concurrentes. No lo reproduje con este endpoint, que es más pequeño; la mejora medida es real pero menor que la cifra del informe. Falta medir el mapa y el dashboard.
+
+---
+
+## 58. Lote 3: sismos, CNAT y noticias responden aunque la BD falle al persistir (PR-24, 2026-12-20)
+
+Causa: en `/sismos/reportes`, `/cnat/eventos` y `/noticias/`, el bucle de `upsert_event` estaba fuera del `try` que envuelve el `commit`. Con la BD caída, la excepción subía y la ruta respondía 500, aunque la fuente externa hubiera respondido.
+
+Cambio (`backend/app/routes/sismos.py`, `cnat.py`, `noticias.py`): el bucle de `upsert_event` y el `commit` van dentro del mismo `try`; el fallo se registra con `logger.warning` y se hace `rollback`. La ruta sigue devolviendo los datos de la fuente.
+
+Verificación:
+- Nuevo `backend/tests/routes/test_external_persistence_resilience.py` (3 casos, uno por ruta, con una BD simulada que falla en cada operación). Con el código anterior: 3 fallan. Con el cambio: 3 pasan.
+- `pytest tests/routes tests/core`: 108 pasan.
+- No se probó con la BD real caída.
+
+---
+
+## 59. Lote 3: al vencer el TTL se sirve el dato viejo y se recarga en segundo plano (PR-30, 2026-12-20)
+
+Causa: al vencer el TTL de una fuente, la siguiente petición esperaba el raspado completo (dashboard 12,7 s, militares 4,6 s). Además `/sutran/rutas-alternas` (25 s) no tenía caché.
+
+Cambios:
+- `backend/app/core/source_cache.py`: **stale-while-revalidate**. Si el dato fresco venció pero hay copia vieja, se devuelve al instante y se lanza una recarga en un hilo. Una sola recarga por clave (single-flight). Si la recarga falla o vuelve vacía, se conserva el dato viejo. `wait_refreshes()` para tests.
+- `backend/app/services/sutran_service.py`: `fetch_rutas_alternas` con `@source_cached("sutran.rutas_alternas", TTL_SLOW)`.
+- `tests/core/test_source_cache.py`: el test `test_expires_after_ttl` codificaba el comportamiento anterior (esperar el raspado al vencer). Se ajustó al nuevo contrato. Se agregan tres casos: respuesta inmediata con recarga en segundo plano, single-flight con 5 peticiones concurrentes y conservación del dato viejo si la recarga falla.
+
+Verificación:
+- `pytest tests/core tests/routes`: 111 pasan.
+- En vivo, `/sutran/rutas-alternas`: primera llamada 16,6 s (fuente lenta, sin caché aún), segunda 0,01 s.
+
+Pendiente:
+- La revalidación real tras vencer el TTL de 5 min no se probó en vivo; la cubren las pruebas unitarias.
+- El dashboard (12,7 s) usa la caché de rutas `@cached` (`core/cached.py`), que no tiene revalidación en segundo plano. No se cambió; sigue pendiente de decidir.
+
+---
+
+## 60. Lote 3: pipeline Kafka sin rebalanceo perpetuo (PR-14, 2026-12-20)
+
+Causas:
+1. `consumer_timeout_ms=1000`: el iterador de `for message in consumer` termina tras 1 s sin mensajes. El bucle externo creaba otro `KafkaConsumer` en cada vuelta sin cerrar el anterior: conexiones acumuladas y rebalanceo cada segundo (34 conexiones abiertas en la revisión).
+2. Las tres etapas compartían `group_id="osint-intel-pipeline"` aunque cada una lee un topic distinto.
+
+Cambios (backend):
+- `app/core/kafka_config.py`: `CONSUMER_GROUPS` con un grupo por etapa (`osint-intel-nlp`, `osint-intel-event`, `osint-intel-risk`).
+- `app/core/kafka_consumer.py`: `get_consumer(topic, group_id=...)` y `close_consumer(consumer)` seguro.
+- `app/services/streaming/nlp_consumer.py`, `event_consumer.py`, `risk_consumer.py`: el consumidor se crea una vez y se reutiliza cuando el iterador termina por timeout. Solo se cierra y se recrea tras un error, con 10 s de espera.
+
+Verificación:
+- Nuevo `tests/core/test_kafka_pipeline_consumers.py` (10 casos con un consumidor simulado): no se recrea en cada vuelta, se cierra y recrea tras un error, cada etapa usa su grupo, y los grupos son distintos. Pasan los 10.
+- Límite: al ejecutar los tests contra el código anterior, el módulo no llega a importar (falta `CONSUMER_GROUPS`), así que no aísla por sí solo el comportamiento viejo.
+- En vivo, tras reiniciar el backend y esperar 60 s: `osint-intel-nlp`, `osint-intel-event` y `osint-intel-risk` tienen un miembro cada uno, asignado a su partición, y sin rebalanceo. Antes: 6 miembros sin particiones.
+
+Pendiente:
+- No se verificó el flujo raw-items → NLP → eventos → riesgo → alertas: los topics están vacíos (offset final 0).
+- Cambiar el grupo hace que, con `auto_offset_reset=earliest`, cada etapa vuelva a leer el topic desde el inicio. En producción con datos existentes habrá reprocesamiento; los upserts lo hacen en gran parte idempotente, pero conviene planificarlo.
+- El grupo antiguo `osint-intel-pipeline` quedó sin miembros. Borrarlo requiere tu OK.
+
+---
+
+## 61. Lote 3: WebSockets en desarrollo y keepalive (PR-25, 2026-12-20)
+
+Causas:
+1. `vite.config.ts` solo reenviaba `/api`. El frontend abre `/ws` y `/c2/ws` en el mismo origen y pide `/uploads`: en desarrollo no llegaban eventos en vivo.
+2. Los endpoints `/ws` y `/c2/ws` solo envían cuando hay un evento, y el frontend no envía nada. Sin tráfico, nginx corta la conexión al cumplirse `proxy_read_timeout` (60 s por defecto).
+
+Cambios:
+- `frontend/vite.config.ts`: proxy `/ws` y `/c2/ws` con `ws: true`, y `/uploads`. El destino sale de `VITE_API_TARGET`, igual que `/api`.
+- `backend/app/services/websocket_manager.py`: `heartbeat(websocket)` envía `{"type":"ping"}` cada `WS_HEARTBEAT_SECONDS` (25 s). Termina al cancelarse o si el envío falla.
+- `backend/app/main.py`: en `/ws` y `/c2/ws` se lanza el heartbeat junto al bucle de lectura y se cancela al cerrar.
+- `frontend/src/store/useWebSocketStore.ts`: descarta `ping` antes de guardarlo en el registro de eventos.
+
+Verificación:
+- En vivo, a través de Vite (`localhost:3000`): handshake a `/ws?token=invalido` y `/c2/ws?token=invalido` responde 403 del backend (no el index de Vite); `/uploads/...` responde 404 JSON del backend.
+- `pytest tests/core tests/routes`: 124 pasan (incluye 3 nuevos de heartbeat). `vitest run src/store`: 155 pasan. `tsc -b`: sin errores.
+- Aviso de ruff F811 en `main.py` (variable `user` en los endpoints WebSocket): ya existía en el commit anterior; no se tocó.
+
+Pendiente (requiere OK, archivo de producción):
+- `frontend/nginx.conf`: agregar `proxy_read_timeout 3600s; proxy_send_timeout 3600s;` a `/ws` y `/c2/ws`. Con el heartbeat, el timeout de 60 s ya no debería cortar conexiones sanas, pero nginx sigue sin timeout explícito.
+
+No verificado en vivo:
+- Un handshake exitoso (101) y la recepción de un ping real: requiere un token válido y no se usaron credenciales.
+
+Diff de producción aplicado (PR-25): `frontend/nginx.conf` agrega `proxy_read_timeout 3600s` y `proxy_send_timeout 3600s` a `/ws` y `/c2/ws`. `nginx -t` en `nginx:1.27-alpine` pasa y la directiva aparece dos veces en la configuración final. Sin commit.
+
+---
+
+## 62. Lote 3: SUTRAN por HTTP (PR-17, decisión del usuario, 2026-12-20)
+
+Causa: `gis.sutran.gob.pe` presenta por HTTPS un certificado autofirmado de un firewall WatchGuard; la verificación TLS falla (curl: código 60). Por HTTP los endpoints responden 200 sin redirecciones.
+
+Decisión: el usuario eligió HTTP. Riesgo aceptado: sin TLS, la respuesta puede alterarse en tránsito. Los datos son públicos y no hay credenciales en esa conexión.
+
+Cambio: `backend/app/services/sutran_service.py`, `BASE = "http://gis.sutran.gob.pe/alerta_sutran"`, con comentario que explica la decisión. Tests `tests/routes` y `tests/core`: 124 pasan.
+
+En vivo (backend dev reiniciado):
+- `/sutran/alertas`: 200 con datos reales (registros `SIGEA-…` con carretera y kilómetro). Antes mostraba "0 alertas" cuando la fuente fallaba.
+- `/sutran/comisarias`: `[]` y `/sutran/rutas-alternas`: `{}`. No se distingue si la fuente está vacía o si el servicio devuelve vacío ante un error. Pendiente de revisar.
+- Sin errores SSL en el log.
+
+Pendiente:
+- Revisar si `comisarias` y `rutas-alternas` vacíos son de la fuente o de un error silenciado.
+- Reconsiderar HTTPS cuando el proveedor corrija el certificado; el riesgo de HTTP queda documentado.
+
+### Revisión de los vacíos de SUTRAN (2026-12-20)
+
+- `/sutran/comisarias`: la fuente responde `[]` (13 bytes, con BOM). Es una respuesta válida: no hay comisarías registradas en ese momento. No es un error.
+- `/sutran/rutas-alternas`: la fuente responde solo dos BOM (`﻿﻿`, 6 bytes) con HTTP 200. No es JSON, así que el servicio devuelve la FeatureCollection vacía. Sin embargo, el `except` lo hacía en silencio. Causa en la fuente: no devuelve contenido para ese método; no se puede corregir desde la app.
+
+Cambio: `sutran_service.py` registra `logger.warning` (con traza) en los tres `except` (comisarias, desprcar y rutas alternas). El comportamiento de retorno no cambia. Nuevo `tests/core/test_sutran_empty_sources.py` (3 casos). `pytest tests/core tests/routes`: 127 pasan.
+
+Pendiente: decidir si la UI debe mostrar "fuente sin datos" en rutas alternas.

@@ -4,6 +4,23 @@ from typing import List
 import json
 
 
+# Intervalo del ping de keepalive. Debe ser menor que el proxy_read_timeout de nginx (60 s por
+# defecto): con conexiones sin eventos, nginx cortaba cada WebSocket al cumplirse ese tiempo (PR-25).
+WS_HEARTBEAT_SECONDS = 25
+
+
+async def heartbeat(websocket: WebSocket, interval: float = WS_HEARTBEAT_SECONDS) -> None:
+    """Envía ``{"type": "ping"}`` cada ``interval`` segundos hasta que la conexión falle o se cancele."""
+    try:
+        while True:
+            await asyncio.sleep(interval)
+            await websocket.send_json({"type": "ping"})
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        return
+
+
 class WebSocketManager:
     def __init__(self):
         self._connections: List[WebSocket] = []

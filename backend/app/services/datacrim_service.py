@@ -3,6 +3,8 @@ import time
 import unicodedata
 from typing import Optional
 
+from app.core.source_cache import TTL_SLOW, source_cached
+
 ARCGIS_BASE = "https://arcgis3.inei.gob.pe:6443/arcgis/rest/services/Datacrim/DATACRIM005_AGS_PUNTOSDELITOS_CIUDADANO/MapServer"
 
 CRIME_TYPES = [
@@ -106,9 +108,24 @@ DEPARTMENT_GROUPS = {
     "Lima (todo)": ["Lima Metropolitana", "Lima Provincias"],
 }
 
-TIMEOUT = 30
+# (conexión, lectura) en segundos. Antes 30 s: con el ArcGIS del INEI caído cada capa tardaba 21-30 s.
+TIMEOUT = (5, 10)
+# Cortacircuitos: tras un timeout o error de conexión no se vuelve a consultar ArcGIS durante este
+# tiempo. Sin esto, con la fuente caída cada capa de cada año esperaba su timeout en serie.
+ARCGIS_BREAKER_SECONDS = 30
 MAX_RECORDS_PER_QUERY = 1000
 REQUEST_DELAY = 0.3
+
+_arcgis_down_until = 0.0
+
+
+def _arcgis_is_down() -> bool:
+    return time.monotonic() < _arcgis_down_until
+
+
+def _mark_arcgis_down() -> None:
+    global _arcgis_down_until
+    _arcgis_down_until = time.monotonic() + ARCGIS_BREAKER_SECONDS
 
 
 def _get_layer_id(year: int, crime_index: int) -> int:
@@ -116,7 +133,7 @@ def _get_layer_id(year: int, crime_index: int) -> int:
 
 
 def _fetch_layer_count(layer_id: int) -> int:
-    if layer_id > MAX_EXISTING_LAYER_ID:
+    if layer_id > MAX_EXISTING_LAYER_ID or _arcgis_is_down():
         return 0
     url = f"{ARCGIS_BASE}/{layer_id}/query"
     params = {"where": "1=1", "returnCountOnly": "true", "f": "json"}
@@ -127,6 +144,9 @@ def _fetch_layer_count(layer_id: int) -> int:
         if error:
             return 0
         return data.get("count", 0)
+    except (requests.Timeout, requests.ConnectionError):
+        _mark_arcgis_down()
+        return 0
     except Exception:
         return 0
 
@@ -209,6 +229,7 @@ def _extract_point(feature):
     }
 
 
+@source_cached("datacrim", TTL_SLOW)
 def fetch_crime_data(
     year: int,
     crime_type: str,
@@ -263,6 +284,7 @@ def fetch_crime_data(
     }
 
 
+@source_cached("datacrim", TTL_SLOW)
 def fetch_aggregated_by_dept(
     year: int,
     crime_type: str,
@@ -308,6 +330,7 @@ def fetch_aggregated_by_dept(
     }
 
 
+@source_cached("datacrim", TTL_SLOW)
 def fetch_provinces(department: str | None, year: int = 2024, crime_type: str = "robo_agravado") -> list[str]:
     """Fetch unique provinces for a given department."""
     crime_index = CRIME_TYPE_INDEX.get(crime_type)
@@ -326,6 +349,7 @@ def fetch_provinces(department: str | None, year: int = 2024, crime_type: str = 
     return _fetch_unique_values(layer_id, "NOMBPROV", where)
 
 
+@source_cached("datacrim", TTL_SLOW)
 def fetch_districts(department: str | None, province: str | None, year: int = 2024, crime_type: str = "robo_agravado") -> list[str]:
     """Fetch unique districts for a given department and province."""
     crime_index = CRIME_TYPE_INDEX.get(crime_type)
@@ -348,6 +372,7 @@ def fetch_districts(department: str | None, province: str | None, year: int = 20
     return _fetch_unique_values(layer_id, "NOMBDIST", where)
 
 
+@source_cached("datacrim", TTL_SLOW)
 def get_available_years() -> list[int]:
     """Dynamically detect which years have data by probing layer counts."""
     available = []
@@ -401,6 +426,7 @@ def fetch_crime_types_info() -> list:
     return result
 
 
+@source_cached("datacrim", TTL_SLOW)
 def fetch_year_totals(year: int) -> dict:
     result = {}
     for ct in CRIME_TYPES:
@@ -411,6 +437,7 @@ def fetch_year_totals(year: int) -> dict:
     return result
 
 
+@source_cached("datacrim", TTL_SLOW)
 def fetch_multi_year_totals(years: Optional[list] = None) -> list:
     if years is None:
         years = YEARS

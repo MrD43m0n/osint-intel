@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Query, Depends
 from datetime import datetime
 from sqlalchemy.orm import Session
@@ -6,6 +8,7 @@ from app.core.source_cache import changed, mark_done
 from app.services import cnat_service
 from app.services.external_event_service import upsert_event, get_events
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/cnat", tags=["CNAT - Tsunamis"])
 
 
@@ -41,31 +44,33 @@ def get_eventos(
 
     # Datos en caché: solo se persiste si cambiaron desde el último guardado exitoso.
     upsert_key = [solo_peru, tipo, fuente, magnitud_min, fecha_desde, fecha_hasta]
+    # La persistencia es best-effort: si la BD falla, la fuente igual responde (PR-24).
     if eventos and changed("cnat.upsert", upsert_key, eventos):
-        for ev in eventos:
-            eid = str(ev.get("id", ev.get("fecha_hora", "")))
-            published = None
-            if ev.get("fecha_hora"):
-                try:
-                    published = datetime.fromisoformat(str(ev["fecha_hora"]).replace("Z", "+00:00"))
-                except Exception:
-                    pass
-            upsert_event(
-                db, source="tsunami", external_id=eid,
-                title=f"Tsunami: {ev.get('evaluacion','')} - {ev.get('lugar','')}",
-                description=ev.get("observacion"),
-                event_type="tsunami",
-                status=ev.get("evaluacion"),
-                severity="critico" if ev.get("evaluacion") == "ALARMA" else "alto" if ev.get("evaluacion") == "ALERTA" else "bajo",
-                lat=ev.get("latitud"), lng=ev.get("longitud"),
-                location_text=ev.get("lugar"),
-                published_at=published,
-                data=ev,
-            )
         try:
+            for ev in eventos:
+                eid = str(ev.get("id", ev.get("fecha_hora", "")))
+                published = None
+                if ev.get("fecha_hora"):
+                    try:
+                        published = datetime.fromisoformat(str(ev["fecha_hora"]).replace("Z", "+00:00"))
+                    except Exception:
+                        pass
+                upsert_event(
+                    db, source="tsunami", external_id=eid,
+                    title=f"Tsunami: {ev.get('evaluacion','')} - {ev.get('lugar','')}",
+                    description=ev.get("observacion"),
+                    event_type="tsunami",
+                    status=ev.get("evaluacion"),
+                    severity="critico" if ev.get("evaluacion") == "ALARMA" else "alto" if ev.get("evaluacion") == "ALERTA" else "bajo",
+                    lat=ev.get("latitud"), lng=ev.get("longitud"),
+                    location_text=ev.get("lugar"),
+                    published_at=published,
+                    data=ev,
+                )
             db.commit()
             mark_done("cnat.upsert", upsert_key, eventos)
         except Exception:
+            logger.warning("No se pudo persistir eventos CNAT; se sirven los datos de la fuente", exc_info=True)
             db.rollback()
 
     if not eventos:

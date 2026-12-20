@@ -68,6 +68,7 @@ def _clear() -> None:
         _mem.clear()
     with _key_locks_guard:
         _key_locks.clear()
+        _refreshing.clear()
     _redis_down_until = 0.0
 
 
@@ -95,12 +96,18 @@ def _make_key(namespace: str, key_parts: Any) -> str:
 
 def _read(kind: str, key: str) -> Any:
     full = f"{_PREFIX}:{kind}:{key}"
+    # Solo se copia el texto bajo el lock; el json.loads (caro con listas grandes) va fuera.
+    # Antes se decodificaba dentro: con concurrencia, todas las lecturas se serializaban (PR-18).
+    payload = None
     with _mem_lock:
         entry = _mem.get(full)
         if entry is not None:
             if entry[0] > _now():
-                return json.loads(entry[1])
-            del _mem[full]
+                payload = entry[1]
+            else:
+                del _mem[full]
+    if payload is not None:
+        return json.loads(payload)
     client = _redis()
     if client is not None:
         try:
@@ -155,6 +162,51 @@ def _is_empty(value: Any) -> bool:
     return False
 
 
+# Recargas en segundo plano en curso (una por clave): evita que N peticiones lancen N raspados.
+_refreshing: set[str] = set()
+_refresh_threads: list[threading.Thread] = []
+
+
+def _refresh_in_background(namespace: str, key: str, ttl: int, stale_factor: int, loader: Callable[[], Any]) -> None:
+    """Recarga la fuente y actualiza la caché. Si falla o vuelve vacía, se conserva el dato viejo."""
+    try:
+        value = loader()
+    except Exception as exc:
+        logger.warning("Recarga en segundo plano de '%s' falló: %s", namespace, exc)
+        _write("negerr", key, str(exc)[:200], NEGATIVE_TTL)
+        return
+    finally:
+        with _key_locks_guard:
+            _refreshing.discard(key)
+    if _is_empty(value):
+        logger.warning("Recarga en segundo plano de '%s' vacía; se conserva el dato viejo", namespace)
+        return
+    _write("fresh", key, value, ttl)
+    _write("stale", key, value, ttl * stale_factor)
+
+
+def _start_background_refresh(namespace: str, key: str, ttl: int, stale_factor: int, loader: Callable[[], Any]) -> None:
+    with _key_locks_guard:
+        if key in _refreshing:
+            return
+        _refreshing.add(key)
+    thread = threading.Thread(
+        target=_refresh_in_background,
+        args=(namespace, key, ttl, stale_factor, loader),
+        name=f"srccache-refresh-{namespace}",
+        daemon=True,
+    )
+    _refresh_threads.append(thread)
+    thread.start()
+
+
+def wait_refreshes(timeout: float = 10.0) -> None:
+    """Espera a las recargas en segundo plano pendientes (uso en tests)."""
+    while _refresh_threads:
+        thread = _refresh_threads.pop()
+        thread.join(timeout)
+
+
 def get_or_fetch(
     namespace: str,
     key_parts: Any,
@@ -186,6 +238,12 @@ def get_or_fetch(
             if stale is not _MISS:
                 return stale, False
             raise SourceUnavailable(f"Fuente '{namespace}' no disponible: {recent_error}")
+
+        # Stale-while-revalidate: el fresco venció pero hay copia vieja. Se responde al instante con
+        # ella y se recarga en segundo plano, en vez de esperar al raspado (PR-30).
+        if stale is not _MISS:
+            _start_background_refresh(namespace, key, ttl, stale_factor, loader)
+            return stale, False
 
         try:
             value = loader()

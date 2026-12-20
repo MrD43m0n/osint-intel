@@ -1,9 +1,16 @@
 import json
+import logging
+
 import requests
 
 from app.core.source_cache import TTL_FAST, TTL_SLOW, source_cached
 
-BASE ="https://gis.sutran.gob.pe/alerta_sutran"
+logger = logging.getLogger(__name__)
+
+# HTTP por decisión: el HTTPS de gis.sutran.gob.pe presenta un certificado autofirmado de un
+# firewall (WatchGuard) y la verificación TLS falla. Los datos son públicos, pero por HTTP
+# no hay garantía de integridad en tránsito (PR-17).
+BASE = "http://gis.sutran.gob.pe/alerta_sutran"
 TIMEOUT = 20
 
 MOTIVO_ICONS = {
@@ -90,6 +97,7 @@ def fetch_comisarias() -> list:
             raw = raw[3:]
         return json.loads(raw)
     except Exception:
+        logger.warning("SUTRAN comisarias no interpretable; se devuelve vacío", exc_info=True)
         return []
 
 
@@ -103,9 +111,11 @@ def fetch_desprcar() -> list:
             raw = raw[3:]
         return json.loads(raw)
     except Exception:
+        logger.warning("SUTRAN desprcar no interpretable; se devuelve vacío", exc_info=True)
         return []
 
 
+@source_cached("sutran.rutas_alternas", ttl=TTL_SLOW)
 def fetch_rutas_alternas(region: str = "") -> dict:
     try:
         method = "fs_geojson_capa_ruta"
@@ -123,6 +133,7 @@ def fetch_rutas_alternas(region: str = "") -> dict:
             raw = raw[3:]
         return json.loads(raw)
     except Exception:
+        logger.warning("SUTRAN rutas alternas no interpretables; se devuelve FeatureCollection vacía", exc_info=True)
         return {"type": "FeatureCollection", "features": []}
 
 

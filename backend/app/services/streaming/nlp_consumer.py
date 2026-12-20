@@ -3,8 +3,8 @@ import time
 from app.services.nlp_service import analyze
 from app.services.classifier_trainer import classify
 from app.core.kafka_producer import produce
-from app.core.kafka_consumer import get_consumer
-from app.core.kafka_config import TOPICS
+from app.core.kafka_consumer import close_consumer, get_consumer
+from app.core.kafka_config import CONSUMER_GROUPS, TOPICS
 from app.core.metrics import metrics
 from app.core.tracing import (
     extract_trace_context_from_kafka_headers,
@@ -16,11 +16,15 @@ logger = logging.getLogger(__name__)
 
 
 def run_nlp_consumer():
+    # Una sola conexión mientras funcione: el iterador termina por consumer_timeout_ms, y
+    # recrear el consumidor en cada vuelta rebalanceaba el grupo cada segundo (PR-14).
+    consumer = None
     while True:
-        consumer = get_consumer(TOPICS["raw_items"])
         if consumer is None:
-            time.sleep(10)
-            continue
+            consumer = get_consumer(TOPICS["raw_items"], group_id=CONSUMER_GROUPS["nlp"])
+            if consumer is None:
+                time.sleep(10)
+                continue
 
         try:
             for message in consumer:
@@ -90,4 +94,6 @@ def run_nlp_consumer():
                             span.record_exception(inner_e)
         except Exception as e:
             logger.error("NLP Consumer error: %s, reconnecting in 10s...", e)
+            close_consumer(consumer)
+            consumer = None
             time.sleep(10)
