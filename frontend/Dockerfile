@@ -4,10 +4,10 @@ FROM node:20-alpine AS build
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install --legacy-peer-deps
+RUN npm ci --legacy-peer-deps
 
 COPY . .
-RUN npx vite build
+RUN npm run build
 
 # ── Production stage (nginx) ──
 FROM nginx:1.27-alpine

@@ -78,7 +78,7 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      DATABASE_URL: postgresql://${DB_USER:-osint}:${DB_PASSWORD:-osint}@db:5432/${DB_NAME:-osint_db}
+      DATABASE_URL: postgresql+psycopg2://${DB_USER:-osint}:${DB_PASSWORD:-osint}@db:5432/${DB_NAME:-osint_db}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9093
       REDIS_URL: redis://redis:6379/0
       UPLOAD_DIR: /uploads
