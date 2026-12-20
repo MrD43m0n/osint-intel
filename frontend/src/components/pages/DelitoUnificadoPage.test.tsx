@@ -98,6 +98,20 @@ describe("DelitoUnificadoPage", () => {
     expect(state.fetchProvinces).toHaveBeenCalledTimes(1)
   })
 
+  it("muestra un aviso cuando la fuente Datacrim no responde (error del store)", () => {
+    useDelitoStore.setState({ error: "La fuente Datacrim (INEI) no responde." })
+
+    render(<DelitoUnificadoPage />)
+
+    expect(screen.getByRole("alert")).toHaveTextContent("La fuente Datacrim (INEI) no responde.")
+  })
+
+  it("no muestra aviso si no hay error", () => {
+    render(<DelitoUnificadoPage />)
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
   it("muestra el total de denuncias y el conteo de puntos en el mapa de iconos por defecto", () => {
     useDelitoStore.setState({ points: samplePoints, total: 1234 })
 

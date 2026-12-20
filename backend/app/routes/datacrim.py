@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from typing import Optional
+from app.core.source_cache import SourceUnavailable
 from app.services import datacrim_service
 
 router = APIRouter(prefix="/datacrim", tags=["Datacrim"])
@@ -96,14 +97,17 @@ def get_heatmap(
     district: Optional[str] = Query(None, description="Filtra por distrito exacto (opcional)"),
     max_points: int = Query(1500, ge=100, le=5000, description="Máximo de puntos a devolver (100-5000)"),
 ):
-    data = datacrim_service.fetch_crime_data(
-        year=year,
-        crime_type=crime_type,
-        department=department,
-        province=province,
-        district=district,
-        max_points=max_points,
-    )
+    try:
+        data = datacrim_service.fetch_crime_data(
+            year=year,
+            crime_type=crime_type,
+            department=department,
+            province=province,
+            district=district,
+            max_points=max_points,
+        )
+    except SourceUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     return data
 
 
@@ -118,10 +122,13 @@ def get_aggregated(
     year: int = Query(2024, ge=2016, le=2024, description="Año de los datos (2016-2024)"),
     crime_type: str = Query("robo_agravado", description="Tipo de delito a consultar"),
 ):
-    data = datacrim_service.fetch_aggregated_by_dept(
-        year=year,
-        crime_type=crime_type,
-    )
+    try:
+        data = datacrim_service.fetch_aggregated_by_dept(
+            year=year,
+            crime_type=crime_type,
+        )
+    except SourceUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     return data
 
 

@@ -142,7 +142,7 @@ Cada lote se ejecuta con `/revision-produccion corregir <lote>` tras aprobación
 
 **Estado del Lote 1 (2026-12-19):** aplicado en código, sin commit (ver `19_CHANGES_APPLIED.md`, sección 54). Cerrados: PR-01, PR-02, PR-07, PR-12, PR-13, PR-29, PR-45. Parcial: PR-10 (se rechaza el refresh token como access; falta la revocación y reducir el access token). Verificado con la suite: 241 pasan y 19 fallan, todos previos a este lote. Pendiente de verificación en vivo: reiniciar el backend y probar registro, SITREP sin token y escritura con `viewer`.
 
-**Estado del Lote 3 (2026-12-20):** PR-16 corregido en código (timeout corto, cortacircuitos y caché con respaldo; sección 55 de `19_CHANGES_APPLIED.md`). Pendiente: avisar en la interfaz que la fuente está caída, y los demás ítems del lote (PR-15, PR-18, PR-24, PR-30, PR-14, PR-25, PR-17).
+**Estado del Lote 3 (2026-12-20):** completado en código y committed en `9c280c2` (PR-14, 15, 16, 17, 18, 24, 25, 30). PR-16 además muestra aviso en la interfaz cuando Datacrim no responde (503 + `role="alert"`; sección 69 de `19_CHANGES_APPLIED.md`), pendiente de verificar en la suite de backend con Postgres arriba.
 
 PR-08 (XSS) es Alta pero va al lote 5 porque su mitigación de fondo depende de las cabeceras de nginx (lote 2) y del cambio de rol del lote 1, que ya reduce quién puede escribir capas; puede adelantarse si se prefiere.
 

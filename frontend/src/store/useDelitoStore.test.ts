@@ -21,7 +21,7 @@ const initialState = {
   selectedDistrict: "",
 }
 
-function mockFetchOnce(response: { ok: boolean; json?: () => Promise<unknown> }) {
+function mockFetchOnce(response: { ok: boolean; status?: number; json?: () => Promise<unknown> }) {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response))
 }
 
@@ -257,7 +257,17 @@ describe("useDelitoStore", () => {
       await useDelitoStore.getState().fetchPoints(2024, "robo_agravado")
 
       const state = useDelitoStore.getState()
-      expect(state.error).toBe("Failed to fetch crime data")
+      expect(state.error).toBe("No se pudieron cargar los datos de criminalidad.")
+      expect(state.isLoading).toBe(false)
+    })
+
+    it("con 503 (fuente Datacrim caída) setea el aviso de fuente no disponible", async () => {
+      mockFetchOnce({ ok: false, status: 503 })
+
+      await useDelitoStore.getState().fetchPoints(2024, "robo_agravado")
+
+      const state = useDelitoStore.getState()
+      expect(state.error).toMatch(/fuente Datacrim .* no responde/)
       expect(state.isLoading).toBe(false)
     })
 

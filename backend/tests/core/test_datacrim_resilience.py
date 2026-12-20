@@ -97,3 +97,21 @@ def test_stale_value_served_when_source_fails_after_ttl():
     value, fresh = sc.get_or_fetch("datacrim", key, 1, failing, stale_factor=5)
     assert value == good
     assert fresh is False
+
+
+def test_crime_data_raises_when_source_down_not_empty():
+    """Fuente caída ≠ sin incidencias: el servicio debe fallar explícitamente (→ 503)."""
+    with patch("app.services.datacrim_service.requests.get",
+               side_effect=requests.ConnectionError("no route")):
+        with pytest.raises(sc.SourceUnavailable):
+            dc.fetch_crime_data(2023, "robo_agravado")
+
+
+def test_crime_data_genuine_zero_is_not_an_error():
+    """Un año sin registros (conteo 0 con la fuente arriba) sigue devolviendo vacío, sin error."""
+    ok = MagicMock()
+    ok.json.return_value = {"count": 0}
+    with patch("app.services.datacrim_service.requests.get", return_value=ok):
+        data = dc.fetch_crime_data(2023, "robo_agravado")
+    assert data["total"] == 0
+    assert data["points"] == []

@@ -140,7 +140,10 @@ export const useDelitoStore = create<DelitoState>((set, get) => ({
       if (district) params.set("district", district)
 
       const res = await fetch(`${API_BASE}/datacrim/heatmap?${params}`, { headers: authHeaders() })
-      if (!res.ok) throw new Error("Failed to fetch crime data")
+      if (res.status === 503) {
+        throw new Error("La fuente Datacrim (INEI) no responde. Los datos mostrados pueden no corresponder al filtro actual.")
+      }
+      if (!res.ok) throw new Error("No se pudieron cargar los datos de criminalidad.")
       const data = await res.json()
       set({
         points: data.points || [],

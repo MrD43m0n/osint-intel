@@ -1547,3 +1547,24 @@ Cambios aplicados (archivos de producción, cada uno con OK explícito):
 
 Verificado: YAML parsea (NODE_VERSION = 22); `npm ci --legacy-peer-deps` + `npm run test` en `node:22` (Linux) → 42 archivos, 456 pruebas pasan.
 No verificado: `docker build -f frontend/Dockerfile` con node:22 (Docker Desktop no arrancó en esta sesión); la corrida real del CI en GitHub.
+
+## 69. Lote 3 (PR-16): aviso cuando Datacrim no responde
+
+Problema: con el ArcGIS del INEI caído, `fetch_crime_data` y `fetch_aggregated_by_dept` devolvían `total: 0`, igual que un año sin incidencias. La pantalla "Mapa del delito" mostraba un mapa vacío sin explicación.
+
+Cambios:
+- `backend/app/services/datacrim_service.py`: si el conteo es 0 y el cortacircuitos está activo, se lanza `SourceUnavailable` (antes se devolvía vacío). Un año sin registros con la fuente arriba sigue devolviendo vacío.
+- `backend/app/routes/datacrim.py`: `/datacrim/heatmap` y `/datacrim/aggregated` convierten `SourceUnavailable` en HTTP 503 con detalle.
+- `frontend/src/store/useDelitoStore.ts`: en 503 el error explica que la fuente no responde; el resto de errores tienen mensaje en español.
+- `frontend/src/components/pages/DelitoUnificadoPage.tsx`: aviso `role="alert"` cuando hay error en el store.
+
+Tests:
+- `backend/tests/core/test_datacrim_resilience.py`: 2 casos nuevos (fuente caída lanza; cero genuino no es error). Módulo: 9 pasan.
+- `frontend/src/components/pages/DelitoUnificadoPage.test.tsx`: aviso visible con error, ausente sin error.
+- `frontend/src/store/useDelitoStore.test.ts`: mensaje de error actualizado y caso 503.
+
+Verificado: `vitest run` completo → 42 archivos, 459 pruebas pasan; `npm run lint` → 0 errores (13 avisos previos); `tsc -b` → exit 0; `ruff` E9/F sobre los archivos tocados → limpio.
+
+No verificado en esta sesión: suite completa de backend. Docker Desktop no está arriba, así que Postgres de pruebas (`localhost:5433`) no responde y 2 fallos + 5 errores son de conexión, no de código (271 pasan). Pendiente: correrla cuando Postgres esté arriba.
+
+Pendiente del lote: el mensaje de error se muestra, pero el mapa conserva los últimos puntos cargados; no se limpian para no borrar el dato previo.

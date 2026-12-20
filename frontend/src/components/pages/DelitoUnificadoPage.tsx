@@ -12,7 +12,7 @@ type ViewMode = "icons" | "heatmap"
 export function DelitoUnificadoPage() {
   const {
     points, total, crimeTypes, years, departments,
-    provinces, districts, isLoading, updateInfo, lastUpdatedAt,
+    provinces, districts, isLoading, updateInfo, lastUpdatedAt, error,
     selectedYear, selectedCrimeType, selectedDepartment,
     selectedProvince, selectedDistrict,
     fetchCrimeTypes, fetchYears, fetchDepartments,
@@ -77,6 +77,11 @@ export function DelitoUnificadoPage() {
 
   return (
     <div className="space-y-4">
+      {error && (
+        <div role="alert" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+          {error}
+        </div>
+      )}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-text-primary flex items-center gap-2">

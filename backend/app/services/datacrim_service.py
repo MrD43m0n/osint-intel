@@ -3,7 +3,7 @@ import time
 import unicodedata
 from typing import Optional
 
-from app.core.source_cache import TTL_SLOW, source_cached
+from app.core.source_cache import TTL_SLOW, SourceUnavailable, source_cached
 
 ARCGIS_BASE = "https://arcgis3.inei.gob.pe:6443/arcgis/rest/services/Datacrim/DATACRIM005_AGS_PUNTOSDELITOS_CIUDADANO/MapServer"
 
@@ -245,6 +245,10 @@ def fetch_crime_data(
     layer_id = _get_layer_id(year, crime_index)
     total = _fetch_layer_count(layer_id)
     if total == 0:
+        if _arcgis_is_down():
+            # Caída de la fuente: no es lo mismo que "sin incidencias". Se propaga para que la
+            # ruta responda 503 y el frontend lo muestre (en vez de un mapa vacío).
+            raise SourceUnavailable("ArcGIS de Datacrim no responde")
         return {"points": [], "aggregation": {}, "total": 0}
 
     norm_filter = _normalize(department) if department else None
@@ -296,6 +300,8 @@ def fetch_aggregated_by_dept(
     layer_id = _get_layer_id(year, crime_index)
     total = _fetch_layer_count(layer_id)
     if total == 0:
+        if _arcgis_is_down():
+            raise SourceUnavailable("ArcGIS de Datacrim no responde")
         return {"departments": [], "total": 0}
 
     dept_counts = {}
