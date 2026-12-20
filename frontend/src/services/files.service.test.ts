@@ -13,6 +13,11 @@ vi.mock("../utils/api", () => ({
   apiFetch: vi.fn(),
 }))
 
+// Solo lo que usa el servicio (ok, status, blob): no depende de cómo jsdom implementa Response.
+function fakeResponse(status: number, body: Blob = new Blob()) {
+  return { ok: status >= 200 && status < 300, status, blob: async () => body } as unknown as Response
+}
+
 const mockFile: FileOut = {
   id: "file-1",
   original_filename: "foto.jpg",
@@ -73,22 +78,25 @@ describe("filesService", () => {
 
   it("fetchBlob() descarga con el token (apiFetch) y devuelve el blob", async () => {
     const blob = new Blob(["x"], { type: "image/jpeg" })
-    vi.mocked(apiFetch).mockResolvedValue(new Response(blob, { status: 200 }))
+    vi.mocked(apiFetch).mockResolvedValue(fakeResponse(200, blob))
     const result = await filesService.fetchBlob("file-1")
     expect(apiFetch).toHaveBeenCalledWith("/api/files/file-1/download")
     expect(result).toBeInstanceOf(Blob)
   })
 
   it("fetchBlob() lanza si el servidor responde error (p. ej. 401)", async () => {
-    vi.mocked(apiFetch).mockResolvedValue(new Response(null, { status: 401 }))
+    vi.mocked(apiFetch).mockResolvedValue(fakeResponse(401))
     await expect(filesService.fetchBlob("file-1")).rejects.toThrow("HTTP 401")
   })
 
   it("openFile() abre una URL de objeto local, no la ruta directa del backend", async () => {
-    vi.mocked(apiFetch).mockResolvedValue(new Response(new Blob(["x"]), { status: 200 }))
+    vi.mocked(apiFetch).mockResolvedValue(fakeResponse(200, new Blob(["x"])))
+    const originalCreate = URL.createObjectURL
+    const originalRevoke = URL.revokeObjectURL
     const createObjectURL = vi.fn(() => "blob:local-1")
     const revokeObjectURL = vi.fn()
-    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL, revokeObjectURL }))
+    URL.createObjectURL = createObjectURL
+    URL.revokeObjectURL = revokeObjectURL
     const open = vi.fn()
     vi.stubGlobal("open", open)
     vi.useFakeTimers()
@@ -100,6 +108,8 @@ describe("filesService", () => {
     } finally {
       vi.useRealTimers()
       vi.unstubAllGlobals()
+      URL.createObjectURL = originalCreate
+      URL.revokeObjectURL = originalRevoke
     }
   })
 })
