@@ -1521,3 +1521,7 @@ Pendiente:
 - `.github/workflows/ci.yml` (archivo de producción, requiere OK por diff): (a) la línea de `integration-test` que hace `curl .../health/detailed` fallará porque el endpoint no existe; cambiar a `/health`. (b) `REDIS_URL: .../0` en el job de tests sobrescribe la db 15; no afecta el resultado porque el job tiene su propio servicio Redis.
 - Los modelos se pueden ejecutar con `OSINT_HF_MODELS=1` después de cachear `all-MiniLM-L6-v2`; no se verificó en esta sesión.
 - Imports sin uso preexistentes en tests (`conftest.py`, `test_websocket_manager.py`, `test_integration.py`): fuera del alcance de lint del CI.
+
+### Diff de `.github/workflows/ci.yml` aplicado: integración (PR-20, aprobado por el usuario)
+- `integration-test`, paso "Verify API endpoints": `curl .../health/detailed` → `curl .../health/live`. `/health/detailed` no existe en la app; `/health/live` existe (`backend/app/routes/health.py`) y no se verificaba en CI.
+- Verificado: el YAML parsea. No verificado: una corrida real en GitHub (requiere push).

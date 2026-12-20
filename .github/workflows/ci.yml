@@ -324,7 +324,7 @@ jobs:
       - name: Verify API endpoints
         run: |
           curl -f http://localhost:8001/health
-          curl -f http://localhost:8001/health/detailed
+          curl -f http://localhost:8001/health/live
           curl -f http://localhost:8001/health/ready
       - name: Verify frontend
         run: |
