@@ -103,6 +103,7 @@ Baja:      4–7     → Monitorear
 | **Estado** | Abierto |
 | **Mitigación actual** | JWT con expiración (`backend/app/core/auth.py:52,65`, 24h access / 168h refresh), rate limiting por endpoint + lockout dedicado de fuerza bruta en login (`backend/app/core/rate_limiter.py:93-103,165-179`, 5 intentos/60s + bloqueo adicional de 3 intentos/900s por usuario+IP), CORS restringido a orígenes explícitos (no `*`, `backend/app/core/config.py:29,83-87`), headers OWASP completos incluyendo CSP y HSTS en producción (`backend/app/main.py:146-156`), y audit log de intentos de login exitosos/fallidos (`backend/app/routes/auth.py:54,66`, `backend/app/core/auth.py:112-135`) |
 | **Mitigación propuesta** | Pentest por tercero independiente + corrección de hallazgos + MFA |
+| **Revisión 2026-12-19** | La revisión de salida a producción (`22_PRODUCTION_READINESS.md`) **materializa** este riesgo con evidencia: auto-registro como admin sin autenticación (PR-01), SITREP y C2 sin autenticación incluidas escrituras (PR-02), escrituras sin control de rol (PR-07), refresh token aceptado como access y sin revocación (PR-10), y rate limit/lockout por IP del proxy (PR-11). Probabilidad efectiva **5 (muy alta)** hasta cerrar PW-R01. La mitigación "lockout de fuerza bruta" descrita arriba es defectuosa (PR-13). |
 | **Propietario** | Equipo de seguridad |
 
 ---
