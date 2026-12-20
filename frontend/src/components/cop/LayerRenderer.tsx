@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Marker, Popup, Circle, Polyline, CircleMarker, Polygon, useMap } from "react-leaflet"
-import L from "leaflet"
 import { createHeatLayer } from "./heatLayer"
+import { createDivIcon } from "./layerIcon"
 
 // Forma cruda de un ítem de capa: el backend usa nombres distintos según la fuente (PR-15).
 type RawLayerItem = {
@@ -24,25 +24,6 @@ type RawLayerItem = {
 }
 import type { CopOperationalLayer, LayerStyleConfig } from "../../types/cop"
 import { layerDataService, type LayerGeoFeature } from "../../services/layerData.service"
-
-function createDivIcon(style: LayerStyleConfig): L.DivIcon {
-  const color = style.color || "#3B82F6"
-  const emoji = style.icon || "📍"
-  const size = style.icon_size || 28
-  return L.divIcon({
-    html: `<div style="
-      width: ${size}px; height: ${size}px;
-      background: ${color}20;
-      border: 2px solid ${color};
-      border-radius: 4px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: ${Math.round(size * 0.5)}px;
-    ">${emoji}</div>`,
-    className: "",
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
-  })
-}
 
 function MarkerRenderer({ features, style }: { features: LayerGeoFeature[]; style: LayerStyleConfig }) {
   return (

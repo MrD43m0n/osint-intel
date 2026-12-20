@@ -1589,3 +1589,19 @@ Pendiente del lote 5, no tocado:
 - PR-33 (paginación), PR-43 (retención de datos personales): diseño, no parches.
 - PR-08 (XSS en COP) y PR-26/PR-28/PR-08 headers: nginx, requieren OK por archivo.
 - PR-39, PR-40, PR-41, PR-06, PR-09: archivos de producción (CI, compose, `.env*`), requieren OK por archivo.
+
+## 71. Lote 5 (continuación, código): PR-08 (XSS en iconos COP) y PR-38 (backup y restore) (2026-12-20)
+
+Sin archivos de producción en este cambio.
+
+- **PR-08 (XSS en COP):** `frontend/src/components/cop/layerIcon.ts` (extraído de `LayerRenderer.tsx`): el icono de capa ya no interpola `style_config` en una cadena HTML. El color se valida como hex (si no, usa el valor por defecto), el tamaño se limita a 8–96 px y el emoji se escribe con `textContent`. La cabecera CSP de nginx (PR-08 en la parte de cabeceras) sigue pendiente porque es un archivo de producción.
+- **PR-38 (backup y restore):** `scripts/backup.sh` y `scripts/restore.sh`:
+  - `DB_CONTAINER` ejecuta `pg_dump`/`psql` dentro del contenedor con `docker exec`, sin necesidad de PostgreSQL en el host. La contraseña se pasa por nombre (`-e PGPASSWORD`), no en la línea de comandos.
+  - `backup.sh`: si el volcado falla, se borra el archivo a medias (`trap ... ERR`).
+  - `restore.sh`: sin terminal interactiva ni `RESTORE_CONFIRM=yes`, aborta en vez de quedarse esperando `read`.
+  - Se corrigió `-mtime +${RETENTION_DAYS}` a `-mtime +"${RETENTION_DAYS}"`.
+
+Tests nuevos: `frontend/src/components/cop/layerIcon.test.ts` (5 casos: HTML inyectado, color inválido, hex válido, tamaño fuera de rango, emoji como texto).
+
+Verificado: `bash -n` en ambos scripts; con un `pg_dump` falso que falla, no queda archivo; `restore.sh` sin confirmación aborta con mensaje.
+No verificado: backup y restore contra una base real (Docker caído en esta sesión; "restauración nunca probada" de PR-38 sigue abierto hasta hacerlo).

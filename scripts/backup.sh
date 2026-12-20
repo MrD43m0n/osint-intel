@@ -2,6 +2,11 @@
 # OSINT Intel - Database Backup Script
 # Usage: ./backup.sh [daily|weekly|manual]
 # Cron example: 0 2 * * * /path/to/backup.sh daily
+#
+# Variables:
+#   DB_CONTAINER  si se define, pg_dump corre dentro de ese contenedor (docker exec), así no hace
+#                 falta instalar PostgreSQL en el host. Ej.: DB_CONTAINER=osint_db
+#   PGPASSWORD    contraseña de la BD (se pasa al contenedor por nombre, no se imprime).
 
 set -euo pipefail
 
@@ -12,16 +17,28 @@ DB_HOST="${DB_HOST:-localhost}"
 DB_PORT="${DB_PORT:-5433}"
 DB_NAME="${DB_NAME:-osint_db}"
 DB_USER="${DB_USER:-osint}"
+DB_CONTAINER="${DB_CONTAINER:-}"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 BACKUP_FILE="${BACKUP_DIR}/${DB_NAME}_${BACKUP_TYPE}_${TIMESTAMP}.sql.gz"
 
 mkdir -p "${BACKUP_DIR}"
 
+# Un volcado a medias no debe quedar como si fuera un backup válido.
+trap 'rm -f "${BACKUP_FILE}"' ERR
+
 echo "[$(date)] Starting ${BACKUP_TYPE} backup of ${DB_NAME}..."
 
-pg_dump -h "${DB_HOST}" -p "${DB_PORT}" -U "${DB_USER}" -d "${DB_NAME}" \
-    --no-owner --no-privileges --clean --if-exists \
-    | gzip > "${BACKUP_FILE}"
+if [ -n "${DB_CONTAINER}" ]; then
+    # -e PGPASSWORD toma el valor del entorno del host, sin ponerlo en la línea de comandos.
+    docker exec -i -e PGPASSWORD "${DB_CONTAINER}" pg_dump \
+        -U "${DB_USER}" -d "${DB_NAME}" \
+        --no-owner --no-privileges --clean --if-exists \
+        | gzip > "${BACKUP_FILE}"
+else
+    pg_dump -h "${DB_HOST}" -p "${DB_PORT}" -U "${DB_USER}" -d "${DB_NAME}" \
+        --no-owner --no-privileges --clean --if-exists \
+        | gzip > "${BACKUP_FILE}"
+fi
 
 FILESIZE=$(du -h "${BACKUP_FILE}" | cut -f1)
 echo "[$(date)] Backup created: ${BACKUP_FILE} (${FILESIZE})"
@@ -35,9 +52,8 @@ else
 fi
 
 # Cleanup old backups
-find "${BACKUP_DIR}" -name "${DB_NAME}_*.sql.gz" -mtime +${RETENTION_DAYS} -delete
+find "${BACKUP_DIR}" -name "${DB_NAME}_*.sql.gz" -mtime +"${RETENTION_DAYS}" -delete
 REMAINING=$(find "${BACKUP_DIR}" -name "${DB_NAME}_*.sql.gz" | wc -l)
 echo "[$(date)] Retention: ${REMAINING} backups kept (retention: ${RETENTION_DAYS} days)"
 
-# Log rotation info
 echo "[$(date)] Backup complete: ${BACKUP_TYPE}"
