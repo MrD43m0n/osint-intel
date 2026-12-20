@@ -95,6 +95,7 @@ class TestRagService:
     @patch("app.services.rag_service.search_similar_events")
     @patch("app.services.rag_service.search_recent_alerts")
     @patch("app.services.rag_service.search_active_incidents")
+    @pytest.mark.hf_model
     def test_rag_query_integration(
         self, mock_incidents, mock_alerts, mock_events
     ):
@@ -115,6 +116,7 @@ class TestRagService:
         assert len(result.sources) == 1
         assert "Test Event" in result.sources[0]
 
+    @pytest.mark.hf_model
     def test_get_embedding_returns_numpy(self):
         from app.services.embedding_service import get_embedding
         emb = get_embedding("test query osint")

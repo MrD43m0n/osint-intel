@@ -15,9 +15,22 @@ from unittest.mock import MagicMock
 from app.services.streaming import nlp_consumer
 
 
-class _StopLoop(Exception):
+class _StopLoop(BaseException):
     """Excepción de control para salir del `while True` de run_nlp_consumer()
-    tras procesar exactamente un mensaje, sin necesidad de un consumer real."""
+    tras procesar exactamente un mensaje, sin necesidad de un consumer real.
+
+    Hereda de BaseException (no Exception) para que el `except Exception` del
+    consumer no la capture y no entre en la pausa de reconexión de 10 s.
+    """
+
+
+def _one_message_consumer(message):
+    """Consumer falso: entrega un mensaje y luego corta el loop.
+
+    El consumer se reutiliza entre vueltas (PR-14), así que el corte debe venir
+    de la propia iteración y no de una segunda llamada a get_consumer."""
+    yield message
+    raise _StopLoop()
 
 
 RAW_ITEM = {
@@ -55,7 +68,7 @@ def _run_one_message(monkeypatch, classify_mock):
     monkeypatch.setattr(
         nlp_consumer,
         "get_consumer",
-        MagicMock(side_effect=[[_make_message(RAW_ITEM)], _StopLoop()]),
+        MagicMock(return_value=_one_message_consumer(_make_message(RAW_ITEM))),
     )
     produce_mock = MagicMock()
     monkeypatch.setattr(nlp_consumer, "produce", produce_mock)

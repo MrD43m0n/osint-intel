@@ -1499,3 +1499,25 @@ Cambios de comportamiento que conviene conocer:
 Verificación: `tsc -b` sin errores; `npm run lint` exit 0; `npm run build` exit 0; `vitest run` en la suite completa (ver resultado de la corrida).
 
 Pendiente: PR-20 (suite de backend no hermética) bloquea `backend-test`; los 13 avisos `exhaustive-deps` quedan como deuda menor.
+
+## 66. Lote 4: suite de backend hermética (PR-20, 2026-12-20)
+
+Estado previo: la corrida completa se colgaba en `test_nlp_consumer` (timeout) y, tras corregirlo, quedaban 19 fallos.
+
+Causas y cambios:
+- **Cuelgue (causado por PR-14, Lote 3):** el consumidor NLP ahora se reutiliza entre vueltas; el test seguía el contrato antiguo (segunda llamada a `get_consumer` como corte) y el `while True` giraba sin fin. Corregido el test: `_StopLoop` pasa a `BaseException` (no la captura el `except Exception` del consumer) y el corte sale de la propia iteración. El código de producción no cambia: Kafka devuelve un iterable vacío tras el timeout y el loop sigue.
+- **12 tests de modelos HuggingFace** (`test_classifier_trainer`, `test_event_classifier`, `test_metrics`, `test_rag_service`): marcados `@pytest.mark.hf_model`. Se omiten salvo `OSINT_HF_MODELS=1`; el modelo `sentence-transformers/all-MiniLM-L6-v2` no está en caché en este equipo.
+- **6 tests de `test_e2e.py`**: requieren un servidor vivo en `API_BASE` y escriben datos. Se omiten salvo `OSINT_E2E=1`.
+- **`test_health_detailed`**: el endpoint `/health/detailed` no existe en la app; el test apunta ahora a `/health`.
+- **3 tests de WebSocket** eran stubs vacíos marcados como omitidos. Reemplazados por pruebas reales de `broadcast` (envío a todos, descarte de conexiones caídas, lista vacía). Requieren `pytest-asyncio`, que el CI ya instala.
+- **Redis compartido:** `tests/conftest.py` usa la db 15 por defecto, separada de la db 0 de desarrollo.
+
+Lógica de omisión: `tests/conftest.py` (`pytest_collection_modifyitems`); marcadores registrados en `pytest.ini`.
+
+Verificación: `pytest tests` completo: **276 pasan, 19 omitidos (opt-in), 0 fallos**, en ~15 s (antes: cuelgue). Con `pytest-asyncio` instalado en el venv local.
+
+Pendiente:
+- `RATE_LIMIT_ENABLED` está declarado en `config.py` y en `conftest.py`, pero ningún módulo de la app lo lee: el rate limiter siempre está activo. No se conectó porque cambiaría el comportamiento de producción.
+- `.github/workflows/ci.yml` (archivo de producción, requiere OK por diff): (a) la línea de `integration-test` que hace `curl .../health/detailed` fallará porque el endpoint no existe; cambiar a `/health`. (b) `REDIS_URL: .../0` en el job de tests sobrescribe la db 15; no afecta el resultado porque el job tiene su propio servicio Redis.
+- Los modelos se pueden ejecutar con `OSINT_HF_MODELS=1` después de cachear `all-MiniLM-L6-v2`; no se verificó en esta sesión.
+- Imports sin uso preexistentes en tests (`conftest.py`, `test_websocket_manager.py`, `test_integration.py`): fuera del alcance de lint del CI.

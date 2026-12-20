@@ -107,7 +107,8 @@ class TestHealthEndpoint:
         assert "status" in data
 
     def test_health_detailed(self, client):
-        response = client.get("/health/detailed")
+        # /health/detailed ya no existe; el endpoint vigente es /health (PR-20: test obsoleto).
+        response = client.get("/health")
         assert response.status_code in (200, 503)
 
 

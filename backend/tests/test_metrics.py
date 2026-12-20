@@ -86,6 +86,7 @@ def test_metrics_collector_records_classifier_confidence_by_method():
 
 @pytest.mark.service
 @pytest.mark.slow
+@pytest.mark.hf_model
 def test_embedding_service_feeds_embedding_norm_metric_with_real_data():
     """Tras generar un embedding real, /metrics debe reflejar su norma (RSK-007)."""
     from app.core.metrics import metrics
@@ -101,6 +102,7 @@ def test_embedding_service_feeds_embedding_norm_metric_with_real_data():
 
 @pytest.mark.service
 @pytest.mark.slow
+@pytest.mark.hf_model
 def test_classifier_trainer_feeds_classifier_confidence_metric_with_real_data():
     """Tras clasificar un evento real, /metrics debe reflejar su confianza (RSK-007)."""
     from app.core.metrics import metrics

@@ -3,6 +3,7 @@ from app.services.classifier_trainer import classify, train, _load_model
 
 
 class TestClassifierTrainer:
+    @pytest.mark.hf_model
     def test_classify_fallback_zero_shot(self):
         result = classify("robo a mano armada en lima")
         assert "category" in result
@@ -11,11 +12,13 @@ class TestClassifierTrainer:
         assert result["method"] in ("zero_shot", "trained")
         assert 0.0 <= result["confidence"] <= 1.0
 
+    @pytest.mark.hf_model
     def test_classify_short_text(self):
         result = classify("cualquier cosa")
         assert isinstance(result["category"], str)
         assert result["method"] in ("zero_shot", "trained")
 
+    @pytest.mark.hf_model
     def test_train_and_classify(self):
         examples = [
             {"text": "robo asalto homicidio crimen", "category": "security"},
@@ -36,6 +39,7 @@ class TestClassifierTrainer:
         assert disaster["category"] == "natural_disaster"
         assert disaster["method"] == "trained"
 
+    @pytest.mark.hf_model
     def test_train_insufficient_labels(self):
         examples = [
             {"text": "robo en lima", "category": "security"},

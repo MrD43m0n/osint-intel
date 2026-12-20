@@ -35,17 +35,46 @@ class TestWebSocketManager:
         manager.disconnect(ws_unknown)
         assert len(manager._connections) == 1
 
-    @pytest.mark.skip(reason="Requires pytest-asyncio")
-    def test_broadcast(self):
-        pass
+    @pytest.mark.asyncio
+    async def test_broadcast(self):
+        from app.services.websocket_manager import WebSocketManager
 
-    @pytest.mark.skip(reason="Requires pytest-asyncio")
-    def test_broadcast_stale(self):
-        pass
+        manager = WebSocketManager()
+        ws1, ws2 = AsyncMock(), AsyncMock()
+        manager._connections = [ws1, ws2]
 
-    @pytest.mark.skip(reason="Requires pytest-asyncio")
-    def test_broadcast_empty(self):
-        pass
+        await manager.broadcast({"type": "alert", "n": 1})
+
+        ws1.send_text.assert_awaited_once()
+        ws2.send_text.assert_awaited_once()
+        assert '"type": "alert"' in ws1.send_text.await_args.args[0]
+        assert len(manager._connections) == 2
+
+    @pytest.mark.asyncio
+    async def test_broadcast_stale(self):
+        from app.services.websocket_manager import WebSocketManager
+
+        manager = WebSocketManager()
+        caida, viva = AsyncMock(), AsyncMock()
+        caida.send_text.side_effect = RuntimeError("conexión cerrada")
+        manager._connections = [caida, viva]
+
+        await manager.broadcast({"type": "alert"})
+
+        viva.send_text.assert_awaited_once()
+        assert caida not in manager._connections
+        assert viva in manager._connections
+
+    @pytest.mark.asyncio
+    async def test_broadcast_empty(self):
+        from app.services.websocket_manager import WebSocketManager
+
+        manager = WebSocketManager()
+        manager._connections = []
+
+        await manager.broadcast({"type": "alert"})  # no debe lanzar
+
+        assert manager._connections == []
 
     def test_broadcast_sync_no_event_loop(self):
         from app.services.websocket_manager import WebSocketManager

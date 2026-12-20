@@ -3,7 +3,8 @@ import os
 os.environ.setdefault("ENV", "testing")
 os.environ.setdefault("DATABASE_URL", "postgresql://osint:osint@localhost:5433/osint_db_test")
 os.environ.setdefault("KAFKA_BOOTSTRAP_SERVERS", "")
-os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
+# Db 15: la app en desarrollo usa la db 0; los tests no deben compartir sus claves (PR-20).
+os.environ.setdefault("REDIS_URL", "redis://localhost:6379/15")
 os.environ.setdefault("JWT_SECRET", "test_secret_not_for_production")
 os.environ.setdefault("CORS_ORIGINS", "http://localhost:3000")
 os.environ.setdefault("INGESTION_ENABLED", "false")
@@ -139,3 +140,25 @@ def auth_headers():
         return {"Authorization": f"Bearer {token}"}
     finally:
         db.close()
+
+
+def pytest_collection_modifyitems(config, items):
+    """Hermeticidad de la suite (PR-20).
+
+    - `hf_model`: tests que necesitan el modelo de HuggingFace en caché. Se omiten salvo
+      OSINT_HF_MODELS=1 (antes descargaban el modelo o se colgaban sin red).
+    - `e2e` (tests/test_e2e.py): requieren un servidor vivo en API_BASE y escriben datos.
+      Se omiten salvo OSINT_E2E=1.
+    """
+    import pytest as _pytest
+
+    run_hf = os.environ.get("OSINT_HF_MODELS") == "1"
+    run_e2e = os.environ.get("OSINT_E2E") == "1"
+    skip_hf = _pytest.mark.skip(reason="requiere modelo HuggingFace en caché: definir OSINT_HF_MODELS=1")
+    skip_e2e = _pytest.mark.skip(reason="requiere servidor vivo en API_BASE: definir OSINT_E2E=1")
+
+    for item in items:
+        if "hf_model" in item.keywords and not run_hf:
+            item.add_marker(skip_hf)
+        if item.path.name == "test_e2e.py" and not run_e2e:
+            item.add_marker(skip_e2e)

@@ -42,21 +42,25 @@ class TestClassifyEventBatch:
 
 
 class TestZeroShotClassify:
+    @pytest.mark.hf_model
     def test_zero_shot_security(self):
         category, confidence = zero_shot_classify("robo a mano armada asesinato")
         assert category == "security"
         assert 0.0 < confidence <= 1.0
 
+    @pytest.mark.hf_model
     def test_zero_shot_natural_disaster(self):
         category, confidence = zero_shot_classify("terremoto de gran magnitud destructivo")
         assert category == "natural_disaster"
         assert 0.0 < confidence <= 1.0
 
+    @pytest.mark.hf_model
     def test_zero_shot_social(self):
         category, confidence = zero_shot_classify("protesta masiva huelga general")
         assert category in ("social_event", "general")
         assert 0.0 <= confidence <= 1.0
 
+    @pytest.mark.hf_model
     def test_zero_shot_short_text(self):
         category, confidence = zero_shot_classify("sol")
         assert isinstance(category, str)
