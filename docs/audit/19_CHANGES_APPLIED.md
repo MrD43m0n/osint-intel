@@ -1525,3 +1525,13 @@ Pendiente:
 ### Diff de `.github/workflows/ci.yml` aplicado: integración (PR-20, aprobado por el usuario)
 - `integration-test`, paso "Verify API endpoints": `curl .../health/detailed` → `curl .../health/live`. `/health/detailed` no existe en la app; `/health/live` existe (`backend/app/routes/health.py`) y no se verificaba en CI.
 - Verificado: el YAML parsea. No verificado: una corrida real en GitHub (requiere push).
+
+## 67. CI: fallo de `npm run test` en GitHub Actions (2026-12-20)
+
+Síntoma: el job "Frontend - Lint & Build" fallaba en `npm run test` (tests fallaban al cargar, no por aserciones). Los logs requieren permisos de admin; se diagnosticó reproduciendo el paso en una copia limpia con `npm ci --legacy-peer-deps`.
+
+Causa: `@testing-library/jest-dom` necesita `@testing-library/dom` como peer, pero el paquete no estaba declarado en `package.json`. En el equipo local existía como dependencia transitiva; con `npm ci --legacy-peer-deps` no se instala y todos los archivos que cargan `jest-dom` fallaban con "Cannot find package '@testing-library/dom'" (22 archivos).
+
+Cambio: `frontend/package.json` declara `@testing-library/dom@^10.4.2` en devDependencies (misma versión que se resolvía localmente) y se actualizó `package-lock.json`.
+
+Verificado en copia limpia: `npm ci --legacy-peer-deps` y `npm run test` → 42 archivos, 456 pruebas pasan. `npm run build` → exit 0.
