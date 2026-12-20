@@ -1,14 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { filesService } from "./files.service"
-import { api } from "../utils/api"
+import { api, apiFetch } from "../utils/api"
 import type { FileOut } from "./files.service"
 
 vi.mock("../utils/api", () => ({
+  API_BASE: "/api",
   api: {
     get: vi.fn(),
     post: vi.fn(),
     delete: vi.fn(),
   },
+  apiFetch: vi.fn(),
 }))
 
 const mockFile: FileOut = {
@@ -69,21 +71,35 @@ describe("filesService", () => {
     expect(api.delete).toHaveBeenCalledWith("/files/file-1")
   })
 
-  it("downloadUrl() devuelve la ruta de descarga esperada", () => {
-    expect(filesService.downloadUrl("file-1")).toBe("/api/files/file-1/download")
+  it("fetchBlob() descarga con el token (apiFetch) y devuelve el blob", async () => {
+    const blob = new Blob(["x"], { type: "image/jpeg" })
+    vi.mocked(apiFetch).mockResolvedValue(new Response(blob, { status: 200 }))
+    const result = await filesService.fetchBlob("file-1")
+    expect(apiFetch).toHaveBeenCalledWith("/api/files/file-1/download")
+    expect(result).toBeInstanceOf(Blob)
   })
 
-  it("getThumbnailUrl() devuelve thumbnail_url cuando existe", () => {
-    const fileConThumb: FileOut = { ...mockFile, thumbnail_url: "/thumbs/file-1.jpg" }
-    expect(filesService.getThumbnailUrl(fileConThumb)).toBe("/thumbs/file-1.jpg")
+  it("fetchBlob() lanza si el servidor responde error (p. ej. 401)", async () => {
+    vi.mocked(apiFetch).mockResolvedValue(new Response(null, { status: 401 }))
+    await expect(filesService.fetchBlob("file-1")).rejects.toThrow("HTTP 401")
   })
 
-  it("getThumbnailUrl() sin thumbnail pero con mime image/* usa la ruta de descarga", () => {
-    expect(filesService.getThumbnailUrl(mockFile)).toBe("/api/files/file-1/download")
-  })
-
-  it("getThumbnailUrl() devuelve null para archivos no-imagen sin thumbnail", () => {
-    const pdfFile: FileOut = { ...mockFile, mime_type: "application/pdf" }
-    expect(filesService.getThumbnailUrl(pdfFile)).toBeNull()
+  it("openFile() abre una URL de objeto local, no la ruta directa del backend", async () => {
+    vi.mocked(apiFetch).mockResolvedValue(new Response(new Blob(["x"]), { status: 200 }))
+    const createObjectURL = vi.fn(() => "blob:local-1")
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL, revokeObjectURL }))
+    const open = vi.fn()
+    vi.stubGlobal("open", open)
+    vi.useFakeTimers()
+    try {
+      await filesService.openFile("file-1")
+      expect(open).toHaveBeenCalledWith("blob:local-1", "_blank", "noopener,noreferrer")
+      vi.advanceTimersByTime(60_000)
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:local-1")
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    }
   })
 })

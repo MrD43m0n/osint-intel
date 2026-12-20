@@ -9,7 +9,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.auth import (
     hash_password, verify_password, create_access_token,
-    create_refresh_token, get_current_user, log_audit,
+    create_refresh_token, get_current_user, get_jwt_secret, log_audit,
 )
 from app.core.rate_limiter import (
     rate_limit, check_login_failed_limit, record_login_failure, reset_login_failures,
@@ -250,7 +250,8 @@ No requiere header `Authorization`: el refresh token se envía en el cuerpo de l
 )
 def refresh(data: RefreshRequest, db: Session = Depends(get_db)):
     try:
-        payload = jwt.decode(data.refresh_token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+        # Mismo secreto que firma los access tokens (get_jwt_secret), incluido el aleatorio en dev.
+        payload = jwt.decode(data.refresh_token, get_jwt_secret(), algorithms=[settings.JWT_ALGORITHM])
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Refresh token inválido o expirado")
 

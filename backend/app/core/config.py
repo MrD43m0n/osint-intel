@@ -91,14 +91,27 @@ class Settings(BaseSettings):
                 "ADMIN_USERNAME y ADMIN_PASSWORD deben estar configurados en producción."
             )
 
-        if self.DATABASE_URL and "postgresql://" in self.DATABASE_URL:
+        # No se registra nunca el valor de la contraseña: solo que es un valor conocido.
+        weak_passwords = ("osint", "postgres", "admin", "password", "changeme")
+        if self.DATABASE_URL and "postgresql" in self.DATABASE_URL:
             from urllib.parse import urlparse
             parsed = urlparse(self.DATABASE_URL)
-            if parsed.password and parsed.password in ("osint", "postgres", "admin", "password", "changeme"):
-                logger.warning(
-                    "La contraseña de la base de datos parece ser un valor por defecto (%s). "
-                    "Cámbiala en producción.", parsed.password
+            if parsed.password and parsed.password in weak_passwords:
+                errors.append(
+                    "La contraseña de la base de datos es un valor por defecto conocido. "
+                    "Cámbiala en DATABASE_URL antes de desplegar."
                 )
+
+        if self.JWT_SECRET and len(self.JWT_SECRET) < 32:
+            errors.append(
+                "JWT_SECRET es demasiado corto (mínimo 32 caracteres). "
+                "Genera uno con: python -c \"import secrets; print(secrets.token_hex(32))\""
+            )
+
+        if self.ADMIN_PASSWORD and self.ADMIN_PASSWORD.lower() in weak_passwords:
+            errors.append(
+                "ADMIN_PASSWORD es un valor por defecto conocido. Usa una contraseña única."
+            )
 
         if errors:
             raise RuntimeError(

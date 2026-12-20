@@ -1,3 +1,4 @@
+import hmac
 import logging
 import secrets
 from datetime import timedelta
@@ -93,7 +94,8 @@ async def get_current_user(
         user = db.query(User).filter(User.id == int(payload["sub"])).first()
         if user and user.is_active:
             return user
-    if settings.API_KEY and x_api_key == settings.API_KEY:
+    # Comparación en tiempo constante (no revela la clave por tiempo de respuesta).
+    if settings.API_KEY and x_api_key and hmac.compare_digest(x_api_key, settings.API_KEY):
         admin = db.query(User).filter(User.role == "admin").first()
         if admin:
             return admin

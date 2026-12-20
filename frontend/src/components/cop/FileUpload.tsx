@@ -1,10 +1,31 @@
 import { Upload, FileText, Loader2, Trash2 } from "lucide-react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { filesService, type FileOut } from "../../services/files.service"
 import { useLoad } from "../../hooks/useLoad"
 
 interface FileUploadProps {
   incidentId: string
+}
+
+/** Miniatura de imagen descargada con el token (un <img src> no envía el header Authorization). */
+function FileThumb({ file }: { file: FileOut }) {
+  const { data: url } = useLoad(
+    async () => URL.createObjectURL(await filesService.fetchBlob(file.id)),
+    [file.id],
+  )
+  // Libera la URL anterior al cambiar de archivo y al desmontar.
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [url])
+  if (!url) return <FileText className="w-4 h-4 shrink-0 text-text-secondary" />
+  return (
+    <button
+      type="button"
+      onClick={() => void filesService.openFile(file.id)}
+      className="shrink-0"
+      aria-label={`Abrir ${file.original_filename}`}
+    >
+      <img src={url} alt={file.original_filename} className="w-8 h-8 rounded object-cover" />
+    </button>
+  )
 }
 
 export function FileUpload({ incidentId }: FileUploadProps) {
@@ -73,25 +94,18 @@ export function FileUpload({ incidentId }: FileUploadProps) {
           {files.map((file) => (
             <div key={file.id} className="flex items-center gap-2 text-[10px] text-text-secondary bg-bg-primary rounded-md p-1.5 group">
               {file.mime_type.startsWith("image/") ? (
-                <a href={filesService.downloadUrl(file.id)} target="_blank" rel="noopener noreferrer" className="shrink-0">
-                  <img
-                    src={filesService.downloadUrl(file.id)}
-                    alt={file.original_filename}
-                    className="w-8 h-8 rounded object-cover"
-                  />
-                </a>
+                <FileThumb file={file} />
               ) : (
                 <FileText className="w-4 h-4 shrink-0 text-text-secondary" />
               )}
               <div className="flex-1 min-w-0">
-                <a
-                  href={filesService.downloadUrl(file.id)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="truncate block text-text-primary hover:text-blue-400 transition-colors"
+                <button
+                  type="button"
+                  onClick={() => void filesService.openFile(file.id)}
+                  className="truncate block w-full text-left text-text-primary hover:text-blue-400 transition-colors"
                 >
                   {file.original_filename}
-                </a>
+                </button>
                 <span className="text-[8px]">{formatSize(file.size_bytes)}</span>
               </div>
               <button

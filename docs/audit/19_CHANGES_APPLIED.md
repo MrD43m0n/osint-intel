@@ -1568,3 +1568,24 @@ Verificado: `vitest run` completo → 42 archivos, 459 pruebas pasan; `npm run l
 No verificado en esta sesión: suite completa de backend. Docker Desktop no está arriba, así que Postgres de pruebas (`localhost:5433`) no responde y 2 fallos + 5 errores son de conexión, no de código (271 pasan). Pendiente: correrla cuando Postgres esté arriba.
 
 Pendiente del lote: el mensaje de error se muestra, pero el mapa conserva los últimos puntos cargados; no se limpian para no borrar el dato previo.
+
+## 70. Lote 5 (parcial, código): PR-42, PR-27, PR-35, PR-36 (2026-12-20)
+
+Sin archivos de producción en este cambio (compose, Dockerfiles, nginx, CI, `.env*`).
+
+- **PR-42 (WebSocket):** `backend/app/core/ws_auth.py` consulta el usuario en BD (`_load_active_user`, en hilo aparte) y rechaza usuarios desactivados o inexistentes aunque el token sea válido. El rol se toma de la BD, no del claim. Pendiente: pasar el token de query string a otro mecanismo (requiere cambio en frontend y nginx; no se hizo).
+- **PR-27 (validación de producción):** `backend/app/core/config.py`: el log ya no escribe la contraseña de la BD (antes la imprimía); JWT_SECRET < 32 caracteres y contraseñas por defecto (BD y ADMIN_PASSWORD) son errores de arranque en producción. `backend/app/core/auth.py`: la API key se compara con `hmac.compare_digest`. `backend/app/routes/auth.py`: `/auth/refresh` usa `get_jwt_secret()`; antes decodificaba con `settings.JWT_SECRET`, que vacío en desarrollo hacía fallar siempre el refresh.
+- **PR-35 (adjuntos del COP):** `frontend/src/services/files.service.ts` descarga con `apiFetch` (token) y abre una URL de objeto local (`openFile`, `fetchBlob`). `FileUpload.tsx` ya no usa `<a href>` ni `<img src>` hacia `/api/files/*`; las miniaturas se cargan como blob y liberan su URL. Se eliminaron `downloadUrl` y `getThumbnailUrl`, que no tenían consumidores y generaban las URL sin token.
+- **PR-36 (RSS):** `backend/app/services/ingestion_service.py` descarga cada feed con `requests.get(timeout=(5, 10))` antes de parsearlo; un feed caído no detiene a los demás.
+
+Tests nuevos: `backend/tests/core/test_ws_auth.py` (4), `backend/tests/core/test_config_production.py` (6), `backend/tests/services/test_rss_timeout.py` (2). Actualizados: `frontend/src/services/files.service.test.ts`, `frontend/src/components/cop/FileUpload.test.tsx`.
+
+Verificado: frontend `vitest run` → 459 pruebas pasan; `npm run lint` sin errores; `tsc -b` exit 0; ruff E9/F sobre los módulos tocados limpio; los tests nuevos de backend pasan (12).
+No verificado: suite completa de backend. Docker Desktop sigue caído, así que Postgres de pruebas no responde y los tests que usan BD no corrieron en local. El cambio en `/auth/refresh` y en la API key toca rutas que sí usan BD: revisar en el CI.
+
+Pendiente del lote 5, no tocado:
+- PR-47 (índices `ix_*_id` duplicados): cambio de modelo y migración de Alembic; requiere decisión.
+- PR-44 (dependencias con `>=`): fijar versiones cambia el build; requiere decisión.
+- PR-33 (paginación), PR-43 (retención de datos personales): diseño, no parches.
+- PR-08 (XSS en COP) y PR-26/PR-28/PR-08 headers: nginx, requieren OK por archivo.
+- PR-39, PR-40, PR-41, PR-06, PR-09: archivos de producción (CI, compose, `.env*`), requieren OK por archivo.

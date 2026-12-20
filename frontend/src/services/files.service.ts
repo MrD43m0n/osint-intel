@@ -1,4 +1,4 @@
-import { api } from "../utils/api"
+import { api, API_BASE, apiFetch } from "../utils/api"
 
 export interface FileOut {
   id: string
@@ -37,17 +37,17 @@ export const filesService = {
     return api.delete<void>(`/files/${id}`)
   },
 
-  downloadUrl(id: string): string {
-    return `/api/files/${id}/download`
+  // <a href> e <img src> no envían el header Authorization (PR-35): el archivo se descarga con
+  // el token y se expone como URL de objeto local.
+  async fetchBlob(id: string): Promise<Blob> {
+    const res = await apiFetch(`${API_BASE}/files/${id}/download`)
+    if (!res.ok) throw new Error(`No se pudo obtener el archivo (HTTP ${res.status})`)
+    return res.blob()
   },
 
-  getThumbnailUrl(file: FileOut): string | null {
-    if (file.thumbnail_url) {
-      return file.thumbnail_url.startsWith("http") ? file.thumbnail_url : file.thumbnail_url
-    }
-    if (file.mime_type.startsWith("image/")) {
-      return `/api/files/${file.id}/download`
-    }
-    return null
+  async openFile(id: string): Promise<void> {
+    const url = URL.createObjectURL(await filesService.fetchBlob(id))
+    window.open(url, "_blank", "noopener,noreferrer")
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
   },
 }

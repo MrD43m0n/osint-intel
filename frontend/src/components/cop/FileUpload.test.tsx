@@ -10,7 +10,8 @@ vi.mock("../../services/files.service", () => ({
     list: vi.fn(),
     upload: vi.fn(),
     delete: vi.fn(),
-    downloadUrl: vi.fn((id: string) => `/api/files/${id}/download`),
+    fetchBlob: vi.fn(async () => new Blob(["img"], { type: "image/jpeg" })),
+    openFile: vi.fn(async () => undefined),
   },
 }))
 
@@ -63,6 +64,19 @@ describe("FileUpload", () => {
       expect(screen.getByText("informe.pdf")).toBeInTheDocument()
     })
     expect(screen.getByText("1.5 KB")).toBeInTheDocument()
+  })
+
+  it("al hacer click en el nombre abre el archivo con descarga autenticada (no un href directo)", async () => {
+    const user = userEvent.setup()
+    vi.mocked(filesService.list).mockResolvedValue({
+      files: [buildFile({ id: "f9", original_filename: "acta.pdf", mime_type: "application/pdf" })],
+      total: 1,
+    })
+    render(<FileUpload incidentId="inc-1" />)
+
+    await user.click(await screen.findByRole("button", { name: "acta.pdf" }))
+
+    expect(filesService.openFile).toHaveBeenCalledWith("f9")
   })
 
   it("formatea tamaños en bytes y en MB correctamente", async () => {

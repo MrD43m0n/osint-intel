@@ -104,7 +104,8 @@ def fetch_rss_peru():
     items = []
     for url in RSS_FEEDS_PERU:
         try:
-            feed = feedparser.parse(url)
+            # Descarga con timeout: feedparser.parse(url) no tenía límite y un feed colgado bloqueaba la ingesta.
+            feed = feedparser.parse(requests.get(url, timeout=(5, 10)).content)
             for entry in feed.entries:
                 published = utcnow()
                 if hasattr(entry, "published_parsed") and entry.published_parsed:
