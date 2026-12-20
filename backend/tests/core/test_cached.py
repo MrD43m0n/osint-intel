@@ -127,3 +127,47 @@ class TestCachedDecorator:
 
         assert my_test_func.__name__ == "my_test_func"
         assert my_test_func.__doc__ == "docstring"
+
+
+class TestCachedWithDbSession:
+    """PR-31: el decorador va encima de la función (no encima de @router.get) y debe
+    ignorar la sesión `db` en la clave y serializar modelos Pydantic/fechas."""
+
+    def test_db_session_not_in_key_and_key_stable(self):
+        from app.core.cached import cached
+        from datetime import datetime
+
+        mock_client = MagicMock()
+        mock_client.get.return_value = None
+
+        @cached(ttl=10)
+        def handler(db=None):
+            return {"ts": datetime(2026, 1, 1)}
+
+        with patch("app.core.cached._get_client", return_value=mock_client):
+            handler(db=object())   # objeto no serializable como kwarg
+            handler(db=object())   # otra sesión: misma clave
+
+        keys = [c.args[0] for c in mock_client.setex.call_args_list]
+        assert len(keys) == 2 and keys[0] == keys[1]
+
+    def test_result_is_json_serializable_via_jsonable_encoder(self):
+        import json
+        from app.core.cached import cached
+        from pydantic import BaseModel
+
+        class Out(BaseModel):
+            n: int
+
+        mock_client = MagicMock()
+        mock_client.get.return_value = None
+
+        @cached(ttl=10)
+        def handler():
+            return Out(n=3)
+
+        with patch("app.core.cached._get_client", return_value=mock_client):
+            assert handler() == Out(n=3)
+
+        payload = mock_client.setex.call_args.args[2]
+        assert json.loads(payload) == {"n": 3}

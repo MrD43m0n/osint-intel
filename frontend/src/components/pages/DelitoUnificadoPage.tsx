@@ -105,7 +105,7 @@ export function DelitoUnificadoPage() {
           )}
           <span className="flex items-center gap-1">
             <Shield className="w-4 h-4" />
-            {total.toLocaleString()} denuncias
+            {total.toLocaleString("es-PE")} denuncias
           </span>
         </div>
       </div>

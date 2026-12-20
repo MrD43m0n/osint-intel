@@ -269,7 +269,6 @@ def generate_answer_from_context(query: str, context_str: str) -> str:
     This provides a rule-based answer when no LLM is available.
     For production, integrate with an LLM API (OpenAI, Mistral, Llama).
     """
-    context = RagContext()
 
     lines = context_str.split("\n")
     event_count = 0

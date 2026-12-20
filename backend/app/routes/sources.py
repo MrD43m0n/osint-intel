@@ -10,7 +10,6 @@ from app.models.raw_item import RawItem
 router = APIRouter(prefix="/sources", tags=["Sources"], dependencies=[Depends(get_current_user)])
 
 
-@cached(ttl=60)
 @router.get(
     "",
     summary="Top 20 fuentes de ingesta por volumen de items",
@@ -23,6 +22,7 @@ lista vacía. El resultado se cachea 60 segundos (`@cached(ttl=60)`).
 Requiere estar autenticado (dependencia a nivel de router).""",
     responses={401: {"description": "No autenticado"}},
 )
+@cached(ttl=60)
 def get_sources(db: Session = Depends(get_db)):
     source_counts = (
         db.query(func.trim(RawItem.source), func.count(RawItem.id))

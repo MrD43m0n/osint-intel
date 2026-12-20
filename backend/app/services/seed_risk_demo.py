@@ -1,15 +1,13 @@
 import uuid
 import logging
-import random
 from datetime import timedelta
 from sqlalchemy.orm import Session
 from app.utils.time_utils import utcnow
-from app.models.cop import OwnUnit, CriticalAsset, RouteImpact, Incident, IncidentSource
+from app.models.cop import OwnUnit, CriticalAsset, RouteImpact, Incident
 from app.models.event import Event
 from app.models.c2_graph import CorrelationGroup, CampaignDetectionResult
 from app.services.event_engine import process_event
 from app.services.correlation_engine_v2 import run_correlation, consolidate_group_to_incident
-from app.services.spike_detector import detect_spike
 
 logger = logging.getLogger(__name__)
 

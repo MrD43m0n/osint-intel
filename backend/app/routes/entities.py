@@ -10,7 +10,6 @@ from app.models.event import Event
 router = APIRouter(prefix="/entities", tags=["Entities"], dependencies=[Depends(get_current_user)])
 
 
-@cached(ttl=120)
 @router.get(
     "",
     summary="Entidades geográficas (ubicaciones) más mencionadas",
@@ -24,6 +23,7 @@ fija de ejemplo (Lima, Callao) con conteo 0. El resultado se cachea 120 segundos
 Requiere estar autenticado (dependencia a nivel de router).""",
     responses={401: {"description": "No autenticado"}},
 )
+@cached(ttl=120)
 def get_entities(
     db: Session = Depends(get_db),
     limit: int = Query(12, description="Cantidad máxima de ubicaciones a devolver, ordenadas por número de menciones descendente"),

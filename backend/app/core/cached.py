@@ -4,6 +4,8 @@ import inspect
 import json
 from typing import Callable, Optional
 
+from fastapi.encoders import jsonable_encoder
+
 from app.core.redis_config import REDIS_URL
 
 REDIS_CLIENT = None
@@ -43,7 +45,9 @@ class cached:
         parts = [func.__module__, func.__qualname__]
         if self.key_prefix:
             parts.insert(0, self.key_prefix)
-        raw = json.dumps([str(a) for a in args], sort_keys=True) + json.dumps(kwargs, sort_keys=True)
+        # La sesión de BD (`db`) no identifica la respuesta y no es serializable: se excluye (PR-31).
+        key_kwargs = {k: v for k, v in kwargs.items() if k != "db"}
+        raw = json.dumps([str(a) for a in args], sort_keys=True) + json.dumps(key_kwargs, sort_keys=True, default=str)
         h = hashlib.sha256(raw.encode()).hexdigest()[:16]
         parts.append(h)
         return "cache:" + ":".join(parts)
@@ -66,7 +70,7 @@ class cached:
                 result = await func(*args, **kwargs)
 
                 try:
-                    client.setex(key, self.ttl, json.dumps(result, default=str))
+                    client.setex(key, self.ttl, json.dumps(jsonable_encoder(result)))
                 except Exception:
                     pass
 
@@ -87,7 +91,7 @@ class cached:
                 result = func(*args, **kwargs)
 
                 try:
-                    client.setex(key, self.ttl, json.dumps(result, default=str))
+                    client.setex(key, self.ttl, json.dumps(jsonable_encoder(result)))
                 except Exception:
                     pass
 

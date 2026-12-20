@@ -23,7 +23,6 @@ router = APIRouter(prefix="/c2", tags=["C2 / COP"], dependencies=[Depends(requir
 ws_router = APIRouter()
 
 
-@cached(ttl=30)
 @router.get(
     "/kpis",
     response_model=CopKpiOut,
@@ -35,6 +34,7 @@ resultado se cachea 30 segundos (`@cached(ttl=30)`).
 Requiere estar autenticado (dependencia a nivel de router).""",
     responses={401: {"description": "No autenticado"}},
 )
+@cached(ttl=30)
 def get_kpis(db: Session = Depends(get_db)):
     return cop_service.get_cop_kpis(db)
 

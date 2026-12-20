@@ -12,7 +12,6 @@ from app.models.alert import Alert
 
 router = APIRouter(prefix="/kpis", tags=["KPIs"], dependencies=[Depends(get_current_user)])
 
-@cached(ttl=60)
 @router.get(
     "",
     summary="Obtener los KPIs agregados del panel principal",
@@ -23,6 +22,7 @@ usados en las tarjetas del dashboard/COP. El resultado se cachea 60 segundos (`@
 Requiere estar autenticado (dependencia a nivel de router).""",
     responses={401: {"description": "No autenticado"}},
 )
+@cached(ttl=60)
 def get_kpis(db: Session = Depends(get_db)):
     now = utcnow()
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)

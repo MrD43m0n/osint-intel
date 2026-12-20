@@ -7,7 +7,24 @@
 import logging
 from unittest.mock import MagicMock, patch
 
+import pytest
+
+from app.core import source_cache as sc
 from app.services import sutran_service as ss
+
+
+@pytest.fixture(autouse=True)
+def _isolate_source_cache():
+    """Las funciones de SUTRAN están en caché (PR-30): sin aislarla, un resultado de una corrida
+    anterior (en Redis) evita la llamada y el aviso. Se simula Redis caído, como en test_source_cache."""
+    from unittest.mock import MagicMock as _M
+    sc._clear()
+    broken = _M()
+    broken.get.side_effect = Exception("redis down")
+    broken.setex.side_effect = Exception("redis down")
+    with patch("app.core.source_cache._get_client", return_value=broken):
+        yield
+    sc._clear()
 
 
 def _resp(content: bytes):

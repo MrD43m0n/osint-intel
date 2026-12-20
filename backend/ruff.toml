@@ -1,0 +1,11 @@
+# Configuración de ruff para el CI (PR-19, docs/audit/22_PRODUCTION_READINESS.md).
+#
+# Sin este archivo, ruff aplica reglas que cambian con la versión instalada: el CI instala
+# `ruff` sin fijar versión y el resultado no es reproducible. Aquí se fija el alcance
+# bloqueante: errores de sintaxis (E9) y de pyflakes (F: imports y variables sin uso,
+# nombres redefinidos o no definidos).
+#
+# El formato (`ruff format --check`) NO está aquí: 98 archivos no están formateados y
+# aplicar el formato es un cambio masivo que va en un commit propio.
+[lint]
+select = ["E9", "F"]

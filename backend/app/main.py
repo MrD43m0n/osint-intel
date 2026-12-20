@@ -18,7 +18,6 @@ from app.models import raw_item, event, alert, user, audit_log, cop, sitrep  # n
 
 from app.routes import raw_items, health, nlp, events, alerts, kpis, activity, event_types, sources, entities, auth, users, audit, datacrim, bomberos, sutran, sismos, cnat, noticias, militares, dashboard, mapa, cop as cop_router, sitrep as sitrep_router, c2_enhanced, ml, files, admin, ai, metrics as metrics_router  # noqa: E402
 from app.services.websocket_manager import heartbeat, ws_manager  # noqa: E402
-from app.core.auth import decode_token  # noqa: E402
 from app.core.ws_auth import authenticate_ws  # noqa: E402
 
 
@@ -164,8 +163,8 @@ async def add_security_headers(request, call_next):
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
-    user = await authenticate_ws(websocket)
-    if user is None:
+    ws_user = await authenticate_ws(websocket)
+    if ws_user is None:
         return
 
     await ws_manager.connect(websocket)
@@ -219,8 +218,8 @@ else:
 
 @app.websocket("/c2/ws")
 async def cop_websocket_endpoint(websocket: WebSocket):
-    user = await authenticate_ws(websocket)
-    if user is None:
+    ws_user = await authenticate_ws(websocket)
+    if ws_user is None:
         return
 
     await ws_manager.connect(websocket)

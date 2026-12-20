@@ -1428,3 +1428,54 @@ Pendiente:
 Cambio: `sutran_service.py` registra `logger.warning` (con traza) en los tres `except` (comisarias, desprcar y rutas alternas). El comportamiento de retorno no cambia. Nuevo `tests/core/test_sutran_empty_sources.py` (3 casos). `pytest tests/core tests/routes`: 127 pasan.
 
 Pendiente: decidir si la UI debe mostrar "fuente sin datos" en rutas alternas.
+
+## 63. Lote 4: calidad y CI (avance, 2026-12-20)
+
+### PR-31: `@cached` mal colocado (cache nunca activa)
+- Causa: `@cached` estaba encima de `@router.get`; FastAPI registra la función sin envolver y la caché no se consultaba nunca.
+- Cambio: el orden se invierte en `kpis.py`, `entities.py`, `event_types.py`, `sources.py` y `cop.py` (`/kpis`). En `app/core/cached.py`: la clave excluye `db` (la sesión no es serializable ni identifica la respuesta), `json.dumps(default=str)` del valor se reemplaza por `jsonable_encoder` (modelos Pydantic y fechas), y la clave usa `default=str` en kwargs.
+- Pruebas: `tests/core/test_cached.py` +2 casos (`db` fuera de la clave, serialización Pydantic). `pytest tests/core tests/routes`: 127 pasan.
+- Pendiente: medir en vivo la mejora en `/kpis` y `/entities` (requiere token; no se usaron credenciales).
+
+### PR-46: `toLocaleString()` sin locale
+- `frontend/src/components/pages/DelitoUnificadoPage.tsx`: `total.toLocaleString("es-PE")`. `DelitoUnificadoPage.test.tsx`: 16 pasan.
+- Otras llamadas `toLocaleString()` sin locale en `CrimeHeatmap`, `DelitoMap`, `AuditPage`, `UsersPage`, `SitrepPage` y `TasksPage`: fuera del alcance de PR-46, pendientes.
+
+### Verificación de frontend
+- `tsc -b`: sin errores. `vitest run` completo: 41 archivos, 451 pruebas pasan.
+
+### Pendiente del lote
+- PR-34 (`npm run lint`): 26 errores y 11 avisos. Desglose: 9 `no-explicit-any`, 1 `no-unused-vars`, 2 `react-hooks/immutability` (función usada antes de declararse), 13 `react-hooks/set-state-in-effect` y 11 `exhaustive-deps`. Los 13 y 11 exigen refactorizar efectos de carga de datos en unos 20 componentes sin tests que los respalden: se hacen en un lote aparte.
+- PR-20 (suite no hermética): pendiente.
+- PR-19 (CI en rojo): cambios en `.github/workflows/ci.yml`, archivo de producción; requiere OK por diff.
+
+## 64. Lote 4: CI en rojo (PR-19, avance 2026-12-20)
+
+Diagnóstico del CI (`.github/workflows/ci.yml`), por job:
+- `backend-lint`, `ruff check app/`: sin configuración, el resultado depende de la versión de ruff (CI instala la última). Con reglas críticas fijadas (E9, F): 11 hallazgos, todos corregidos aquí.
+- `backend-lint`, `ruff format --check app/`: 98 archivos sin formatear. Requiere un commit de formato masivo propio; no se hizo.
+- `backend-lint`, `mypy app/`: sin `--explicit-package-bases` falla con "Source file found twice" (`app/utils/time_utils.py`); con esa opción, 216 errores de tipos en 42 archivos. Bloqueante sólo si se decide tiparlo.
+- `frontend-lint`, `npm run lint`: 26 errores (PR-34). Bloquea el job y todos los que dependen de él (docker-build, integration-test, cd-publish-images).
+- `backend-test`: sólo corre si `backend-lint` pasa; incluye tests no herméticos (PR-20, 19 fallos previos en la corrida local completa).
+- `integration-test`: `docker compose` lee `./backend/.env` (`env_file`), que no existe en el runner (gitignored).
+
+Cambios aplicados (código, no producción):
+- `backend/ruff.toml` (nuevo): `[lint] select = ["E9", "F"]`. Fija el alcance bloqueante para que no dependa de la versión.
+- F401 (8): imports sin uso en `core/ws_auth.py`, `main.py`, `routes/ai.py`, `routes/alerts.py`, `routes/raw_items.py`, `services/seed_risk_demo.py`.
+- F811 (2): en `main.py`, las variables locales `user` tapaban el import de `app.models.user` dentro de `/ws` y `/c2/ws`. Renombradas a `ws_user`; el comportamiento no cambia.
+- F841 (1): `rag_service.py`, instancia `RagContext()` sin uso eliminada.
+
+Verificación: `ruff check app/` (con `ruff.toml`) pasa; `pytest tests/core tests/routes`: 129 pasan.
+
+Pendiente (requiere OK por diff, archivo de producción `ci.yml`):
+1. `backend-lint`: quitar el paso `ruff format --check` (o `continue-on-error`) y pasar `--explicit-package-bases` a mypy con `continue-on-error: true`.
+2. `integration-test`: copiar `backend/.env.example` a `backend/.env` antes de `docker compose up` (sólo dentro del runner).
+3. Fijar la versión de ruff en `pip install` (la del entorno local).
+
+Dependencias externas para que el CI quede en verde: PR-34 (lint frontend) y PR-20 (suite de backend).
+
+### Diff de `.github/workflows/ci.yml` aplicado (PR-19, aprobado por el usuario)
+1. `backend-lint`: se quitó `ruff format --check app/`. `mypy` pasa a paso con nombre, `continue-on-error: true`, y usa `--explicit-package-bases`.
+2. `integration-test`: nuevo paso `cp backend/.env.example backend/.env` antes de `docker compose up`, sólo en el runner.
+Verificado: el YAML parsea y los pasos quedan en el orden esperado. No verificado: una corrida real en GitHub (requiere push).
+Pendiente de PR-19: fijar la versión de ruff en `pip install` (no aprobado aún); PR-34 (lint frontend) y PR-20 (suite backend) siguen bloqueando el CI en verde.

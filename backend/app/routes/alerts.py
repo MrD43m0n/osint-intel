@@ -5,7 +5,7 @@ from typing import Optional
 from app.utils.time_utils import utcnow
 
 from app.core.database import get_db
-from app.core.auth import get_current_user, require_write_role
+from app.core.auth import require_write_role
 from app.models.alert import Alert
 from app.schemas.alert import AlertOut, AlertListResponse
 

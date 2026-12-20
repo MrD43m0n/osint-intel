@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 import uuid
 
 from app.core.database import get_db
-from app.core.auth import get_current_user, require_role, require_write_role
+from app.core.auth import require_role, require_write_role
 from app.core.rate_limiter import rate_limiter
 from app.core.kafka_producer import produce
 from app.core.redis_cache import cache
