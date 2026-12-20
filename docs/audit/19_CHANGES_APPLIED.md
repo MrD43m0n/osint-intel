@@ -1535,3 +1535,15 @@ Causa: `@testing-library/jest-dom` necesita `@testing-library/dom` como peer, pe
 Cambio: `frontend/package.json` declara `@testing-library/dom@^10.4.2` en devDependencies (misma versión que se resolvía localmente) y se actualizó `package-lock.json`.
 
 Verificado en copia limpia: `npm ci --legacy-peer-deps` y `npm run test` → 42 archivos, 456 pruebas pasan. `npm run build` → exit 0.
+
+## 68. CI y frontend: Node 20 → 22 (aprobado por el usuario)
+
+Causa: Vitest 5, undici y jsdom exigen Node ≥ 22.12. Con Node 20 el job "Frontend - Lint & Build" falla en `npm run test` con "Failed to start forks worker" (0 pruebas ejecutadas).
+
+Cambios aplicados (archivos de producción, cada uno con OK explícito):
+- `.github/workflows/ci.yml`: `NODE_VERSION: "20"` → `"22"` (usado por los jobs frontend y e2e).
+- `frontend/Dockerfile`: `FROM node:20-alpine` → `FROM node:22-alpine` (etapa de build de producción).
+- `frontend/Dockerfile.dev` queda en Node 20: solo desarrollo, sin impacto en CI.
+
+Verificado: YAML parsea (NODE_VERSION = 22); `npm ci --legacy-peer-deps` + `npm run test` en `node:22` (Linux) → 42 archivos, 456 pruebas pasan.
+No verificado: `docker build -f frontend/Dockerfile` con node:22 (Docker Desktop no arrancó en esta sesión); la corrida real del CI en GitHub.
