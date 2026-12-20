@@ -1,4 +1,5 @@
-import { useEffect, useState, useCallback, useMemo } from "react"
+import { useEffect, useState, useMemo } from "react"
+import { useLoad } from "../../hooks/useLoad"
 import { MapContainer, Marker, Popup, useMap } from "react-leaflet"
 import { BaseTileLayer } from "../map/BaseTileLayer"
 import L from "leaflet"
@@ -58,11 +59,9 @@ function FitBounds({ items }: { items: SutranAlerta[] }) {
 const MOTIVOS = ["Todos", "HUMANO", "CLIMATOLOGICO", "ACCIDENTES", "INFRAESTRUCTURA"]
 
 export function SutranPage() {
-  const [data, setData] = useState<SutranAlertasResponse | null>(null)
   const [search, setSearch] = useState("")
   const [motivoFilter, setMotivoFilter] = useState("Todos")
   const [selected, setSelected] = useState<SutranAlerta | null>(null)
-  const [loading, setLoading] = useState(true)
   const [importing, setImporting] = useState<number | null>(null)
   const [fechaDesde, setFechaDesde] = useState("")
   const [fechaHasta, setFechaHasta] = useState("")
@@ -89,26 +88,17 @@ export function SutranPage() {
     setImporting(null)
   }
 
-  const fetchData = useCallback(async () => {
-    setLoading(true)
-    try {
-      const params = new URLSearchParams()
-      if (fechaDesde) params.set("desde", fechaDesde)
-      if (fechaHasta) params.set("hasta", fechaHasta)
-      const qs = params.toString()
-      const url = `${API_BASE}/sutran/alertas${qs ? `?${qs}` : ""}`
-      const res = await fetch(url, { headers: authHeaders() })
-      if (res.ok) {
-        const d: SutranAlertasResponse = await res.json()
-        setData(d)
-      }
-    } catch {
-      /* ignore */
-    }
-    setLoading(false)
+  const { data: loadedData, loading, reload: fetchData } = useLoad<SutranAlertasResponse | null>(async () => {
+    const params = new URLSearchParams()
+    if (fechaDesde) params.set("desde", fechaDesde)
+    if (fechaHasta) params.set("hasta", fechaHasta)
+    const qs = params.toString()
+    const url = `${API_BASE}/sutran/alertas${qs ? `?${qs}` : ""}`
+    const res = await fetch(url, { headers: authHeaders() })
+    if (!res.ok) return null
+    return (await res.json()) as SutranAlertasResponse
   }, [fechaDesde, fechaHasta])
-
-  useEffect(() => { fetchData() }, [fetchData])
+  const data = loadedData ?? null
 
   const allAlertas = useMemo(() => {
     if (!data) return []

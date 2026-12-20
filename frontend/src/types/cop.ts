@@ -153,8 +153,8 @@ export interface CopLayerItem {
   subcategory?: string | null
   lat?: number | null
   lng?: number | null
-  geometry?: any | null
-  properties?: any | null
+  geometry?: Record<string, unknown> | null
+  properties?: Record<string, unknown> | null
   icon?: string | null
   order: number
   created_at: string

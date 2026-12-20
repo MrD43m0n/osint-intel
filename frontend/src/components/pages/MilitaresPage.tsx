@@ -1,4 +1,5 @@
-import { useEffect, useState, useCallback, useMemo } from "react"
+import { useState, useMemo } from "react"
+import { useLoad } from "../../hooks/useLoad"
 import {
   Shield,
   Search,
@@ -75,9 +76,6 @@ function timeAgo(iso: string): string {
 const RAMAS = ["FAP", "Ejército", "Marina", "Mindef", "CCFFAA"]
 
 export function MilitaresPage() {
-  const [noticias, setNoticias] = useState<NoticiaMilitar[]>([])
-  const [resumen, setResumen] = useState<MilitaresResumen>({})
-  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [ramaFilter, setRamaFilter] = useState("")
   const [minValor, setMinValor] = useState(0)
@@ -86,9 +84,8 @@ export function MilitaresPage() {
   const [fechaDesde, setFechaDesde] = useState("")
   const [fechaHasta, setFechaHasta] = useState("")
 
-  const fetchData = useCallback(async () => {
-    setLoading(true)
-    try {
+  const { data: loaded, loading, reload: fetchData } = useLoad<{ noticias: NoticiaMilitar[]; resumen: MilitaresResumen }>(
+    async () => {
       const params = new URLSearchParams()
       if (ramaFilter) params.set("rama", ramaFilter)
       if (minValor > 0) params.set("valor_min", String(minValor))
@@ -99,18 +96,14 @@ export function MilitaresPage() {
         fetch(`${API_BASE}/militares/?${params}`, { headers: authHeaders() }),
         fetch(`${API_BASE}/militares/resumen`, { headers: authHeaders() }),
       ])
-      if (resN.ok) {
-        const d: MilitaresResponse = await resN.json()
-        setNoticias(d.noticias)
-      }
-      if (resR.ok) {
-        setResumen(await resR.json())
-      }
-    } catch { /* ignore */ }
-    setLoading(false)
-  }, [ramaFilter, minValor, search, fechaDesde, fechaHasta])
-
-  useEffect(() => { fetchData() }, [fetchData])
+      const noticias: NoticiaMilitar[] = resN.ok ? ((await resN.json()) as MilitaresResponse).noticias : []
+      const resumen: MilitaresResumen = resR.ok ? await resR.json() : {}
+      return { noticias, resumen }
+    },
+    [ramaFilter, minValor, search, fechaDesde, fechaHasta],
+  )
+  const noticias = loaded?.noticias ?? []
+  const resumen = loaded?.resumen ?? {}
 
   const sorted = useMemo(() => {
     let r = [...noticias]

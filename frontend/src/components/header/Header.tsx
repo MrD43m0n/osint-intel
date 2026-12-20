@@ -1,7 +1,7 @@
 import { Search, Bell, User, Globe, Moon, Sun } from "lucide-react"
 import { useState, useEffect } from "react"
 import { useStore } from "../../store/useStore"
-import { useTheme } from "../../context/ThemeContext"
+import { useTheme } from "../../context/useTheme"
 import { cn } from "../../utils/cn"
 
 export function Header() {

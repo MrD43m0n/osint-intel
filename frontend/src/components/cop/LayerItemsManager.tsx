@@ -69,7 +69,7 @@ export function LayerItemsManager({ open, layer, onClose }: Props) {
     if (!layer || !name.trim()) return
     setSaving(true)
     try {
-      const payload: any = {
+      const payload: Parameters<typeof c2Service.createLayerItem>[1] = {
         name: name.trim(),
         description: description || undefined,
         category: category || undefined,

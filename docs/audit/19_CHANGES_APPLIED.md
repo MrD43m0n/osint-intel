@@ -1479,3 +1479,23 @@ Dependencias externas para que el CI quede en verde: PR-34 (lint frontend) y PR-
 2. `integration-test`: nuevo paso `cp backend/.env.example backend/.env` antes de `docker compose up`, sólo en el runner.
 Verificado: el YAML parsea y los pasos quedan en el orden esperado. No verificado: una corrida real en GitHub (requiere push).
 Pendiente de PR-19: fijar la versión de ruff en `pip install` (no aprobado aún); PR-34 (lint frontend) y PR-20 (suite backend) siguen bloqueando el CI en verde.
+
+## 65. Lote 4: lint del frontend (PR-34, 2026-12-20)
+
+Resultado: `npm run lint` pasa sin errores (antes 26 errores y 11 avisos). Quedan 13 avisos `react-hooks/exhaustive-deps`, que no bloquean.
+
+Causa de los errores `react-hooks/set-state-in-effect`: la regla marca cualquier llamada desde un efecto a una función que llama a `setState`, incluso si la llamada es asíncrona. El patrón de carga de casi todas las páginas caía ahí.
+
+Solución: hook `frontend/src/hooks/useLoad.ts`. El efecto sólo lanza la petición; el estado se escribe en el callback de respuesta. `loading` es true mientras la clave de dependencias no tiene respuesta; los datos anteriores se conservan durante la recarga; las respuestas obsoletas se descartan; `enabled` evita peticiones de una vista inactiva. Pruebas: `src/hooks/useLoad.test.ts` (5).
+
+Páginas y componentes migrados: `AuditPage`, `BomberosPage` (filtro pasa a `useMemo`), `MilitaresPage`, `NoticiasPage`, `SismosCnatUnificadoPage` (dos cargas con `enabled` por vista), `SutranPage`, `TasksPage` (el formulario se inicializa al abrirlo, no en un efecto), `CorrelationPanel`, `DecisionLogPanel`, `FileUpload`, `CriticalAssetManager` (wrapper que monta el diálogo sólo abierto) y `LiveAlertToast` (suscripción al store).
+
+Cambios de comportamiento que conviene conocer:
+- `FileUpload`: tras subir o borrar, la lista se recarga desde el servidor en lugar de editarse localmente. Dos pruebas ajustaron el mock de `list` para reflejar el estado posterior.
+- `LiveAlertToast`: un evento ya presente al montar no genera aviso; antes sí.
+- `CriticalAssetManager`: al reabrir sin activo a editar, el formulario queda vacío (antes conservaba lo último editado).
+- Errores de carga: las páginas que antes conservaban los datos previos al fallar ahora muestran lista vacía.
+
+Verificación: `tsc -b` sin errores; `npm run lint` exit 0; `npm run build` exit 0; `vitest run` en la suite completa (ver resultado de la corrida).
+
+Pendiente: PR-20 (suite de backend no hermética) bloquea `backend-test`; los 13 avisos `exhaustive-deps` quedan como deuda menor.

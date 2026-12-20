@@ -135,7 +135,8 @@ export function LayerAdminPanel({ open, onClose }: Props) {
     setSaving(true)
     try {
       if (editingId) {
-        const { id, ...rest } = buildPayload()
+        // `id` no se envía al actualizar: undefined se omite al serializar el JSON.
+        const rest = { ...buildPayload(), id: undefined }
         await updateLayer(editingId, rest)
       } else {
         await addLayer(buildPayload())

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { Plus, Pencil, Trash2, X, MapPin } from "lucide-react"
 import { useCopStore } from "../../store/useCopStore"
 import type { CopCriticalAsset } from "../../types/cop"
@@ -51,30 +51,32 @@ interface Props {
   initialEditAsset?: CopCriticalAsset | null
 }
 
+function formFromAsset(asset: CopCriticalAsset): AssetForm {
+  return {
+    asset_type: asset.asset_type,
+    name: asset.name,
+    description: asset.description || "",
+    lat: String(asset.lat),
+    lng: String(asset.lng),
+    region: asset.region || "",
+    status: asset.status,
+    capacity: asset.capacity || "",
+    contact: asset.contact || "",
+  }
+}
+
 export function CriticalAssetManager({ open, onClose, initialEditAsset }: Props) {
-  const { criticalAssets, createCriticalAsset, updateCriticalAsset, deleteCriticalAsset } = useCopStore()
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [form, setForm] = useState<AssetForm>(emptyForm)
-  const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    if (initialEditAsset && open) {
-      setForm({
-        asset_type: initialEditAsset.asset_type,
-        name: initialEditAsset.name,
-        description: initialEditAsset.description || "",
-        lat: String(initialEditAsset.lat),
-        lng: String(initialEditAsset.lng),
-        region: initialEditAsset.region || "",
-        status: initialEditAsset.status,
-        capacity: initialEditAsset.capacity || "",
-        contact: initialEditAsset.contact || "",
-      })
-      setEditingId(initialEditAsset.id)
-    }
-  }, [initialEditAsset, open])
-
+  // El diálogo se monta sólo cuando está abierto: el formulario se inicializa desde el activo
+  // a editar al montar, sin copiar props a estado dentro de un efecto (PR-34).
   if (!open) return null
+  return <AssetManagerDialog onClose={onClose} initialEditAsset={initialEditAsset} />
+}
+
+function AssetManagerDialog({ onClose, initialEditAsset }: Omit<Props, "open">) {
+  const { criticalAssets, createCriticalAsset, updateCriticalAsset, deleteCriticalAsset } = useCopStore()
+  const [editingId, setEditingId] = useState<string | null>(initialEditAsset?.id ?? null)
+  const [form, setForm] = useState<AssetForm>(() => (initialEditAsset ? formFromAsset(initialEditAsset) : emptyForm))
+  const [saving, setSaving] = useState(false)
 
   function resetForm() {
     setForm(emptyForm)

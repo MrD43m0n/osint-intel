@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from "react"
+import { useState } from "react"
+import { useLoad } from "../hooks/useLoad"
 import { STATUS_BADGE } from "../types/status"
 import { tasksService } from "../services/tasks.service"
 import type { Task } from "../services/tasks.service"
@@ -6,10 +7,9 @@ import { Loader2, Plus, X, AlertTriangle, UserCheck } from "lucide-react"
 import { resourcesService } from "../services/resources.service"
 import type { Resource } from "../services/resources.service"
 
+const NO_TASKS: Task[] = []
+
 export function TasksPage() {
-  const [tasks, setTasks] = useState<Task[]>([])
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [filterStatus, setFilterStatus] = useState("")
   const [filterPriority, setFilterPriority] = useState("")
   const [showCreate, setShowCreate] = useState(false)
@@ -20,35 +20,27 @@ export function TasksPage() {
     incident_id: "", title: "", description: "", priority: "media", assigned_to: "",
   })
 
-  useEffect(() => {
-    if (showCreate) {
-      const now = new Date()
-      const dd = String(now.getDate()).padStart(2, "0")
-      const mm = String(now.getMonth() + 1).padStart(2, "0")
-      const yy = String(now.getFullYear()).slice(-2)
-      const nextNum = tasks.length + 1
-      setForm((prev) => ({ ...prev, incident_id: `T${nextNum}-${dd}${mm}${yy}`, assigned_to: "" }))
-      resourcesService.list({ status: "disponible" }).then(setAvailableResources).catch(() => setAvailableResources([]))
-    }
-  }, [showCreate])
+  const { data: loadedTasks, error: loadError, loading: isLoading, reload: fetchTasks } = useLoad(
+    () => tasksService.list({
+      status: filterStatus || undefined,
+      priority: filterPriority || undefined,
+    }),
+    [filterStatus, filterPriority],
+  )
+  const tasks = loadedTasks ?? NO_TASKS
+  const error = loadError ? ((loadError as { detail?: string }).detail || "Error al cargar tareas") : null
 
-  const fetchTasks = useCallback(async () => {
-    setIsLoading(true)
-    setError(null)
-    try {
-      const result = await tasksService.list({
-        status: filterStatus || undefined,
-        priority: filterPriority || undefined,
-      })
-      setTasks(result)
-    } catch (e) {
-      setError((e as { detail?: string }).detail || "Error al cargar tareas")
-    } finally {
-      setIsLoading(false)
-    }
-  }, [filterStatus, filterPriority])
-
-  useEffect(() => { fetchTasks() }, [fetchTasks])
+  // Al abrir el formulario se inicializa el ID y se cargan los recursos disponibles.
+  const openCreate = () => {
+    const now = new Date()
+    const dd = String(now.getDate()).padStart(2, "0")
+    const mm = String(now.getMonth() + 1).padStart(2, "0")
+    const yy = String(now.getFullYear()).slice(-2)
+    const nextNum = tasks.length + 1
+    setForm((prev) => ({ ...prev, incident_id: `T${nextNum}-${dd}${mm}${yy}`, assigned_to: "" }))
+    resourcesService.list({ status: "disponible" }).then(setAvailableResources).catch(() => setAvailableResources([]))
+    setShowCreate(true)
+  }
 
   const handleComplete = async (id: string) => {
     try {
@@ -97,7 +89,7 @@ export function TasksPage() {
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold text-text-primary uppercase tracking-wider">Tareas Operacionales</h2>
         <button
-          onClick={() => { setShowCreate(!showCreate); setCreateError(null) }}
+          onClick={() => { if (showCreate) setShowCreate(false); else openCreate(); setCreateError(null) }}
           className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors"
         >
           <Plus className="w-4 h-4" />

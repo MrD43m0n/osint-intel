@@ -1,4 +1,5 @@
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useState, useMemo } from "react"
+import { useLoad } from "../../hooks/useLoad"
 import { MapContainer, Marker, Popup, useMap } from "react-leaflet"
 import { BaseTileLayer } from "../map/BaseTileLayer"
 import L from "leaflet"
@@ -35,6 +36,9 @@ function createMarkerIcon(type: string): L.DivIcon {
   })
 }
 
+// Referencia estable para que los memos no se recalculen mientras no hay datos.
+const NO_INCIDENTS: BomberoIncident[] = []
+
 function FitBounds({ incidents }: { incidents: BomberoIncident[] }) {
   const map = useMap()
   useEffect(() => {
@@ -50,9 +54,6 @@ const STATUS_OPTIONS = ["Todos", "ATENDIENDO", "CERRADO"]
 const TYPE_OPTIONS = ["Todos", ...Object.keys(TYPE_ICONS)]
 
 export function BomberosPage() {
-  const [incidents, setIncidents] = useState<BomberoIncident[]>([])
-  const [filtered, setFiltered] = useState<BomberoIncident[]>([])
-  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("Todos")
   const [typeFilter, setTypeFilter] = useState("Todos")
@@ -85,27 +86,20 @@ export function BomberosPage() {
     setImporting(null)
   }
 
-  const fetchData = useCallback(async () => {
-    setLoading(true)
-    try {
-      const params = new URLSearchParams()
-      params.set("min_coords", "true")
-      params.set("limit", "500")
-      if (fechaDesde) params.set("desde", fechaDesde)
-      if (fechaHasta) params.set("hasta", fechaHasta)
-      const res = await fetch(`${API_BASE}/bomberos/incidents?${params}`, { headers: authHeaders() })
-      if (!res.ok) throw new Error("Error fetching data")
-      const data: BomberoResponse = await res.json()
-      setIncidents(data.incidents)
-    } catch {
-      setIncidents([])
-    }
-    setLoading(false)
+  const { data: loadedIncidents, loading, reload: fetchData } = useLoad<BomberoIncident[]>(async () => {
+    const params = new URLSearchParams()
+    params.set("min_coords", "true")
+    params.set("limit", "500")
+    if (fechaDesde) params.set("desde", fechaDesde)
+    if (fechaHasta) params.set("hasta", fechaHasta)
+    const res = await fetch(`${API_BASE}/bomberos/incidents?${params}`, { headers: authHeaders() })
+    if (!res.ok) throw new Error("Error fetching data")
+    const data: BomberoResponse = await res.json()
+    return data.incidents
   }, [fechaDesde, fechaHasta])
+  const incidents = loadedIncidents ?? NO_INCIDENTS
 
-  useEffect(() => { fetchData() }, [fetchData])
-
-  useEffect(() => {
+  const filtered = useMemo(() => {
     let result = [...incidents]
     if (search) {
       const q = search.toLowerCase()
@@ -123,7 +117,7 @@ export function BomberosPage() {
     if (typeFilter !== "Todos") {
       result = result.filter((i) => i.tipo === typeFilter)
     }
-    setFiltered(result)
+    return result
   }, [incidents, search, statusFilter, typeFilter])
 
   const typeCounts: Record<string, number> = {}

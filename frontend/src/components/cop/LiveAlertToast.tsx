@@ -12,11 +12,13 @@ interface AlertToast {
 }
 
 export function LiveAlertToast() {
-  const lastEvent = useWebSocketStore((s) => s.lastEvent)
   const [alerts, setAlerts] = useState<AlertToast[]>([])
 
-  useEffect(() => {
-    if (!lastEvent) return
+  // Suscripción al store: cada evento nuevo se convierte en aviso sin copiar estado en el cuerpo del efecto (PR-34).
+  // A diferencia del efecto anterior, un evento ya existente al montar no genera un aviso.
+  useEffect(() => useWebSocketStore.subscribe((state, prev) => {
+    const lastEvent = state.lastEvent
+    if (!lastEvent || lastEvent === prev.lastEvent) return
 
     if (
       lastEvent.type === "critical_alert.created" ||
@@ -34,7 +36,7 @@ export function LiveAlertToast() {
       }
       setAlerts((prev) => [newAlert, ...prev].slice(0, 5))
     }
-  }, [lastEvent])
+  }), [])
 
   const dismissAlert = (id: string) => {
     setAlerts((prev) => prev.filter((a) => a.id !== id))

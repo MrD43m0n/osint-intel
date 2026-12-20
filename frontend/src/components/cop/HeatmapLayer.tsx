@@ -1,7 +1,7 @@
 import { useEffect } from "react"
 import { useMap } from "react-leaflet"
-import L from "leaflet"
 import "leaflet.heat"
+import { createHeatLayer } from "./heatLayer"
 import type { CopIncident } from "../../types/cop"
 
 interface Props {
@@ -21,7 +21,7 @@ export function HeatmapLayer({ incidents, active }: Props) {
 
     if (points.length === 0) return
 
-    const heat = (L as any).heatLayer(points, {
+    const heat = createHeatLayer(points, {
       radius: 25,
       blur: 15,
       maxZoom: 10,

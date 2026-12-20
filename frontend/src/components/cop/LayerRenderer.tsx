@@ -1,6 +1,27 @@
 import { useEffect, useMemo, useState } from "react"
 import { Marker, Popup, Circle, Polyline, CircleMarker, Polygon, useMap } from "react-leaflet"
 import L from "leaflet"
+import { createHeatLayer } from "./heatLayer"
+
+// Forma cruda de un ítem de capa: el backend usa nombres distintos según la fuente (PR-15).
+type RawLayerItem = {
+  id?: string
+  lat?: number | null
+  latitude?: number | null
+  latitud?: number | null
+  lng?: number | null
+  longitude?: number | null
+  longitud?: number | null
+  name?: string | null
+  title?: string | null
+  description?: string | null
+  radius?: number
+  geometry?: string | { radius?: number; coordinates?: unknown } | null
+  coordinates?: unknown
+  intensity?: number
+  value?: number
+  properties?: { intensity?: number; value?: number } | null
+}
 import type { CopOperationalLayer, LayerStyleConfig } from "../../types/cop"
 import { layerDataService, type LayerGeoFeature } from "../../services/layerData.service"
 
@@ -173,7 +194,7 @@ function HeatmapRenderer({ features, style }: { features: LayerGeoFeature[]; sty
 
     if (points.length === 0) return
 
-    const heat = (L as any).heatLayer(points, {
+    const heat = createHeatLayer(points, {
       radius: style.radius || 25,
       blur: style.blur || 15,
       maxZoom: 10,
@@ -202,7 +223,7 @@ export function LayerRenderer({ layer }: Props) {
   useEffect(() => {
     const endpoint = layer.source_endpoint || `${INTERNAL_ENDPOINT}/${layer.id}/items`
     layerDataService.fetchData(endpoint).then((data) => {
-      const mapped = data.map((item: any) => ({
+      const mapped = data.map((item: RawLayerItem) => ({
         id: item.id,
         lat: item.lat ?? item.latitude ?? item.latitud,
         lng: item.lng ?? item.longitude ?? item.longitud,

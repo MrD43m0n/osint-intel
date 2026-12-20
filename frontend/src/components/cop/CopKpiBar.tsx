@@ -19,7 +19,7 @@ export function CopKpiBar() {
   return (
     <div className="grid grid-cols-8 gap-2">
       {KPI_CARDS.map((card) => {
-        const value = (kpis as any)[card.key] ?? 0
+        const value = (kpis as unknown as Record<string, number | null | undefined>)[card.key] ?? 0
         return (
           <div
             key={card.key}

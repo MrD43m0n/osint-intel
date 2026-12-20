@@ -4,7 +4,7 @@ import { useCopStore } from "../../store/useCopStore"
 import { useRiskStore } from "../../store/useRiskStore"
 import { SeverityBadge } from "./SeverityBadge"
 import { FileUpload } from "./FileUpload"
-import { INCIDENT_TYPE_ICONS } from "../../types/cop"
+import { INCIDENT_TYPE_ICONS, type Severity } from "../../types/cop"
 import { cn } from "../../utils/cn"
 
 export function IncidentDetailDrawer() {
@@ -62,7 +62,7 @@ export function IncidentDetailDrawer() {
 
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
         <div className="flex items-center gap-2 flex-wrap">
-          <SeverityBadge severity={selectedIncident.severity as any} />
+          <SeverityBadge severity={selectedIncident.severity as Severity} />
           <span className="text-[10px] px-2 py-0.5 rounded-full font-medium" style={{ backgroundColor: `${statusColors[selectedIncident.status] || "#6B7280"}20`, color: statusColors[selectedIncident.status] || "#6B7280" }}>
             {selectedIncident.status.replace(/_/g, " ")}
           </span>

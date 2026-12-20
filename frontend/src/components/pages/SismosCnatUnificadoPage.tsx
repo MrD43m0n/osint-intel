@@ -1,4 +1,5 @@
-import { useEffect, useState, useCallback, useMemo } from "react"
+import { useEffect, useState, useMemo } from "react"
+import { useLoad } from "../../hooks/useLoad"
 import { MapContainer, Marker, Popup, useMap } from "react-leaflet"
 import { BaseTileLayer } from "../map/BaseTileLayer"
 import L from "leaflet"
@@ -13,6 +14,10 @@ import type { CnatEvento, CnatEventosResponse } from "../../types/cnat"
 import { API_BASE, authHeaders } from "../../utils/api"
 
 type ViewMode = "sismos" | "tsunamis"
+
+// Referencias estables para los memos cuando todavía no hay datos.
+const NO_SISMOS: SismoReporte[] = []
+const NO_EVENTOS: CnatEvento[] = []
 
 function getMagColor(mag: number): string {
   if (mag >= 7) return "#ef4444"
@@ -125,25 +130,20 @@ export function SismosCnatUnificadoPage() {
   const [viewMode, setViewMode] = useState<ViewMode>("sismos")
 
   // Sismos state
-  const [reportes, setReportes] = useState<SismoReporte[]>([])
-  const [ultimo, setUltimo] = useState<SismoUltimo | null>(null)
   const [searchS, setSearchS] = useState("")
   const [year, setYear] = useState(2026)
   const [minMagS, setMinMagS] = useState(0)
   const [fechaDesde, setFechaDesde] = useState(HOY)
   const [fechaHasta, setFechaHasta] = useState(HOY)
   const [selectedS, setSelectedS] = useState<SismoReporte | null>(null)
-  const [loadingS, setLoadingS] = useState(true)
 
   // Tsunamis state
-  const [eventos, setEventos] = useState<CnatEvento[]>([])
   const [searchT, setSearchT] = useState("")
   const [minMagT, setMinMagT] = useState(0)
   const [soloPeru, setSoloPeru] = useState(true)
   const [fechaDesdeT, setFechaDesdeT] = useState(HOY)
   const [fechaHastaT, setFechaHastaT] = useState(HOY)
   const [selectedT, setSelectedT] = useState<CnatEvento | null>(null)
-  const [loadingT, setLoadingT] = useState(true)
   const [importing, setImporting] = useState<string | null>(null)
 
   async function importToCop(data: { title: string; desc: string; type: string; severity: string; lat: number; lng: number; loc: string; eid: string }) {
@@ -192,51 +192,43 @@ export function SismosCnatUnificadoPage() {
     })
   }
 
-  const fetchSismos = useCallback(async (y: number, fd: string, fh: string) => {
-    setLoadingS(true)
-    try {
-      const params = new URLSearchParams({ year: String(y) })
-      if (fd) params.set("fecha_desde", fd)
-      if (fh) params.set("fecha_hasta", fh)
+  // Sólo carga la vista activa; al cambiar de vista se conservan los datos de la anterior.
+  const { data: sismosLoaded, loading: loadingS, reload: reloadSismos } = useLoad(
+    async () => {
+      const params = new URLSearchParams({ year: String(year) })
+      if (fechaDesde) params.set("fecha_desde", fechaDesde)
+      if (fechaHasta) params.set("fecha_hasta", fechaHasta)
       const [resR, resU] = await Promise.all([
         fetch(`${API_BASE}/sismos/reportes?${params}`, { headers: authHeaders() }),
         fetch(`${API_BASE}/sismos/ultimo`, { headers: authHeaders() }),
       ])
-      if (resR.ok) {
-        const d: SismoReportesResponse = await resR.json()
-        setReportes(d.reportes.filter((s) => s.latitud && s.longitud))
-      }
-      if (resU.ok) {
-        const u: SismoUltimo = await resU.json()
-        setUltimo(u)
-      }
-    } catch { /* ignore */ }
-    setLoadingS(false)
-  }, [])
+      const reportes: SismoReporte[] | null = resR.ok
+        ? ((await resR.json()) as SismoReportesResponse).reportes.filter((s) => s.latitud && s.longitud)
+        : null
+      const ultimo: SismoUltimo | null = resU.ok ? ((await resU.json()) as SismoUltimo) : null
+      return { reportes, ultimo }
+    },
+    [year, fechaDesde, fechaHasta],
+    viewMode === "sismos",
+  )
+  const reportes = sismosLoaded?.reportes ?? NO_SISMOS
+  const ultimo = sismosLoaded?.ultimo ?? null
 
-  const fetchTsunamis = useCallback(async (peru: boolean, fd: string, fh: string) => {
-    setLoadingT(true)
-    try {
-      const params = new URLSearchParams({ solo_peru: String(peru) })
-      if (fd) params.set("fecha_desde", fd)
-      if (fh) params.set("fecha_hasta", fh)
+  const { data: eventosLoaded, loading: loadingT, reload: reloadTsunamis } = useLoad(
+    async () => {
+      const params = new URLSearchParams({ solo_peru: String(soloPeru) })
+      if (fechaDesdeT) params.set("fecha_desde", fechaDesdeT)
+      if (fechaHastaT) params.set("fecha_hasta", fechaHastaT)
       if (minMagT > 0) params.set("magnitud_min", String(minMagT))
       const res = await fetch(`${API_BASE}/cnat/eventos?${params}`, { headers: authHeaders() })
-      if (res.ok) {
-        const d: CnatEventosResponse = await res.json()
-        setEventos(d.eventos.filter((e) => e.latitud && e.longitud))
-      }
-    } catch { /* ignore */ }
-    setLoadingT(false)
-  }, [minMagT])
-
-  useEffect(() => {
-    if (viewMode === "sismos") fetchSismos(year, fechaDesde, fechaHasta)
-  }, [fetchSismos, viewMode, year, fechaDesde, fechaHasta])
-
-  useEffect(() => {
-    if (viewMode === "tsunamis") fetchTsunamis(soloPeru, fechaDesdeT, fechaHastaT)
-  }, [fetchTsunamis, viewMode, soloPeru, fechaDesdeT, fechaHastaT])
+      if (!res.ok) return null
+      const d: CnatEventosResponse = await res.json()
+      return d.eventos.filter((e) => e.latitud && e.longitud)
+    },
+    [soloPeru, fechaDesdeT, fechaHastaT, minMagT],
+    viewMode === "tsunamis",
+  )
+  const eventos = eventosLoaded ?? NO_EVENTOS
 
   const filteredS = useMemo(() => {
     let result = reportes
@@ -357,7 +349,7 @@ export function SismosCnatUnificadoPage() {
             </div>
             <div>
               <label className="text-[10px] text-text-secondary uppercase tracking-wider mb-1 block">&nbsp;</label>
-              <button onClick={() => fetchSismos(year, fechaDesde, fechaHasta)} disabled={loadingS} className="px-4 py-2 rounded-lg text-sm font-medium bg-orange-600 text-white hover:bg-orange-500 disabled:opacity-50">
+              <button onClick={reloadSismos} disabled={loadingS} className="px-4 py-2 rounded-lg text-sm font-medium bg-orange-600 text-white hover:bg-orange-500 disabled:opacity-50">
                 {loadingS ? "Cargando..." : "Actualizar"}
               </button>
             </div>
@@ -394,7 +386,7 @@ export function SismosCnatUnificadoPage() {
             </div>
             <div>
               <label className="text-[10px] text-text-secondary uppercase tracking-wider mb-1 block">&nbsp;</label>
-              <button onClick={() => fetchTsunamis(soloPeru, fechaDesdeT, fechaHastaT)} disabled={loadingT} className="px-4 py-2 rounded-lg text-sm font-medium bg-cyan-700 text-white hover:bg-cyan-600 disabled:opacity-50">
+              <button onClick={reloadTsunamis} disabled={loadingT} className="px-4 py-2 rounded-lg text-sm font-medium bg-cyan-700 text-white hover:bg-cyan-600 disabled:opacity-50">
                 {loadingT ? "Cargando..." : "Actualizar"}
               </button>
             </div>

@@ -94,8 +94,11 @@ describe("FileUpload", () => {
   })
 
   it("al subir un archivo llama a filesService.upload y agrega el resultado a la lista", async () => {
-    vi.mocked(filesService.list).mockResolvedValue({ files: [], total: 0 })
+    // Tras subir, el componente vuelve a pedir la lista al servidor: la segunda respuesta ya incluye el archivo.
     const uploaded = buildFile({ id: "file-2", original_filename: "nuevo.pdf", mime_type: "application/pdf" })
+    vi.mocked(filesService.list)
+      .mockResolvedValueOnce({ files: [], total: 0 })
+      .mockResolvedValue({ files: [uploaded], total: 1 })
     vi.mocked(filesService.upload).mockResolvedValue(uploaded)
     const user = userEvent.setup()
     render(<FileUpload incidentId="inc-1" />)
@@ -132,10 +135,13 @@ describe("FileUpload", () => {
   })
 
   it("al eliminar un archivo llama a filesService.delete y lo quita de la lista", async () => {
-    vi.mocked(filesService.list).mockResolvedValue({
-      files: [buildFile({ id: "file-1", original_filename: "borrar.pdf", mime_type: "application/pdf" })],
-      total: 1,
-    })
+    // Tras borrar, la recarga del servidor ya no incluye el archivo.
+    vi.mocked(filesService.list)
+      .mockResolvedValueOnce({
+        files: [buildFile({ id: "file-1", original_filename: "borrar.pdf", mime_type: "application/pdf" })],
+        total: 1,
+      })
+      .mockResolvedValue({ files: [], total: 0 })
     vi.mocked(filesService.delete).mockResolvedValue(undefined)
     const user = userEvent.setup()
     render(<FileUpload incidentId="inc-1" />)

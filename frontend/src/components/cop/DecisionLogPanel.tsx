@@ -1,23 +1,13 @@
-import { useState, useEffect } from "react"
-import { c2Service, type DecisionLogEntry } from "../../services/c2.service"
+import { c2Service } from "../../services/c2.service"
+import { useLoad } from "../../hooks/useLoad"
 
 interface Props {
   incidentId: string
 }
 
 export function DecisionLogPanel({ incidentId }: Props) {
-  const [logs, setLogs] = useState<DecisionLogEntry[]>([])
-
-  useEffect(() => {
-    fetchLogs()
-  }, [incidentId])
-
-  const fetchLogs = async () => {
-    try {
-      const data = await c2Service.getDecisions(incidentId)
-      setLogs(data)
-    } catch { /* ignore */ }
-  }
+  const { data } = useLoad(() => c2Service.getDecisions(incidentId), [incidentId])
+  const logs = data ?? []
 
   const decisionTypeColor = (dt: string) => {
     switch (dt) {

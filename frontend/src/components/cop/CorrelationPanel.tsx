@@ -1,26 +1,17 @@
-import { useState, useEffect } from "react"
-import { c2Service, type CorrelationGroupItem } from "../../services/c2.service"
+import { useState } from "react"
+import { c2Service } from "../../services/c2.service"
+import { useLoad } from "../../hooks/useLoad"
 
 export function CorrelationPanel() {
-  const [groups, setGroups] = useState<CorrelationGroupItem[]>([])
+  const { data, reload: fetchGroups } = useLoad(() => c2Service.getCorrelationGroups(), [])
+  const groups = data ?? []
   const [running, setRunning] = useState(false)
-
-  useEffect(() => {
-    fetchGroups()
-  }, [])
-
-  const fetchGroups = async () => {
-    try {
-      const data = await c2Service.getCorrelationGroups()
-      setGroups(data)
-    } catch { /* ignore */ }
-  }
 
   const runCorrelation = async () => {
     setRunning(true)
     try {
       await c2Service.runCorrelation()
-      await fetchGroups()
+      fetchGroups()
     } finally {
       setRunning(false)
     }
@@ -29,7 +20,7 @@ export function CorrelationPanel() {
   const consolidateGroup = async (groupId: string) => {
     try {
       await c2Service.mergeCorrelationGroup(groupId)
-      await fetchGroups()
+      fetchGroups()
     } catch { /* ignore */ }
   }
 

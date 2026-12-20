@@ -1,6 +1,6 @@
 import { Settings, Database, Bell, Map, Globe } from "lucide-react"
 import { useState } from "react"
-import { useTheme } from "../../context/ThemeContext"
+import { useTheme } from "../../context/useTheme"
 
 export function ConfigPage() {
   const { darkMode, toggleDark } = useTheme()

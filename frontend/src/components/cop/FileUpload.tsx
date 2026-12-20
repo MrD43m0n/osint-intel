@@ -1,6 +1,7 @@
 import { Upload, FileText, Loader2, Trash2 } from "lucide-react"
-import { useRef, useState, useEffect } from "react"
+import { useRef, useState } from "react"
 import { filesService, type FileOut } from "../../services/files.service"
+import { useLoad } from "../../hooks/useLoad"
 
 interface FileUploadProps {
   incidentId: string
@@ -8,27 +9,20 @@ interface FileUploadProps {
 
 export function FileUpload({ incidentId }: FileUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [files, setFiles] = useState<FileOut[]>([])
   const [uploading, setUploading] = useState(false)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    if (incidentId) {
-      setLoading(true)
-      filesService.list(incidentId)
-        .then((res) => setFiles(res.files))
-        .catch(() => {})
-        .finally(() => setLoading(false))
-    }
-  }, [incidentId])
+  const { data, loading, reload } = useLoad<FileOut[]>(
+    () => (incidentId ? filesService.list(incidentId).then((res) => res.files) : Promise.resolve([])),
+    [incidentId],
+  )
+  const files = data ?? []
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
     setUploading(true)
     try {
-      const uploaded = await filesService.upload(file, incidentId)
-      setFiles((prev) => [...prev, uploaded])
+      await filesService.upload(file, incidentId)
+      reload()
     } catch (err) {
       console.error("Upload failed:", err)
     } finally {
@@ -40,7 +34,7 @@ export function FileUpload({ incidentId }: FileUploadProps) {
   const handleDelete = async (id: string) => {
     try {
       await filesService.delete(id)
-      setFiles((prev) => prev.filter((f) => f.id !== id))
+      reload()
     } catch (err) {
       console.error("Delete failed:", err)
     }

@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { useAuthStore } from "../../store/useAuthStore"
+import { useLoad } from "../../hooks/useLoad"
 import { Shield, Loader2 } from "lucide-react"
 
 const API_BASE = "/api"
@@ -17,33 +18,26 @@ interface Log {
 
 export function AuditPage() {
   const { token, user: currentUser } = useAuthStore()
-  const [logs, setLogs] = useState<Log[]>([])
-  const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
-  const [total, setTotal] = useState(0)
   const [actionFilter, setActionFilter] = useState("")
 
   const headers = {
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   }
 
-  const fetchLogs = async () => {
-    setLoading(true)
-    try {
+  const { data: pageData, loading } = useLoad<{ logs: Log[]; total: number }>(
+    async () => {
       let url = `${API_BASE}/audit?skip=${(page - 1) * 50}&limit=50`
       if (actionFilter) url += `&action=${actionFilter}`
       const res = await fetch(url, { headers })
-      if (res.ok) {
-        const data = await res.json()
-        setLogs(data.logs || [])
-        setTotal(data.total || 0)
-      }
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => { fetchLogs() }, [page, actionFilter])
+      if (!res.ok) throw new Error(`audit ${res.status}`)
+      const body = await res.json()
+      return { logs: body.logs || [], total: body.total || 0 }
+    },
+    [page, actionFilter, token],
+  )
+  const logs = pageData?.logs ?? []
+  const total = pageData?.total ?? 0
 
   if (currentUser?.role !== "admin") {
     return (

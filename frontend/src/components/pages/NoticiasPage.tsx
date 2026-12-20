@@ -1,4 +1,5 @@
-import { useEffect, useState, useCallback, useMemo } from "react"
+import { useState, useMemo } from "react"
+import { useLoad } from "../../hooks/useLoad"
 import {
   Newspaper,
   Search,
@@ -60,10 +61,6 @@ function timeAgo(iso: string): string {
 }
 
 export function NoticiasPage() {
-  const [noticias, setNoticias] = useState<Noticia[]>([])
-  const [fuentes, setFuentes] = useState<string[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState("")
   const [fuenteFilter, setFuenteFilter] = useState("")
   const [minValor, setMinValor] = useState(0)
@@ -72,33 +69,29 @@ export function NoticiasPage() {
   const [fechaDesde, setFechaDesde] = useState("")
   const [fechaHasta, setFechaHasta] = useState("")
 
-  const fetchData = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const params = new URLSearchParams()
-      if (fuenteFilter) params.set("fuente", fuenteFilter)
-      if (minValor > 0) params.set("valor_min", String(minValor))
-      if (search) params.set("busqueda", search)
-      if (fechaDesde) params.set("desde", fechaDesde)
-      if (fechaHasta) params.set("hasta", fechaHasta)
-      const qs = params.toString()
-      const [resN, resF] = await Promise.all([
-        api.get<NoticiasResponse>(`/noticias/${qs ? `?${qs}` : ""}`),
-        api.get<FuentesResponse>("/noticias/fuentes"),
-      ])
-      setNoticias(resN.noticias)
-      setFuentes(resF.fuentes)
-    } catch (err) {
-      const msg = err && typeof err === "object" && "detail" in err
-        ? (err as { detail: string }).detail
-        : "Error al cargar noticias"
-      setError(msg)
-    }
-    setLoading(false)
+  const { data: loaded, error: loadError, loading, reload: fetchData } = useLoad(async () => {
+    const params = new URLSearchParams()
+    if (fuenteFilter) params.set("fuente", fuenteFilter)
+    if (minValor > 0) params.set("valor_min", String(minValor))
+    if (search) params.set("busqueda", search)
+    if (fechaDesde) params.set("desde", fechaDesde)
+    if (fechaHasta) params.set("hasta", fechaHasta)
+    const qs = params.toString()
+    const [resN, resF] = await Promise.all([
+      api.get<NoticiasResponse>(`/noticias/${qs ? `?${qs}` : ""}`),
+      api.get<FuentesResponse>("/noticias/fuentes"),
+    ])
+    return { noticias: resN.noticias, fuentes: resF.fuentes }
   }, [fuenteFilter, minValor, search, fechaDesde, fechaHasta])
-
-  useEffect(() => { fetchData() }, [fetchData])
+  const noticias: Noticia[] = loaded?.noticias ?? []
+  const fuentes: string[] = loaded?.fuentes ?? []
+  // El banner se puede descartar; un error nuevo vuelve a mostrarse.
+  const [dismissedError, setDismissedError] = useState<unknown>(null)
+  const error = loadError && loadError !== dismissedError
+    ? (loadError && typeof loadError === "object" && "detail" in loadError
+      ? (loadError as { detail: string }).detail
+      : "Error al cargar noticias")
+    : null
 
   const sorted = useMemo(() => {
     const r = [...noticias]
@@ -227,7 +220,7 @@ export function NoticiasPage() {
         <div className="flex items-start gap-2 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-400">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <span className="flex-1">{error}</span>
-          <button onClick={() => setError(null)} className="shrink-0 hover:text-red-300" aria-label="Descartar error">
+          <button onClick={() => setDismissedError(loadError)} className="shrink-0 hover:text-red-300" aria-label="Descartar error">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
