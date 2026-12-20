@@ -104,6 +104,7 @@ class TestRedisRateLimiter:
         from app.core.rate_limiter import RedisRateLimiter
 
         limiter = RedisRateLimiter()
+        # Clave propia: el respaldo en memoria es compartido entre tests.
         with patch.object(limiter, "_get_client", return_value=None):
-            remaining = limiter.get_remaining("test:err", 10, 60)
+            remaining = limiter.get_remaining("test:err-remaining-unico", 10, 60)
             assert remaining == 10

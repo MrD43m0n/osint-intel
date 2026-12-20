@@ -11,7 +11,9 @@ from app.core.auth import (
     hash_password, verify_password, create_access_token,
     create_refresh_token, get_current_user, log_audit,
 )
-from app.core.rate_limiter import rate_limit, check_login_failed_limit, record_login_failure
+from app.core.rate_limiter import (
+    rate_limit, check_login_failed_limit, record_login_failure, reset_login_failures,
+)
 from app.models.user import User
 from app.schemas.user import (
     UserCreate, UserOut, LoginRequest, TokenResponse, RefreshRequest,
@@ -26,8 +28,8 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
     summary="Registrar un nuevo usuario",
     description="""Crea una cuenta de usuario nueva.
 
-No requiere autenticación previa. El rol solicitado solo se acepta si es `admin`, `analyst` o `viewer`;
-cualquier otro valor se degrada silenciosamente a `viewer`. Sujeto a rate limiting (`register`:
+No requiere autenticación previa. El registro público **siempre crea cuentas `viewer`**: el campo `role`
+se ignora. Los analistas y administradores los crea un administrador en `/users`. Sujeto a rate limiting (`register`:
 2 solicitudes / 10 min por IP, ver `app.core.rate_limiter.RATE_LIMITS`). Registra un evento
 `user.register` en la bitácora de auditoría.""",
     responses={
@@ -53,7 +55,8 @@ def register(data: UserCreate, _rl: bool = Depends(rate_limit("register")), db: 
         username=data.username,
         email=data.email,
         hashed_password=hash_password(data.password),
-        role=data.role if data.role in ("admin", "analyst", "viewer") else "viewer",
+        # Seguridad (PR-01): el registro público nunca puede otorgar un rol privilegiado.
+        role="viewer",
     )
     db.add(user)
     db.commit()
@@ -110,6 +113,8 @@ def login(data: LoginRequest, request: Request, _rl: bool = Depends(rate_limit("
         raise HTTPException(status_code=401, detail="Credenciales inválidas")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Usuario desactivado")
+    # Login correcto: se limpia el contador de fallos de esta combinación usuario/IP (PR-13).
+    reset_login_failures(data.username, client_ip)
 
     access = create_access_token(user)
     refresh = create_refresh_token(user)

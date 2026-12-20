@@ -2,9 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from app.services.classifier_trainer import classify, train
 from app.services.event_classifier import classify_event, zero_shot_classify
-from app.core.auth import get_current_user
+from app.core.auth import require_role, require_write_role
 
-router = APIRouter(prefix="/ml", tags=["ML"], dependencies=[Depends(get_current_user)])
+# PR-07: los viewer solo consultan; escribir exige analyst y entrenar exige admin (ver /train).
+router = APIRouter(prefix="/ml", tags=["ML"], dependencies=[Depends(require_write_role("analyst"))])
 
 
 class ClassifyRequest(BaseModel):
@@ -56,10 +57,11 @@ def zero_shot(data: ClassifyRequest):
 
 @router.post(
     "/train",
+    dependencies=[Depends(require_role("admin"))],
     summary="Entrenar el clasificador ML con ejemplos etiquetados",
     description="""Entrena (o reentrena) el clasificador ML persistente consumido por `POST /ml/classify`, a partir de una lista de ejemplos `{text, category}` provistos por el cliente (ej.: `{"examples": [{"text": "Incendio en Surco", "category": "incendio"}]}`).
 
-    Requiere autenticación (`Depends(get_current_user)` a nivel de router). El entrenamiento es síncrono: la request bloquea hasta terminar.
+    Requiere rol `admin`. El entrenamiento es síncrono: la request bloquea hasta terminar.
     """,
     responses={
         400: {"description": "Lista de ejemplos vacía, o `train()` devolvió un error interno (p. ej. datos insuficientes para entrenar)"},

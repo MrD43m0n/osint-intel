@@ -11,6 +11,9 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
+# Tiempo sin reintentar Redis tras un fallo (evita pagar el timeout en cada petición).
+REDIS_RETRY_SECONDS = 30
+
 
 class InMemoryRateLimiter:
     def __init__(self):
@@ -35,60 +38,91 @@ class InMemoryRateLimiter:
             bucket.pop(0)
         return max(0, max_requests - len(bucket))
 
+    def reset(self, key: str) -> None:
+        self._buckets.pop(key, None)
+
 
 class RedisRateLimiter:
+    """Limitador distribuido en Redis con respaldo en memoria.
+
+    Si Redis no responde, el límite **no se abre**: se aplica el limitador en
+    memoria del proceso (PR-12). Tras un fallo se espera `REDIS_RETRY_SECONDS`
+    antes de volver a intentar Redis.
+    """
+
     _client: Optional[redis.Redis] = None
+    _retry_at: float = 0.0
+    _fallback = InMemoryRateLimiter()
 
     @classmethod
     def _get_client(cls) -> Optional[redis.Redis]:
-        if cls._client is None:
-            try:
-                cls._client = redis.from_url(settings.REDIS_URL, decode_responses=True, socket_connect_timeout=1)
-                cls._client.ping()
-            except Exception as e:
-                logger.warning("Redis unavailable for rate limiter: %s", e)
-                return None
-        return cls._client
+        if cls._client is not None:
+            return cls._client
+        if time.time() < cls._retry_at:
+            return None
+        try:
+            client = redis.from_url(
+                settings.REDIS_URL,
+                decode_responses=True,
+                socket_connect_timeout=0.5,
+                socket_timeout=0.5,
+            )
+            client.ping()
+        except Exception as e:
+            logger.warning("Redis no disponible para rate limiter, se usa memoria local: %s", e)
+            cls._retry_at = time.time() + REDIS_RETRY_SECONDS
+            return None
+        # Solo se guarda el cliente si el ping fue correcto (antes se guardaba roto).
+        cls._client = client
+        return client
+
+    @classmethod
+    def _mark_broken(cls, error: Exception) -> None:
+        logger.warning("Redis rate limiter con error, se usa memoria local: %s", error)
+        cls._client = None
+        cls._retry_at = time.time() + REDIS_RETRY_SECONDS
+
+    @staticmethod
+    def _window_key(key: str, window_seconds: int) -> str:
+        return f"rl:{key}:{int(time.time()) // window_seconds}"
 
     def check(self, key: str, max_requests: int, window_seconds: int) -> bool:
         client = self._get_client()
         if client is None:
-            return True
-        now = int(time.time())
-        window_key = f"rl:{key}:{now // window_seconds}"
+            return self._fallback.check(key, max_requests, window_seconds)
+        window_key = self._window_key(key, window_seconds)
         try:
             count = client.incr(window_key)
             if count == 1:
                 client.expire(window_key, window_seconds + 1)
             return count <= max_requests
         except Exception as e:
-            logger.warning("Rate limiter Redis error: %s", e)
-            return True
+            self._mark_broken(e)
+            return self._fallback.check(key, max_requests, window_seconds)
 
     def get_remaining(self, key: str, max_requests: int, window_seconds: int) -> int:
         client = self._get_client()
         if client is None:
-            return max_requests
-        now = int(time.time())
-        window_key = f"rl:{key}:{now // window_seconds}"
+            return self._fallback.get_remaining(key, max_requests, window_seconds)
         try:
-            count = int(client.get(window_key) or 0)
+            count = int(client.get(self._window_key(key, window_seconds)) or 0)
             return max(0, max_requests - count)
         except Exception as e:
-            logger.warning("Rate limiter Redis get_remaining error: %s", e)
-            return max_requests
+            self._mark_broken(e)
+            return self._fallback.get_remaining(key, max_requests, window_seconds)
+
+    def reset(self, key: str, window_seconds: int) -> None:
+        client = self._get_client()
+        if client is not None:
+            try:
+                client.delete(self._window_key(key, window_seconds))
+                return
+            except Exception as e:
+                self._mark_broken(e)
+        self._fallback.reset(key)
 
 
-def _get_limiter():
-    try:
-        rl = RedisRateLimiter()
-        rl._get_client()
-        return rl
-    except Exception:
-        return InMemoryRateLimiter()
-
-
-rate_limiter = _get_limiter()
+rate_limiter = RedisRateLimiter()
 
 RATE_LIMITS: dict[str, tuple[int, int]] = {
     "login": (5, 60),
@@ -166,18 +200,27 @@ async def rate_limit_middleware(request: Request, call_next):
     return await call_next(request)
 
 
-def check_login_failed_limit(username: str, client_ip: str) -> bool:
-    """Check if a failed login attempt should be blocked (brute force protection).
+def _login_failed_key(username: str, client_ip: str) -> str:
+    return f"login_failed:{username}:{client_ip}"
 
-    Returns True if the attempt is allowed, False if blocked.
+
+def check_login_failed_limit(username: str, client_ip: str) -> bool:
+    """Devuelve True si el intento puede continuar, False si la combinación usuario/IP está bloqueada.
+
+    Solo **lee** el contador: no lo incrementa. Antes cada intento (también los
+    correctos) sumaba al contador, y además se contaba de nuevo al registrar el fallo (PR-13).
     """
     max_req, window = RATE_LIMITS["login_failed"]
-    key = f"login_failed:{username}:{client_ip}"
-    return rate_limiter.check(key, max_req, window)
+    return rate_limiter.get_remaining(_login_failed_key(username, client_ip), max_req, window) > 0
 
 
 def record_login_failure(username: str, client_ip: str):
-    """Record a failed login attempt for brute force tracking."""
+    """Registra un intento fallido (único incremento del contador de fallos)."""
     max_req, window = RATE_LIMITS["login_failed"]
-    key = f"login_failed:{username}:{client_ip}"
-    rate_limiter.check(key, max_req, window)
+    rate_limiter.check(_login_failed_key(username, client_ip), max_req, window)
+
+
+def reset_login_failures(username: str, client_ip: str):
+    """Limpia el contador tras un login correcto."""
+    _, window = RATE_LIMITS["login_failed"]
+    rate_limiter.reset(_login_failed_key(username, client_ip), window)

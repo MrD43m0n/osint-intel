@@ -4,7 +4,7 @@ from datetime import timedelta
 from app.utils.time_utils import utcnow
 from typing import Optional
 import bcrypt as _bcrypt
-from fastapi import Depends, HTTPException, status, Header
+from fastapi import Depends, HTTPException, Request, status, Header
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import jwt
 from sqlalchemy.orm import Session
@@ -83,6 +83,13 @@ async def get_current_user(
 ) -> User:
     if credentials:
         payload = decode_token(credentials.credentials)
+        # Un refresh token no es una credencial de acceso: solo sirve en /auth/refresh.
+        if payload.get("type") != "access":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Tipo de token inválido",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
         user = db.query(User).filter(User.id == int(payload["sub"])).first()
         if user and user.is_active:
             return user
@@ -108,6 +115,31 @@ def require_role(*roles: str):
             )
         return current_user
     return role_checker
+
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def require_write_role(min_role: str = "analyst"):
+    """Dependencia para `APIRouter(dependencies=[...])`.
+
+    Autentica siempre (como `get_current_user`) y exige `min_role` solo en métodos
+    que escriben (POST/PUT/PATCH/DELETE). Así un router entero queda protegido sin
+    tocar cada endpoint: los `viewer` pueden leer pero no modificar.
+    """
+    async def write_role_checker(
+        request: Request,
+        current_user: User = Depends(get_current_user),
+    ) -> User:
+        if request.method in SAFE_METHODS:
+            return current_user
+        if ROLE_HIERARCHY.get(current_user.role, 0) < ROLE_HIERARCHY[min_role]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Se requiere rol: {min_role}",
+            )
+        return current_user
+    return write_role_checker
+
 
 def log_audit(
     db: Session,

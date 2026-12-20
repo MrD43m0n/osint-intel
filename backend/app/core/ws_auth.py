@@ -46,6 +46,10 @@ async def authenticate_ws(
         await websocket.close(code=4001, reason="Token inválido o expirado")
         return None
 
+    if payload.get("type") != "access":
+        await websocket.close(code=4001, reason="Tipo de token inválido")
+        return None
+
     user = WsUser(
         id=int(payload.get("sub", 0)),
         username=payload.get("username", "unknown"),

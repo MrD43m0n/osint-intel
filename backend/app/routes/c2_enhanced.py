@@ -6,7 +6,8 @@ from app.utils.time_utils import utcnow
 import uuid
 
 from app.core.database import get_db
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, require_role, require_write_role
+from app.core.config import settings
 from app.core.rate_limiter import rate_limiter
 from app.models.user import User
 from app.schemas.c2_enhanced import (
@@ -25,7 +26,12 @@ from app.models.cop import (
 )
 from app.models.c2_graph import CorrelationGroup, CampaignDetectionResult, DecisionLog
 
-router = APIRouter(prefix="/c2", tags=["C2 - Enhanced"])
+# PR-02/PR-07: autenticación obligatoria; las escrituras exigen rol analyst.
+router = APIRouter(
+    prefix="/c2",
+    tags=["C2 - Enhanced"],
+    dependencies=[Depends(require_write_role("analyst"))],
+)
 
 # ─── RISK ──────────────────────────────────────────────────────────────
 
@@ -676,8 +682,11 @@ def get_ingestion_status(db: Session = Depends(get_db)):
         "updated_at": now.isoformat(),
     }
 
-@router.post("/seed-risk-demo")
+@router.post("/seed-risk-demo", dependencies=[Depends(require_role("admin"))])
 def seed_risk_demo_endpoint(db: Session = Depends(get_db)):
+    # Datos de demostración: nunca en producción (PR-02).
+    if settings.ENV == "production":
+        raise HTTPException(status_code=403, detail="Deshabilitado en producción")
     if not rate_limiter.check("seed-risk-demo", max_requests=3, window_seconds=300):
         raise HTTPException(status_code=429, detail="Demasiadas solicitudes. Espere 5 minutos.")
 

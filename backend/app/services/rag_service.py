@@ -73,10 +73,10 @@ def search_similar_events(
             SELECT id, title, type, summary, location, region, district,
                    risk_score, risk_level, mentions_count, source_diversity,
                    is_spike, created_at,
-                   1 - (embedding::vector <=> :embedding::vector) AS similarity
+                   1 - (embedding::vector <=> CAST(:embedding AS vector)) AS similarity
             FROM events
             WHERE {where_sql}
-            ORDER BY embedding::vector <=> :embedding::vector
+            ORDER BY embedding::vector <=> CAST(:embedding AS vector)
             LIMIT :limit
         """)
 

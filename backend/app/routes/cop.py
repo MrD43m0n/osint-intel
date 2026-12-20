@@ -4,7 +4,7 @@ from typing import Optional
 import uuid
 
 from app.core.database import get_db
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, require_write_role
 from app.core.cached import cached
 from app.models.user import User
 from app.schemas.cop import (
@@ -18,7 +18,8 @@ from app.schemas.cop import (
 )
 from app.services import cop_service
 
-router = APIRouter(prefix="/c2", tags=["C2 / COP"], dependencies=[Depends(get_current_user)])
+# PR-07: los viewer leen el COP; crear, editar o borrar exige rol analyst.
+router = APIRouter(prefix="/c2", tags=["C2 / COP"], dependencies=[Depends(require_write_role("analyst"))])
 ws_router = APIRouter()
 
 

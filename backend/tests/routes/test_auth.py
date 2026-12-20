@@ -3,6 +3,8 @@ from unittest.mock import patch
 from sqlalchemy.orm import Session
 
 
+
+
 def test_register_success(client):
     from app.main import app
     from app.core.database import get_db
@@ -19,17 +21,18 @@ def test_register_success(client):
 
     app.dependency_overrides[get_db] = lambda: mock_db
 
+    # PR-01: aunque el cliente pida un rol privilegiado, el registro público crea un viewer.
     resp = client.post("/auth/register", json={
         "username": "newuser",
         "email": "new@test.com",
         "password": "Pass123!",
-        "role": "analyst",
+        "role": "admin",
     })
     assert resp.status_code == 200
     data = resp.json()
     assert data["username"] == "newuser"
     assert data["email"] == "new@test.com"
-    assert data["role"] == "analyst"
+    assert data["role"] == "viewer"
     assert data["id"] == 99
 
     app.dependency_overrides.clear()

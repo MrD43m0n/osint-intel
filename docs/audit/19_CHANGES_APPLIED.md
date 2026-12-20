@@ -1240,3 +1240,32 @@ Diagnóstico medido en local: el frontend (Vite) carga una página en ~100 ms y 
 - `@cached` está colocado *encima* de `@router.get` en `kpis.py`, `entities.py`, `event_types.py`, `sources.py`, `cop.py`, por lo que no cachea nada; además su clave serializa todos los kwargs (incluido `db`).
 - La suite `pytest -m "service or core"` completa se queda colgada en este entorno (probable espera a servicios reales); se ejecutaron solo los archivos relevantes con `--timeout`.
 - `sqlalchemy` 2.1 en el venv usa por defecto el driver `psycopg` v3 con `postgresql://`; se ejecutó con `postgresql+psycopg2://` por variable de entorno (el `.env` sigue con `postgresql://`).
+---
+
+## 54. Lote 1 de la revisión de producción: seguridad crítica (2026-12-19)
+
+Corrige los hallazgos PR-01, PR-02, PR-07, PR-10 (parcial), PR-12, PR-13, PR-29 y PR-45 de `22_PRODUCTION_READINESS.md`, agrupados como PW-R01 en `20_PENDING_WORK.md`. Solo código del backend: **no se tocó ningún archivo de producción** (compose, Dockerfile, nginx, CI, `.env*`). Sin commit; pendiente de revisión.
+
+| Hallazgo | Cambio | Archivos |
+|---|---|---|
+| PR-01 | `/auth/register` ignora `role` y crea siempre `viewer`; descripción OpenAPI corregida | `routes/auth.py` |
+| PR-02 | Routers `/sitrep` y `/c2` (enhanced) exigen autenticación a nivel de router. `/c2/seed-risk-demo` solo `admin` y deshabilitado si `ENV=production` | `routes/sitrep.py`, `routes/c2_enhanced.py` |
+| PR-07 | Nueva dependencia `require_write_role(min_role)` en `core/auth.py`: autentica siempre y exige rol solo en POST/PUT/PATCH/DELETE. Aplicada a los routers `cop`, `c2_enhanced`, `sitrep`, `alerts`, `raw_items`, `ml`, `nlp` (analyst). `raw-items/ingest-demo` y `ml/train` requieren `admin` | `core/auth.py`, `routes/*.py` |
+| PR-10 (parcial) | `get_current_user` y el WebSocket rechazan tokens que no sean `type == "access"` (un refresh token ya no sirve como access) | `core/auth.py`, `core/ws_auth.py` |
+| PR-12 | El rate limiter Redis cae a memoria del proceso en lugar de dejar pasar todo; reintenta Redis cada 30 s; el cliente solo se guarda si el ping fue correcto (antes se guardaba roto) | `core/rate_limiter.py` |
+| PR-13 | `check_login_failed_limit` solo **lee** el contador; `record_login_failure` es el único incremento; un login correcto limpia el contador (`reset_login_failures`) | `core/rate_limiter.py`, `routes/auth.py` |
+| PR-29 | `:embedding::vector` (no enlazable con `text()`) → `CAST(:embedding AS vector)` | `services/rag_service.py` |
+| PR-45 | `DELETE /files/{id}` recibe `uuid.UUID`: un id inválido da 422, no 500 | `routes/files.py` |
+
+**Pruebas:**
+- Nuevo `backend/tests/routes/test_security_hardening.py` (22 casos): autenticación de SITREP/C2, viewer no escribe (403), analyst sí supera el guardia, `ml/train` e `ingest-demo` solo admin, refresh token rechazado como access, id no UUID → 422, rate limiter en memoria cuando Redis cae, lockout que cuenta solo fallos y se limpia con login correcto.
+- Actualizados: `routes/test_auth.py::test_register_success` (ahora pide `admin` y espera `viewer`), `core/test_rate_limiter.py::test_get_remaining_redis_error` (clave propia para no compartir estado).
+- Nuevo `backend/tests/routes/conftest.py`: limpia antes de cada test los contadores de rate limit de `testclient`. Sin esto, la segunda ejecución dentro de la ventana recibía 429 (ver QA-3 en `22_PRODUCTION_READINESS.md`).
+- Resultado (base `osint_db_test`, `HF_HUB_OFFLINE=1`): `pytest tests` → **241 pasan, 19 fallan, 3 omitidos**. Los 19 fallos son los mismos de la revisión previa, no introducidos aquí: 12 tests que descargan el modelo de HuggingFace (QA-1), 6 de `test_e2e.py` (QA-9) y `test_health_detailed` (QA-9). Antes del lote: 220 pasan y 20 fallan según la revisión (con los 22 tests nuevos el conteo sube).
+- `ruff --select F821,F811,E9` sobre los archivos tocados: sin errores nuevos (el único aviso, F841 en `rag_service.py:271`, ya existía).
+
+**Pendiente dentro del Lote 1 (no cerrado):**
+- PR-10: falta la revocación real (invalidar tokens al cambiar contraseña o desactivar usuario) con un `token_version` en el modelo y una migración; y reducir el access token de 24 h. Requiere cambio de esquema, por eso no se hizo aquí.
+- `/files` (subida y descarga) sigue accesible a cualquier rol autenticado; la revisión no lo pidió, se deja para decisión.
+- El backend de desarrollo que corre en `:8001` todavía ejecuta el código anterior: hace falta reiniciarlo para que los cambios tengan efecto en vivo.
+- Sin commit.

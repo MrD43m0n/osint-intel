@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 import uuid
 
 from app.core.database import get_db
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, require_role, require_write_role
 from app.core.rate_limiter import rate_limiter
 from app.core.kafka_producer import produce
 from app.core.redis_cache import cache
@@ -13,12 +13,14 @@ from app.services.nlp_service import analyze
 from app.services.event_engine import process_event
 from app.utils.content_hash import compute_content_hash
 
-router = APIRouter(prefix="/raw-items", tags=["Raw Items"], dependencies=[Depends(get_current_user)])
+# PR-07: ingesta y procesamiento exigen rol analyst; los viewer solo leen.
+router = APIRouter(prefix="/raw-items", tags=["Raw Items"], dependencies=[Depends(require_write_role("analyst"))])
 
 
 @router.post(
     "/ingest-demo",
     response_model=dict,
+    dependencies=[Depends(require_role("admin"))],  # PR-07: solo admin
     summary="Generar e ingerir ítems demo sincrónicamente (sin Kafka)",
     description="""Genera 10 ítems sintéticos, los guarda como `raw_items` y los procesa de forma
 síncrona (NLP + extracción de eventos) en la misma request, sin pasar por Kafka.

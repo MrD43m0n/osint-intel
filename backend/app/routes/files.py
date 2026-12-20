@@ -1,5 +1,6 @@
 import os
 import logging
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query
 from fastapi.responses import FileResponse
@@ -122,7 +123,8 @@ def download_file(file_id: str, db: Session = Depends(get_db)):
         404: {"description": "No existe un archivo con ese ID"},
     },
 )
-def delete_file(file_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def delete_file(file_id: uuid.UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    # PR-45: un id que no es UUID ahora da 422 en vez de 500.
     db_file = db.query(UploadedFile).filter(UploadedFile.id == file_id).first()
     if not db_file:
         raise HTTPException(404, "Archivo no encontrado")
@@ -135,4 +137,4 @@ def delete_file(file_id: str, current_user: User = Depends(get_current_user), db
             "No tienes permiso para eliminar este archivo: solo el autor original o un administrador pueden hacerlo",
         )
 
-    file_service.delete_file(file_id, db)
+    file_service.delete_file(str(file_id), db)

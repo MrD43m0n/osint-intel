@@ -5,11 +5,11 @@ from typing import Optional
 from app.utils.time_utils import utcnow
 
 from app.core.database import get_db
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, require_write_role
 from app.models.alert import Alert
 from app.schemas.alert import AlertOut, AlertListResponse
 
-router = APIRouter(prefix="/alerts", tags=["Alerts"], dependencies=[Depends(get_current_user)])
+router = APIRouter(prefix="/alerts", tags=["Alerts"], dependencies=[Depends(require_write_role("analyst"))])
 
 MAX_LIMIT = 500
 

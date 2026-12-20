@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, require_write_role
 from app.models.user import User
 from app.services.sitrep_service import generate_sitrep
 from app.models.sitrep import (
@@ -18,7 +18,12 @@ from app.schemas.sitrep import (
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/sitrep", tags=["Situation Report"])
+# PR-02/PR-07: autenticación obligatoria; las escrituras exigen rol analyst.
+router = APIRouter(
+    prefix="/sitrep",
+    tags=["Situation Report"],
+    dependencies=[Depends(require_write_role("analyst"))],
+)
 
 @router.get(
     "/reports",

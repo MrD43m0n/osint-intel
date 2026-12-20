@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from app.services.nlp_service import analyze
-from app.core.auth import get_current_user
+from app.core.auth import require_write_role
 
-router = APIRouter(prefix="/nlp", tags=["NLP"], dependencies=[Depends(get_current_user)])
+router = APIRouter(prefix="/nlp", tags=["NLP"], dependencies=[Depends(require_write_role("analyst"))])
 
 class TextIn(BaseModel):
     text: str
