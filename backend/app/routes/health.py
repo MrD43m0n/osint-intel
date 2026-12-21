@@ -2,7 +2,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from time import time
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response, status
 from sqlalchemy import text
 
 from app.core.config import settings
@@ -123,17 +123,20 @@ def health_live():
     description="""Chequeo de "está listo para recibir tráfico": verifica PostgreSQL y Redis
 (no verifica Kafka).
 
-No requiere autenticación. Pensado para el `readinessProbe` de Kubernetes/Docker. Siempre responde
-HTTP 200; el estado real va en el body (`status: "ready"` o `"not_ready"`).""",
+No requiere autenticación. Responde HTTP 200 cuando ambos servicios están `ok` y HTTP 503 si
+alguno falla (PR-23: antes siempre 200). El detalle del error (host, mensaje) no se devuelve; queda
+en el log del servidor.""",
 )
-def health_ready():
+def health_ready(response: Response):
     db = _check_db()
     redis = _check_redis()
     ready = db["status"] == "ok" and redis["status"] == "ok"
+    if not ready:
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return {
         "status": "ready" if ready else "not_ready",
         "services": {
-            "database": db,
-            "redis": redis,
+            "database": {"status": db["status"]},
+            "redis": {"status": redis["status"]},
         },
     }

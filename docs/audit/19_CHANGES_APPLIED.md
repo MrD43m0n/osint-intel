@@ -1623,3 +1623,14 @@ Verificado con `nginx:1.27-alpine` y un backend simulado (`--add-host backend:12
 Limitaciones:
 - Un `add_header` dentro de `location` reemplaza las cabeceras del servidor. `/assets/` solo lleva `nosniff`, sin CSP ni `X-Frame-Options`. Es aceptable para JS estático, pero hay que saberlo.
 - No verificado: el WebSocket a través de nginx con el stack completo, y la carga de mapas con la CSP activa en navegador. Revisar en la app levantada.
+
+## 73. PR-23: `/health/ready` responde 503 cuando no está listo (2026-12-21)
+
+Sin archivos de producción en este cambio.
+
+- `backend/app/routes/health.py`: `/health/ready` responde 503 si PostgreSQL o Redis fallan (antes siempre 200, así que un balanceador o un healthcheck nunca lo veía caído). El cuerpo ya no incluye el detalle del error (host, puerto, mensaje); queda en el log del servidor.
+- `backend/tests/routes/test_health.py`: `test_health_ready` ahora exige que el código HTTP coincida con el estado; se añaden casos de 503 (base caída, sin fuga de host) y 200. Se quita un `import pytest` sin uso.
+
+Pendiente de este mismo ítem (archivo de producción, requiere OK): el healthcheck del `backend/Dockerfile` y el del compose siguen usando `/health`, que siempre responde 200; deben apuntar a `/health/ready`.
+
+Verificado: suite completa de backend con Postgres y Redis arriba → 292 pasan, 19 omitidos (opt-in), 0 fallos. ruff E9/F limpio en los archivos tocados.
