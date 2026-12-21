@@ -184,15 +184,12 @@ jobs:
   # corriendo contra el frontend servido localmente (`npm run build && npm run
   # preview`, ver frontend/playwright.config.ts) con las llamadas a la API del
   # backend mockeadas a nivel de red via page.route() — no depende de
-  # Postgres/Redis/Kafka ni de un backend real. continue-on-error porque es
-  # la primera vez que corre en CI (mismo patrón que pip-audit/npm audit
-  # arriba y backend-migration-test); se puede volver bloqueante cuando se
-  # amplíe la cobertura de flujos en una ronda futura.
+  # Postgres/Redis/Kafka ni de un backend real. Bloqueante desde PR-39: si el
+  # E2E falla, el run falla.
   frontend-e2e:
     name: Frontend - E2E Smoke (Playwright)
     runs-on: ubuntu-latest
     needs: frontend-lint
-    continue-on-error: true
     defaults:
       run:
         working-directory: frontend
@@ -248,17 +245,14 @@ jobs:
   # rollback automático, queda para una ronda futura cuando ese entorno exista).
   # Reusa el mismo docker/build-push-action que el job docker-build de arriba,
   # agregando únicamente push:true + login a GHCR en vez de duplicar la lógica
-  # de build. continue-on-error porque esta es la primera vez que corre en CI
-  # real (no hay forma de verificar un push a GHCR sin Docker en este entorno
-  # de desarrollo) — mismo patrón que pip-audit/npm audit/backend-migration-test/
-  # frontend-e2e arriba. Solo corre en push a main (nunca en PRs) y depende de
+  # de build.
+  # real. Solo corre en push a main (nunca en PRs) y depende de
   # los jobs de test para no publicar una imagen de un commit que no pasó CI.
   cd-publish-images:
     name: CD - Publish Images to GHCR
     runs-on: ubuntu-latest
     needs: [backend-test, frontend-lint]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    continue-on-error: true
     permissions:
       contents: read
       packages: write

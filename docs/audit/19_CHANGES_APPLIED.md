@@ -1683,3 +1683,10 @@ Despliegue en el stack local (aprobado):
 - Volumen `osint-intel_uploads_data`: dueño cambiado de root (0:0) a 10001:10001.
 - `docker compose up -d --build backend`: osint_backend healthy; proceso `app` (10001); escritura correcta en /uploads y /app/app/data; `/health/ready` 200 con base y Redis ok; `/health/live` 200.
 - No se probó una subida real por API (requiere autenticación); la escritura en disco sí.
+
+## 77. ci.yml: PR-39, quitar continue-on-error de E2E y publicación (aprobado por el usuario)
+
+- `frontend-e2e` (Playwright) y `cd-publish-images` (GHCR) dejan de ser opcionales. Ambos han pasado en los últimos runs de main.
+- Se mantienen con `continue-on-error` por razones documentadas: `mypy` (216 errores, PR-19); `pip-audit` y `npm audit` (vulnerabilidades pendientes de triage, RSK-010); pasos de Alembic (migración baseline incompleta, RSK-006).
+- Comentarios de justificación actualizados para no citar la condición de "primera vez en CI".
+- Verificado: `ci.yml` conserva CRLF y 8 jobs; los dos jobs cambiados ya no tienen el flag. El efecto real se verá en el próximo run de CI.
