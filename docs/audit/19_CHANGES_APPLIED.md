@@ -1634,3 +1634,21 @@ Sin archivos de producción en este cambio.
 Pendiente de este mismo ítem (archivo de producción, requiere OK): el healthcheck del `backend/Dockerfile` y el del compose siguen usando `/health`, que siempre responde 200; deben apuntar a `/health/ready`.
 
 Verificado: suite completa de backend con Postgres y Redis arriba → 292 pasan, 19 omitidos (opt-in), 0 fallos. ruff E9/F limpio en los archivos tocados.
+
+## 74. compose: fase A de PR-06 y PR-40 (aprobado por el usuario, 2026-12-21)
+
+Archivos de producción: `docker-compose.yml` (aprobado); `docker-compose.override.yml` (solo desarrollo, aprobado).
+
+- **Exposición (PR-06):** db, redis y kafka publican solo en `127.0.0.1`. Zookeeper ya no publica el 2181. Kafka deja de publicar el 9093 (lo usa el backend por la red interna). Backend en `127.0.0.1:8001`. Frontend sigue en `0.0.0.0:3000`, que es la entrada pública a propósito.
+- **Desarrollo (override):** db, redis, kafka y backend también publican en `[::1]`. Sin esto, en Windows `localhost` se resuelve primero a IPv6 y cada conexión tardaba ~2 s. Medido: con el override, `localhost:8001` y `localhost:5433` responden en 1–2 ms.
+- **Imagen (PR-40):** `postgres:15` → `pgvector/pgvector:pg15`. Misma versión (PostgreSQL 15.20) y mismo glibc; el volumen existente funciona y `vector` está disponible.
+- **Healthcheck (PR-23):** backend usa `/health/ready`.
+- **Reinicio:** `restart: unless-stopped` en redis, zookeeper, kafka, backend y frontend.
+
+Pendiente de PR-06 (fase B, necesita `ci.yml` y `.env.example`): contraseñas de BD y Redis obligatorias, Redis con `requirepass`, y Kafka con autenticación en vez de PLAINTEXT.
+
+Verificado con el stack levantado:
+- `docker compose config` valida; puertos publicados como se indica.
+- backend `healthy`; `/health/ready` 200 con base y Redis ok; `/health/live` 200.
+- `osint_db` conserva sus 32 tablas.
+- suite completa de backend contra `osint_db_test` por el puerto 5433 nuevo: 292 pasan, 19 omitidos (opt-in), 0 fallos.

@@ -6,6 +6,8 @@
 services:
   backend:
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "[::1]:${BACKEND_PORT:-8001}:8000"
     volumes:
       - ./backend:/app
     environment:
@@ -21,3 +23,15 @@ services:
       - /app/node_modules
     environment:
       VITE_API_TARGET: http://backend:8000
+
+  # Solo desarrollo (Windows/Docker Desktop): el compose base publica en 127.0.0.1; sin [::1],
+  # cada conexión nueva a "localhost" espera ~2 s el intento IPv6 antes de caer a IPv4.
+  db:
+    ports:
+      - "[::1]:${DB_PORT:-5433}:5432"
+  redis:
+    ports:
+      - "[::1]:${REDIS_PORT:-6379}:6379"
+  kafka:
+    ports:
+      - "[::1]:${KAFKA_PORT:-9092}:9092"
