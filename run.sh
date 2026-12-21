@@ -95,6 +95,33 @@ EOF
     fi
 }
 
+set_root_var() {
+    local key="$1" value="$2" env_file="$ROOT_DIR/.env"
+    if grep -q "^${key}=." "$env_file" 2>/dev/null; then
+        return 0
+    fi
+    if grep -q "^${key}=" "$env_file" 2>/dev/null; then
+        sed -i "s/^${key}=.*/${key}=${value}/" "$env_file"
+    else
+        echo "${key}=${value}" >> "$env_file"
+    fi
+}
+
+ensure_root_env() {
+    local env_file="$ROOT_DIR/.env"
+    if [ ! -f "$env_file" ]; then
+        echo -e "${YELLOW}[~] Creando .env raíz con credenciales locales de compose...${NC}"
+        : > "$env_file"
+    fi
+    if ! grep -q "^DB_PASSWORD=." "$env_file"; then
+        echo -e "${YELLOW}[!] DB_PASSWORD no definido en .env: se usa osint (solo local)${NC}"
+    fi
+    set_root_var DB_PASSWORD osint
+    set_root_var REDIS_PASSWORD "$(od -An -N24 -tx1 /dev/urandom | tr -cd 0-9a-f)"
+    REDIS_PASSWORD=$(sed -n s/^REDIS_PASSWORD=//p "$env_file" | tr -cd 0-9a-zA-Z)
+    echo -e "${GREEN}[✓] .env raíz listo${NC}"
+}
+
 # ─── 1. Verificar dependencias ───
 echo -e "${BOLD}[1/6] Verificando dependencias...${NC}"
 check_deps
@@ -103,6 +130,7 @@ echo -e "${GREEN}[✓] Dependencias ok${NC}"
 # ─── 2. Validar .env del backend ───
 echo -e "${BOLD}[2/6] Configurando backend/.env...${NC}"
 ensure_backend_env
+ensure_root_env
 echo -e "${GREEN}[✓] backend/.env listo${NC}"
 
 # ─── 3. Infraestructura Docker (docker compose) ───
@@ -145,7 +173,7 @@ done
 
 echo -n "  Redis..."
 for i in $(seq 1 15); do
-    if docker exec osint_redis redis-cli ping 2>/dev/null | grep -q PONG; then
+    if docker exec osint_redis sh -c 'redis-cli -a "$REDIS_PASSWORD" --no-auth-warning ping' 2>/dev/null | grep -q PONG; then
         echo -e " ${GREEN}listo${NC}"
         break
     fi
@@ -224,7 +252,7 @@ cd "$ROOT_DIR/backend"
 ENV=development \
 DATABASE_URL=postgresql://osint:osint@localhost:5433/osint_db \
 KAFKA_BOOTSTRAP_SERVERS=localhost:9092 \
-REDIS_URL=redis://localhost:6379/0 \
+REDIS_URL=redis://:${REDIS_PASSWORD}@localhost:6379/0 \
 INGESTION_ENABLED=false \
 ./venv/bin/uvicorn app.main:app --host 0.0.0.0 --port $BACKEND_PORT --log-level warning &>"$BACKEND_LOG" &
 BACKEND_PID=$!

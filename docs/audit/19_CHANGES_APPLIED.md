@@ -1652,3 +1652,18 @@ Verificado con el stack levantado:
 - backend `healthy`; `/health/ready` 200 con base y Redis ok; `/health/live` 200.
 - `osint_db` conserva sus 32 tablas.
 - suite completa de backend contra `osint_db_test` por el puerto 5433 nuevo: 292 pasan, 19 omitidos (opt-in), 0 fallos.
+
+## 75. compose: fase B1 de PR-06, contraseñas obligatorias (aprobado por el usuario)
+
+Archivos: `docker-compose.yml`, `.github/workflows/ci.yml` (job integration-test), `.env.example`, `run.sh` (todos aprobados).
+
+- `DB_PASSWORD` y `REDIS_PASSWORD` son obligatorias en compose (`${VAR:?...}`). Sin valor por defecto: compose falla si faltan.
+- Redis exige clave (`--requirepass`). Su healthcheck la usa (`redis-cli -a`). El backend recibe `REDIS_URL` con clave por la variable de entorno de compose, que tiene prioridad sobre `env_file`.
+- `run.sh` crea el `.env` raíz si falta, con `DB_PASSWORD=osint` (mantiene el volumen actual; solo local) y `REDIS_PASSWORD` aleatoria. Pasa `REDIS_URL` con clave al uvicorn local y usa la clave en la comprobación de Redis.
+- CI: el job `integration-test` define `DB_PASSWORD` y `REDIS_PASSWORD` de un solo uso (`ci-only-<run_id>`).
+
+Pendiente de PR-06 (fase B2): Kafka con autenticación SASL. Requiere cambios en productor, consumidores y JAAS del broker.
+
+Nota: `backend/.env` (protegido, no tocado) sigue con `REDIS_URL` sin clave. El arranque por `run.sh` lo sobrescribe; arrancar uvicorn a mano con ese archivo fallará con NOAUTH.
+
+Verificado: `docker compose config` valida; sin `DB_PASSWORD` falla con el mensaje esperado; Redis rechaza sin clave y responde PONG con ella; backend `healthy`; `/health/ready` 200 con base y Redis ok; `osint_db` conserva 32 tablas; suite de backend 292 pasan, 19 omitidas, 0 fallos (con REDIS_URL autenticada).
