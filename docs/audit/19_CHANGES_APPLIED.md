@@ -1667,3 +1667,19 @@ Pendiente de PR-06 (fase B2): Kafka con autenticación SASL. Requiere cambios en
 Nota: `backend/.env` (protegido, no tocado) sigue con `REDIS_URL` sin clave. El arranque por `run.sh` lo sobrescribe; arrancar uvicorn a mano con ese archivo fallará con NOAUTH.
 
 Verificado: `docker compose config` valida; sin `DB_PASSWORD` falla con el mensaje esperado; Redis rechaza sin clave y responde PONG con ella; backend `healthy`; `/health/ready` 200 con base y Redis ok; `osint_db` conserva 32 tablas; suite de backend 292 pasan, 19 omitidas, 0 fallos (con REDIS_URL autenticada).
+
+## 76. backend/Dockerfile: usuario sin privilegios y healthcheck a /health/ready (PR-21, aprobado por el usuario)
+
+- Usuario `app` (uid/gid 10001). La imagen corre como `app` con `HOME=/home/app`.
+- Solo escribibles: `/uploads` (`UPLOAD_DIR` en compose), `/app/uploads` (valor por defecto) y `/app/app/data` (modelo del clasificador, `POST /ml/train`). `/app` no es escribible.
+- Healthcheck: `/health/ready` (antes `/health`, PR-23).
+- El usuario se crea después de instalar dependencias, para no invalidar esas capas de caché.
+
+Pendiente: imagen no multi-stage (aún lleva gcc y herramientas de compilación). El volumen `uploads_data` existente en equipos previos quedó con dueño root: hay que cambiarle el dueño a 10001 antes de recrear el backend, o las subidas fallarán.
+
+Verificado en la imagen construida (`osint-backend:prodcheck`): `id` = app (10001); escritura permitida en las tres rutas; `/app` no escribible; `import app.main` correcto con variables de desarrollo; `docker compose config` sin cambios.
+
+Despliegue en el stack local (aprobado):
+- Volumen `osint-intel_uploads_data`: dueño cambiado de root (0:0) a 10001:10001.
+- `docker compose up -d --build backend`: osint_backend healthy; proceso `app` (10001); escritura correcta en /uploads y /app/app/data; `/health/ready` 200 con base y Redis ok; `/health/live` 200.
+- No se probó una subida real por API (requiere autenticación); la escritura en disco sí.
