@@ -52,3 +52,9 @@ def test_get_event_locations(client):
     # events/locations router has Depends(get_current_user) via router prefix
     resp = client.get("/events/locations")
     assert resp.status_code == 401
+
+
+def test_get_event_not_found_returns_404(auth_client, mock_db):
+    """PR-61: antes devolvía None y la validación del response_model daba 500."""
+    mock_db.query.return_value.filter.return_value.first.return_value = None
+    assert auth_client.get("/events/999999").status_code == 404

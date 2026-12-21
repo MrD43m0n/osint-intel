@@ -349,3 +349,19 @@ def test_failed_background_refresh_keeps_stale_value():
     sc.wait_refreshes()
     value, _ = sc.get_or_fetch("ns-fail", ["k"], 1, lambda: {"v": 9}, stale_factor=5)
     assert value == {"v": 1}, "el dato viejo se conserva mientras la fuente no responda"
+
+
+def test_decorated_functions_in_same_namespace_do_not_share_key():
+    """Dos funciones sin argumentos en el mismo namespace no deben compartir la clave (PR-48)."""
+
+    @sc.source_cached("ns_pr48", ttl=60)
+    def years():
+        return [2023, 2024]
+
+    @sc.source_cached("ns_pr48", ttl=60)
+    def totals():
+        return [{"year": 2024, "total": 5}]
+
+    assert totals() == [{"year": 2024, "total": 5}]
+    assert years() == [2023, 2024]
+    assert totals() == [{"year": 2024, "total": 5}]

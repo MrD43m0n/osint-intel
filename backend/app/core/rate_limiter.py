@@ -164,11 +164,37 @@ EXTERNAL_DATA_PREFIXES = (
 )
 
 
+# Sondas de orquestación (Docker, balanceador): baratas y no deben consumir el cupo de los usuarios.
+UNLIMITED_PATHS = ("/health/live", "/health/ready")
+
+# Cupos por usuario autenticado. Antes todo iba por IP: detrás de un NAT institucional los analistas
+# compartían 60 peticiones/min, y los 429 dejaban pantallas vacías o cerraban la sesión (PR-54).
+AUTHENTICATED_LIMITS: dict[str, tuple[int, int]] = {
+    "default": (120, 60),
+    "external_data": (60, 60),
+}
+
+
+def _rate_subject(request: Request) -> tuple[str, bool]:
+    """Sujeto del cupo: ``user:<sub>`` con un access token válido; si no, la IP del cliente."""
+    auth = request.headers.get("authorization", "")
+    if auth[:7].lower() == "bearer ":
+        from app.core.auth import decode_token  # import diferido: auth carga modelos y BD
+
+        try:
+            payload = decode_token(auth[7:].strip())
+        except Exception:
+            payload = None
+        if payload and payload.get("type") == "access" and payload.get("sub"):
+            return f"user:{payload['sub']}", True
+    return (request.client.host if request.client else "unknown"), False
+
+
 async def rate_limit_middleware(request: Request, call_next):
     path = request.url.path
 
-    if path.startswith("/metrics"):
-        # Endpoint de scraping para Prometheus: sin rate limiting agresivo.
+    if path.startswith("/metrics") or path in UNLIMITED_PATHS:
+        # Prometheus y sondas de salud: sin rate limiting.
         return await call_next(request)
 
     if path.startswith("/auth/login"):
@@ -186,9 +212,11 @@ async def rate_limit_middleware(request: Request, call_next):
     else:
         limit = "default"
 
+    subject, authenticated = _rate_subject(request)
     max_req, window = RATE_LIMITS.get(limit, RATE_LIMITS["default"])
-    client_ip = request.client.host if request.client else "unknown"
-    key = f"mw:{limit}:{client_ip}"
+    if authenticated and limit in AUTHENTICATED_LIMITS:
+        max_req, window = AUTHENTICATED_LIMITS[limit]
+    key = f"mw:{limit}:{subject}"
 
     if not rate_limiter.check(key, max_req, window):
         return JSONResponse(

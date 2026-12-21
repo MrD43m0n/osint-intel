@@ -50,3 +50,9 @@ def test_alerts_filter_by_severity(auth_client, mock_db):
     assert resp.status_code == 200
     data = resp.json()
     assert data["alerts"][0]["severity"] == "critical"
+
+
+def test_get_alert_not_found_returns_404(auth_client, mock_db):
+    """PR-61: antes devolvía None y la validación del response_model daba 500."""
+    mock_db.query.return_value.filter.return_value.first.return_value = None
+    assert auth_client.get("/alerts/999999").status_code == 404

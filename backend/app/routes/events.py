@@ -1,7 +1,7 @@
 from datetime import timedelta
 from app.utils.time_utils import utcnow
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 
@@ -100,10 +100,12 @@ def list_events(
     summary="Obtener el detalle de un evento por id",
     description="""Devuelve el detalle de un evento puntual del pipeline de correlación/riesgo.
 
-Requiere estar autenticado (dependencia a nivel de router). Nota: si no existe un evento con ese
-id, actualmente la función devuelve `None` en vez de levantar un 404 explícito.""",
-    responses={401: {"description": "No autenticado"}},
+Requiere estar autenticado (dependencia a nivel de router). Devuelve 404 si no existe un evento con ese id.""",
+    responses={401: {"description": "No autenticado"}, 404: {"description": "Evento no encontrado"}},
 )
 def get_event(event_id: int, db: Session = Depends(get_db)):
     event = db.query(Event).filter(Event.id == event_id).first()
+    if event is None:
+        # Antes devolvía None y la validación del response_model daba 500 (PR-61).
+        raise HTTPException(status_code=404, detail="Evento no encontrado")
     return event

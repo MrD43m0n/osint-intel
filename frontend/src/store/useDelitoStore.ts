@@ -3,7 +3,8 @@ import type { DelitoPoint, DelitoCrimeType } from "../types/delito"
 import { API_BASE, authHeaders } from "../utils/api"
 
 interface UpdateInfo {
-  arcgis: { available_years: number[]; latest_year: number | null; source: string; url: string }
+  // available: false cuando el ArcGIS del INEI no responde (PR-16).
+  arcgis: { available?: boolean; available_years: number[]; latest_year: number | null; source: string; url: string }
   sidpol: { start: string; end: string; source: string; url: string }
   mininter_page: { last_update: string; source: string }
 }
@@ -75,7 +76,11 @@ export const useDelitoStore = create<DelitoState>((set, get) => ({
       const res = await fetch(`${API_BASE}/datacrim/years`, { headers: authHeaders() })
       if (!res.ok) return
       const data = await res.json()
-      set({ years: data.years || [] })
+      // Solo años numéricos: un objeto aquí hacía caer la pantalla de inicio (PR-48).
+      const years = Array.isArray(data.years)
+        ? data.years.filter((y: unknown): y is number => typeof y === "number")
+        : []
+      set({ years })
     } catch { /* ignore */ }
   },
 

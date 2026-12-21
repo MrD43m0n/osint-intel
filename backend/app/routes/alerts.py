@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 
@@ -54,12 +54,14 @@ def list_alerts(
     summary="Obtener el detalle de una alerta por id",
     description="""Devuelve el detalle de una alerta puntual.
 
-Requiere estar autenticado (dependencia a nivel de router). Nota: si no existe una alerta con ese
-id, actualmente la función devuelve `None` en vez de levantar un 404 explícito.""",
-    responses={401: {"description": "No autenticado"}},
+Requiere estar autenticado (dependencia a nivel de router). Devuelve 404 si no existe una alerta con ese id.""",
+    responses={401: {"description": "No autenticado"}, 404: {"description": "Alerta no encontrada"}},
 )
 def get_alert(alert_id: int, db: Session = Depends(get_db)):
     alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    if alert is None:
+        # Antes devolvía None y la validación del response_model daba 500 (PR-61).
+        raise HTTPException(status_code=404, detail="Alerta no encontrada")
     return alert
 
 @router.patch(

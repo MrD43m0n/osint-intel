@@ -134,3 +134,12 @@ def test_download_file_works_for_any_authenticated_user(make_auth_client, mock_d
     finally:
         import os
         os.unlink(tmp_path)
+
+
+@pytest.mark.parametrize("path", ["/files/no-es-uuid", "/files/no-es-uuid/download"])
+def test_non_uuid_file_id_is_422_not_500(make_auth_client, mock_db, path):
+    """PR-61: un id no UUID llegaba a Postgres y daba 500."""
+    resp = make_auth_client(_user(1, "viewer")).get(path)
+
+    assert resp.status_code == 422
+    mock_db.query.assert_not_called()

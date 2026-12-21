@@ -270,11 +270,15 @@ def source_cached(namespace: str, ttl: int = TTL_SLOW) -> Callable:
     """Decorador para funciones ``fetch_*`` de los servicios (sin sesión de BD en los args)."""
 
     def decorator(func: Callable) -> Callable:
+        # La clave incluye la función: dos fetch_* sin argumentos en el mismo namespace
+        # compartían la entrada y una devolvía los datos de la otra (PR-48).
+        func_id = f"{func.__module__}.{func.__qualname__}"
+
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             value, _ = get_or_fetch(
                 namespace,
-                [list(args), sorted(kwargs.items())],
+                [func_id, list(args), sorted(kwargs.items())],
                 ttl,
                 lambda: func(*args, **kwargs),
             )

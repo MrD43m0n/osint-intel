@@ -1690,3 +1690,19 @@ Despliegue en el stack local (aprobado):
 - Se mantienen con `continue-on-error` por razones documentadas: `mypy` (216 errores, PR-19); `pip-audit` y `npm audit` (vulnerabilidades pendientes de triage, RSK-010); pasos de Alembic (migración baseline incompleta, RSK-006).
 - Comentarios de justificación actualizados para no citar la condición de "primera vez en CI".
 - Verificado: `ci.yml` conserva CRLF y 8 jobs; los dos jobs cambiados ya no tienen el flag. El efecto real se verá en el próximo run de CI.
+
+## 78. Lote 6 de la re-revisión de salida a producción (PR-48, PR-49, PR-50, PR-29, PR-54, PR-61, restos de PR-16 y PR-15)
+
+Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, sección 3, "Avance del Lote 6".
+
+- **PR-48** (`core/source_cache.py`): la clave de `source_cached` incluye `módulo.función`. Frontend: `useDelitoStore.fetchYears` descarta valores que no sean números.
+- **PR-49** (`routes/sutran.py`, `services/sutran_service.py`): `/sutran/rutas-alternas` requiere autenticación, lista solo nombres de región o devuelve el GeoJSON de una región (404 si no existe), serializado fuera del loop. Se eliminó `fetch_regiones_rutas`. Redis: `--maxmemory ${REDIS_MAXMEMORY:-256mb}` y `--maxmemory-policy volatile-lru` en `docker-compose.yml`, aprobado por el usuario y aplicado (contenedor recreado; `CONFIG GET maxmemory` = 268435456).
+- **PR-50** (`services/websocket_manager.py`, `main.py`): `bind_loop` en el lifespan; `broadcast_sync` usa `run_coroutine_threadsafe` desde hilos.
+- **PR-29** (`services/rag_service.py`): incidentes desde `cop_incidents`; un fallo de esa consulta ya no tumba `/ai/query`.
+- **PR-54** (`core/rate_limiter.py`, `store/useAuthStore.ts`): cupo por usuario autenticado, sondas de salud sin límite; el front solo cierra sesión con 401/403.
+- **PR-61** (`routes/files.py`, `events.py`, `alerts.py`): 422 con id no UUID, 404 con evento o alerta inexistente.
+- **PR-16** (`services/datacrim_service.py`, `routes/datacrim.py`): cortacircuitos en todos los helpers de ArcGIS; rutas en 503 ante caída; `update-info` degrada con `arcgis.available: false`.
+- **PR-15** (`services/cop_service.py`, `components/cop/LayerRenderer.tsx`, nuevo `layerFeatures.ts`): semilla y filas antiguas de `vias_sutran` y `noticias` corregidas; puntos en capas de líneas se dibujan como círculos; `geometry` inválido tolerado.
+- Tests nuevos: `test_sutran_rutas_alternas.py`, `test_ai_query.py`, `test_rate_limit_subject.py`, `test_cop_legacy_layers.py`, `layerFeatures.test.ts`, y casos añadidos en `test_source_cache.py`, `test_websocket_manager.py`, `test_datacrim_resilience.py`, `test_files.py`, `test_events.py`, `test_alerts.py`, `useAuthStore.test.ts`, `useDelitoStore.test.ts`.
+- Verificado: pytest 326 passed / 19 skipped; `ruff check app/` limpio; vitest 476/476; `tsc -b` y build exit 0; eslint 0 errores. Comprobación en vivo contra el backend (reiniciado para cargar el código, porque `--reload` dejó de detectar cambios en el montaje de Windows).
+- No verificado: recorrido en navegador de `/mapadelito` con sesión iniciada; eventos WebSocket con una conexión real; smoke completo de las 96 rutas.

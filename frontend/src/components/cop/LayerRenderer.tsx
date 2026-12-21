@@ -2,28 +2,9 @@ import { useEffect, useMemo, useState } from "react"
 import { Marker, Popup, Circle, Polyline, CircleMarker, Polygon, useMap } from "react-leaflet"
 import { createHeatLayer } from "./heatLayer"
 import { createDivIcon } from "./layerIcon"
-
-// Forma cruda de un ítem de capa: el backend usa nombres distintos según la fuente (PR-15).
-type RawLayerItem = {
-  id?: string
-  lat?: number | null
-  latitude?: number | null
-  latitud?: number | null
-  lng?: number | null
-  longitude?: number | null
-  longitud?: number | null
-  name?: string | null
-  title?: string | null
-  description?: string | null
-  radius?: number
-  geometry?: string | { radius?: number; coordinates?: unknown } | null
-  coordinates?: unknown
-  intensity?: number
-  value?: number
-  properties?: { intensity?: number; value?: number } | null
-}
 import type { CopOperationalLayer, LayerStyleConfig } from "../../types/cop"
 import { layerDataService, type LayerGeoFeature } from "../../services/layerData.service"
+import { splitShapesAndPoints, toLayerFeature, type RawLayerItem } from "./layerFeatures"
 
 function MarkerRenderer({ features, style }: { features: LayerGeoFeature[]; style: LayerStyleConfig }) {
   return (
@@ -204,18 +185,7 @@ export function LayerRenderer({ layer }: Props) {
   useEffect(() => {
     const endpoint = layer.source_endpoint || `${INTERNAL_ENDPOINT}/${layer.id}/items`
     layerDataService.fetchData(endpoint).then((data) => {
-      const mapped = data.map((item: RawLayerItem) => ({
-        id: item.id,
-        lat: item.lat ?? item.latitude ?? item.latitud,
-        lng: item.lng ?? item.longitude ?? item.longitud,
-        name: item.name || item.title,
-        description: item.description,
-        radius: item.radius || (item.geometry && JSON.parse(typeof item.geometry === "string" ? item.geometry : "{}")?.radius),
-        coordinates: item.coordinates || (item.geometry && JSON.parse(typeof item.geometry === "string" ? item.geometry : "{}")?.coordinates),
-        intensity: item.intensity || item.properties?.intensity,
-        value: item.value || item.properties?.value,
-      }))
-      setFeatures(mapped)
+      setFeatures(data.map((item) => toLayerFeature(item as RawLayerItem)))
     })
   }, [layer.source_endpoint, layer.id])
 
@@ -230,10 +200,24 @@ export function LayerRenderer({ layer }: Props) {
       return <CircleRenderer features={features} style={style} />
     case "circle_marker":
       return <CircleMarkerRenderer features={features} style={style} />
-    case "polyline":
-      return <PolylineRenderer features={features} style={style} />
-    case "polygon":
-      return <PolygonRenderer features={features} style={style} />
+    case "polyline": {
+      const { shapes, points } = splitShapesAndPoints(features, 2)
+      return (
+        <>
+          <PolylineRenderer features={shapes} style={style} />
+          <CircleMarkerRenderer features={points} style={style} />
+        </>
+      )
+    }
+    case "polygon": {
+      const { shapes, points } = splitShapesAndPoints(features, 3)
+      return (
+        <>
+          <PolygonRenderer features={shapes} style={style} />
+          <CircleMarkerRenderer features={points} style={style} />
+        </>
+      )
+    }
     case "heatmap":
       return <HeatmapRenderer features={features} style={style} />
   }

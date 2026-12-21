@@ -5,16 +5,27 @@ from app.services import datacrim_service
 
 router = APIRouter(prefix="/datacrim", tags=["Datacrim"])
 
+_UNAVAILABLE = {503: {"description": "El ArcGIS de Datacrim (INEI) no responde"}}
+
+
+def _live(fn, *args, **kwargs):
+    """Llama a la fuente y convierte su caída en 503 (antes: 200 con listas vacías o ceros, PR-16)."""
+    try:
+        return fn(*args, **kwargs)
+    except SourceUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
 
 @router.get(
     "/update-info",
+    responses=_UNAVAILABLE,
     summary="Fecha de última actualización de Datacrim",
     description="""Devuelve metadata sobre cuándo fue publicada/actualizada por última vez la
 capa de datos de criminalidad de Datacrim (INEI). No requiere autenticación. Consulta en vivo
 el servicio ArcGIS REST de Datacrim; no hay cacheo ni fallback local.""",
 )
 def get_update_info():
-    return datacrim_service.get_last_update_info()
+    return _live(datacrim_service.get_last_update_info)
 
 
 @router.get(
@@ -30,13 +41,14 @@ def list_crime_types():
 
 @router.get(
     "/years",
+    responses=_UNAVAILABLE,
     summary="Listar años con datos disponibles",
     description="""Lista los años para los que Datacrim tiene capas de datos publicadas,
 verificando en vivo (vía `_fetch_layer_count`) cuáles de las capas candidatas tienen datos.
 No requiere autenticación.""",
 )
 def list_years():
-    return {"years": datacrim_service.get_available_years()}
+    return {"years": _live(datacrim_service.get_available_years)}
 
 
 @router.get(
@@ -52,6 +64,7 @@ def list_departments():
 
 @router.get(
     "/provinces",
+    responses=_UNAVAILABLE,
     summary="Listar provincias con datos de criminalidad",
     description="""Lista las provincias con datos disponibles para un año y tipo de delito dados,
 opcionalmente filtradas por departamento. Consulta en vivo el servicio ArcGIS REST de Datacrim.
@@ -62,11 +75,12 @@ def list_provinces(
     year: int = Query(2024, ge=2016, le=2024, description="Año de los datos (2016-2024)"),
     crime_type: str = Query("robo_agravado", description="Tipo de delito a consultar"),
 ):
-    return {"provinces": datacrim_service.fetch_provinces(department, year, crime_type)}
+    return {"provinces": _live(datacrim_service.fetch_provinces, department, year, crime_type)}
 
 
 @router.get(
     "/districts",
+    responses=_UNAVAILABLE,
     summary="Listar distritos con datos de criminalidad",
     description="""Lista los distritos con datos disponibles para un año y tipo de delito dados,
 opcionalmente filtrados por departamento y/o provincia. Consulta en vivo el servicio ArcGIS REST
@@ -78,11 +92,12 @@ def list_districts(
     year: int = Query(2024, ge=2016, le=2024, description="Año de los datos (2016-2024)"),
     crime_type: str = Query("robo_agravado", description="Tipo de delito a consultar"),
 ):
-    return {"districts": datacrim_service.fetch_districts(department, province, year, crime_type)}
+    return {"districts": _live(datacrim_service.fetch_districts, department, province, year, crime_type)}
 
 
 @router.get(
     "/heatmap",
+    responses=_UNAVAILABLE,
     summary="Puntos georreferenciados de criminalidad para mapa de calor",
     description="""Devuelve puntos individuales de incidencia de criminalidad (lat/lng) para un
 año y tipo de delito, filtrables por departamento/provincia/distrito, pensado para alimentar un
@@ -113,6 +128,7 @@ def get_heatmap(
 
 @router.get(
     "/aggregated",
+    responses=_UNAVAILABLE,
     summary="Criminalidad agregada por departamento",
     description="""Devuelve totales de incidencia agregados a nivel de departamento para un año
 y tipo de delito dados. Consulta en vivo el servicio ArcGIS REST de Datacrim. No requiere
@@ -134,6 +150,7 @@ def get_aggregated(
 
 @router.get(
     "/year-totals",
+    responses=_UNAVAILABLE,
     summary="Totales de criminalidad por tipo de delito para un año",
     description="""Devuelve el conteo total de incidencias por cada tipo de delito para el año
 indicado. Consulta en vivo el servicio ArcGIS REST de Datacrim. No requiere autenticación.""",
@@ -141,22 +158,24 @@ indicado. Consulta en vivo el servicio ArcGIS REST de Datacrim. No requiere aute
 def get_year_totals(
     year: int = Query(2024, ge=2016, le=2024, description="Año de los datos (2016-2024)"),
 ):
-    return datacrim_service.fetch_year_totals(year)
+    return _live(datacrim_service.fetch_year_totals, year)
 
 
 @router.get(
     "/multi-year-totals",
+    responses=_UNAVAILABLE,
     summary="Totales de criminalidad por año (serie histórica)",
     description="""Devuelve el conteo total de incidencias agregado por año, para construir una
 serie histórica. Consulta en vivo el servicio ArcGIS REST de Datacrim para cada año disponible.
 No requiere autenticación.""",
 )
 def get_multi_year_totals():
-    return {"years": datacrim_service.fetch_multi_year_totals()}
+    return {"years": _live(datacrim_service.fetch_multi_year_totals)}
 
 
 @router.get(
     "/layer-count",
+    responses=_UNAVAILABLE,
     summary="Conteo crudo de una capa ArcGIS de Datacrim",
     description="""Endpoint de bajo nivel/diagnóstico: resuelve el `layer_id` de ArcGIS
 correspondiente a un año y tipo de delito y devuelve el conteo de features de esa capa. Si el
@@ -171,5 +190,5 @@ def get_layer_count(
     if crime_index is None or year not in datacrim_service.YEAR_GROUP_START:
         return {"error": "Invalid params", "count": 0}
     layer_id = datacrim_service._get_layer_id(year, crime_index)
-    count = datacrim_service._fetch_layer_count(layer_id)
+    count = _live(datacrim_service._fetch_layer_count, layer_id)
     return {"layer_id": layer_id, "count": count}

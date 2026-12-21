@@ -102,16 +102,20 @@ export const useAuthStore = create<AuthState>()(
           const res = await fetch(`${API_BASE}/auth/check`, {
             headers: { Authorization: `Bearer ${token}` },
           })
-          if (!res.ok) {
+          // Solo 401/403 significan sesión inválida. Un 429 o un 5xx es un problema
+          // transitorio del servidor: antes cerraba la sesión del analista (PR-54).
+          if (res.status === 401 || res.status === 403) {
             set({ user: null, token: null, refreshToken: null })
             return false
           }
+          if (!res.ok) return true
           const data = await res.json()
           if (data.authenticated) return true
           set({ user: null, token: null, refreshToken: null })
           return false
         } catch {
-          return false
+          // Sin red no se puede comprobar; se conserva la sesión en vez de mostrar el login.
+          return true
         }
       },
     }),

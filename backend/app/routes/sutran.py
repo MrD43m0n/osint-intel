@@ -1,6 +1,9 @@
-from fastapi import APIRouter, Query, Depends
+import json
+
+from fastapi import APIRouter, Query, Depends, HTTPException, Response
 from typing import Optional
 from sqlalchemy.orm import Session
+from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.core.source_cache import changed, mark_done
 from app.services import sutran_service
@@ -138,15 +141,23 @@ def get_desprcar():
 @router.get(
     "/rutas-alternas",
     summary="Rutas alternas de carretera por región",
-    description="""Si se indica `region`, devuelve las rutas alternas sugeridas por SUTRAN para
-esa región (consulta en vivo); si no, devuelve el listado completo de regiones con rutas
-disponibles. No hay fallback a base de datos: si la consulta falla, devuelve `[]` (con `region`)
-o `{}` (sin `region`), ambos con código 200. No requiere autenticación.""",
+    description="""Sin `region`, devuelve `{"regiones": [...]}` con los nombres de las regiones que
+tienen rutas alternas (sin geometrías). Con `region`, devuelve el GeoJSON (FeatureCollection) de
+esa región, consultado en vivo y cacheado; si la consulta falla, devuelve una FeatureCollection
+vacía. Una región desconocida da 404. Requiere autenticación.""",
 )
-def get_rutas_alternas(region: Optional[str] = Query(None, description="Región para la que se buscan rutas alternas (opcional)")):
+def get_rutas_alternas(
+    region: Optional[str] = Query(None, description="Región (ver el listado sin `region`)"),
+    _user=Depends(get_current_user),
+):
+    if not region:
+        return {"regiones": sutran_service.REGIONES_RUTAS}
+    if region not in sutran_service.REGIONES_RUTAS:
+        raise HTTPException(status_code=404, detail="Región sin rutas alternas")
     try:
-        if region:
-            return sutran_service.fetch_rutas_alternas(region)
-        return sutran_service.fetch_regiones_rutas()
+        data = sutran_service.fetch_rutas_alternas(region)
     except Exception:
-        return [] if region else {}
+        data = {"type": "FeatureCollection", "features": []}
+    # Se serializa aquí, en el hilo de la ruta: devolver el dict haría que FastAPI lo
+    # codificara en el event loop, que es lo que congelaba la API con geometrías grandes (PR-49).
+    return Response(content=json.dumps(data, ensure_ascii=False), media_type="application/json")

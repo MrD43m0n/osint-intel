@@ -23,7 +23,7 @@ services:
     image: redis:7
     container_name: osint_redis
     restart: unless-stopped
-    command: redis-server --appendonly yes --appendfsync everysec --requirepass ${REDIS_PASSWORD:?Define REDIS_PASSWORD en .env}
+    command: redis-server --appendonly yes --appendfsync everysec --maxmemory ${REDIS_MAXMEMORY:-256mb} --maxmemory-policy volatile-lru --requirepass ${REDIS_PASSWORD:?Define REDIS_PASSWORD en .env}
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Define REDIS_PASSWORD en .env}
     ports:

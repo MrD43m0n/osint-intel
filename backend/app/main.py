@@ -23,6 +23,8 @@ from app.core.ws_auth import authenticate_ws  # noqa: E402
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Los eventos en vivo se emiten desde hilos; necesitan el loop principal (PR-50).
+    ws_manager.bind_loop(asyncio.get_running_loop())
     try:
         from app.core.tracing import setup_tracing
         setup_tracing(app, engine)

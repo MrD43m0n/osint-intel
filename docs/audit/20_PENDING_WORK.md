@@ -5,7 +5,7 @@
 | **Proyecto** | OSINT Intel |
 | **Fecha** | Julio 2026 |
 | **Estado** | Piloto avanzado / Preproducción |
-| **Total ítems pendientes** | 21 (incluye PW-R01..R04 de la revisión de salida a producción del 2026-12-19) |
+| **Total ítems pendientes** | 21 (incluye PW-R05..R08 de la re-revisión de salida a producción del 2026-12-21; PW-R01..R04 cerrados) |
 
 ---
 
@@ -287,6 +287,19 @@ Origen: skill `/revision-produccion`, informe completo con evidencia en `docs/au
 
 Las Medias/Bajas restantes (PR-08, PR-26–PR-28, PR-32, PR-33, PR-35–PR-47, lote 5) se gestionan desde el informe 22 y se promoverán a `PW-*` si se decide abordarlas.
 
+**Estado tras la re-revisión del 2026-12-21:** PW-R01..R04 cerrados en lo esencial. Lo que quedó de ellos pasa a PW-R05..R08: PR-10 → PW-R06; PR-06, PR-11, PR-21 → PW-R07; restos de PR-15 y PR-16 → PW-R05; PR-29 (regresión) → PW-R05.
+
+### PW-R05 a PW-R08: Hallazgos de la re-revisión de salida a producción (2026-12-21)
+
+Origen: `/revision-produccion` sobre `8168bf2`, informe en `docs/audit/22_PRODUCTION_READINESS.md` (veredicto NO-GO: 2 Bloqueantes, 9 Altas). Mismo procedimiento: `/revision-produccion corregir <lote>` y OK explícito por archivo de producción.
+
+| ID | Lote | Hallazgos (`22_PRODUCTION_READINESS.md`) | Prioridad | Toca producción | Criterio de éxito |
+|----|------|------------------------------------------|-----------|-----------------|-------------------|
+| PW-R05 | 6. Bloqueantes y funcionalidad | PR-48 colisión de caché (`/mapadelito` se cae), PR-49 `/sutran/rutas-alternas` congela la API, PR-50 WebSockets sin eventos, PR-29 `/ai/query` 500, PR-54 sesión cerrada por 429 y límite por IP, PR-61 500 con ids inválidos, restos de PR-16 y PR-15 | P1 | solo `maxmemory` de Redis | `/mapadelito` carga sin ErrorBoundary; ninguna ruta GET con 5xx; `/health/live` < 100 ms mientras se sirven rutas pesadas; eventos en vivo llegan al COP (G5, G6) |
+| PW-R06 | 7. Seguridad (código) | PR-51 registro público (decisión), PR-09 admin por defecto, PR-27 `validate_production` eludible, PR-10 revocación, PR-55 política de contraseñas, PR-56 lockout en ventana fija, PR-57 docs y lecturas públicas, PR-68 permisos de viewer | P1 | `.env.example`, `run.sh` | Sin credenciales por defecto; `validate_production()` rechaza `ENV` desconocido y configuraciones débiles con tests; registro según la decisión (G8) |
+| PW-R07 | 8. Despliegue | PR-52 tokens en logs, PR-06 perfil de producción, PR-53 TLS (decisión), PR-58, PR-59, PR-65 nginx, PR-11 XFF, PR-21 multi-stage, PR-60 compose, PR-39 CI, PR-38 restore, PR-37 stamp de Alembic | P1 | **sí** | `docker compose -f docker-compose.yml -f docker-compose.prod.yml up` arranca con `ENV=production` y healthchecks verdes; 0 tokens en logs; CI sin `continue-on-error` salvo mypy (G10, G11) |
+| PW-R08 | 9. Rendimiento y resto | PR-32 pipeline en worker, PR-33, PR-63, PR-64, PR-62, PR-36, PR-41, PR-43, PR-44, PR-47, PR-66, PR-67, PR-69, PR-70 | P2 | parcial | p95 < 300 ms cacheado con 20 usuarios concurrentes; respuestas paginadas (G12) |
+
 ---
 
 ## 6. Documentación
@@ -367,10 +380,14 @@ Las Medias/Bajas restantes (PR-08, PR-26–PR-28, PR-32, PR-33, PR-35–PR-47, l
 | PW-I02 | DR Site y Testing | Infraestructura | P1 | 2–3 sem | Abierto |
 | PW-I03 | CD Pipeline | DevOps | P2 | 1–2 sem | En progreso |
 | PW-I04 | Migración baseline de Alembic desincronizada | Infraestructura/BD | P1 | 2–3 días | En progreso (verificado en Postgres real 2026-12-19; falta CI) |
-| PW-R01 | Revisión prod. — seguridad crítica | Seguridad | P1 | 2–4 días | En progreso (lote 1 aplicado sin commit; PR-10 parcial, ver sección 54 de `19_CHANGES_APPLIED.md`) |
-| PW-R02 | Revisión prod. — arranque y despliegue | Infraestructura | P1 | 3–5 días | Abierto |
-| PW-R03 | Revisión prod. — funcionalidad visible | Funcional/Rendimiento | P1 | 3–5 días | Abierto |
-| PW-R04 | Revisión prod. — calidad y CI | Testing/DevOps | P2 | 3–5 días | Abierto |
+| PW-R01 | Revisión prod. — seguridad crítica | Seguridad | P1 | 2–4 días | Cerrado (verificado 2026-12-21; PR-10 restante en PW-R06) |
+| PW-R02 | Revisión prod. — arranque y despliegue | Infraestructura | P1 | 3–5 días | Cerrado en lo esencial (G11 sí; PR-06, PR-11, PR-21 restantes en PW-R07; PR-09 en PW-R06) |
+| PW-R03 | Revisión prod. — funcionalidad visible | Funcional/Rendimiento | P1 | 3–5 días | Cerrado en lo esencial (restos de PR-15 y PR-16 en PW-R05) |
+| PW-R04 | Revisión prod. — calidad y CI | Testing/DevOps | P2 | 3–5 días | Cerrado (G2 y G3 sí; CI verde) |
+| PW-R05 | Re-revisión prod. — bloqueantes y funcionalidad | Funcional/Rendimiento | P1 | 3–5 días | Cerrado en código y con tope de memoria de Redis (19_CHANGES_APPLIED §78); falta solo el recorrido en navegador de `/mapadelito` con sesión iniciada |
+| PW-R06 | Re-revisión prod. — seguridad (código) | Seguridad | P1 | 3–5 días | Abierto (requiere decisión sobre registro público) |
+| PW-R07 | Re-revisión prod. — despliegue | Infraestructura | P1 | 3–5 días | Abierto (diffs preparados; requiere decisión TLS y Kafka) |
+| PW-R08 | Re-revisión prod. — rendimiento y resto | Rendimiento/Deuda | P2 | 1–2 sem | Abierto |
 | PW-D01 | Architecture Decision Records | Documentación | P2 | 1 sem | En progreso |
 | PW-D02 | Runbooks Operacionales | Documentación | P2 | 1–2 sem | Abierto |
 | PW-D03 | API Documentation | Documentación | P3 | 3–5 días | En progreso |

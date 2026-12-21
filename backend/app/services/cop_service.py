@@ -325,11 +325,21 @@ def update_incident(incident_id: uuid.UUID, data: IncidentUpdateSchema, operator
     _broadcast_ws("incident_updated", {"id": str(incident.id), "severity": incident.severity, "status": incident.status})
     return incident
 
+_legacy_layers_checked = False
+
+
 def get_layers(db: Session) -> list:
+    global _legacy_layers_checked
     layers = db.query(OperationalLayer).order_by(OperationalLayer.order).limit(100).all()
     if not layers:
         _seed_default_layers(db)
+        _legacy_layers_checked = True
         layers = db.query(OperationalLayer).order_by(OperationalLayer.order).limit(100).all()
+    elif not _legacy_layers_checked:
+        # Bases sembradas antes de PR-15: se corrigen una vez por proceso.
+        _fix_legacy_layer_defaults(db)
+        db.commit()
+        _legacy_layers_checked = True
     return layers
 
 def create_layer(data: OperationalLayerCreate, db: Session) -> OperationalLayer:
@@ -399,11 +409,11 @@ def _seed_default_layers(db: Session):
     from app.models.cop import OperationalLayer
     defaults = [
         ("criminalidad", "Criminalidad", "Robos, extorsión, homicidios y zonas calientes", "security", "Shield", True, 1, None, "circle_marker", {"color": "#EF4444", "fill_color": "#EF4444", "radius": 8}),
-        ("vias_sutran", "Vías / SUTRAN", "Bloqueos, accidentes, restricciones y rutas críticas", "transporte", "Route", True, 2, "/api/sutran/alertas", "polyline", {"color": "#F97316", "weight": 4, "opacity": 0.8}),
+        ("vias_sutran", "Vías / SUTRAN", "Bloqueos, accidentes, restricciones y rutas críticas", "transporte", "Route", True, 2, "/api/sutran/alertas", "circle_marker", {"color": "#F97316", "fill_color": "#F97316", "radius": 7}),
         ("sismos_igp", "Sismos / IGP", "Epicentro, magnitud y radio de afectación", "desastres", "Activity", True, 3, "/api/sismos/reportes", "circle", {"color": "#EAB308", "fill_color": "#EAB308", "fill_opacity": 0.15, "radius": 5000}),
         ("indeci_emergencias", "INDECI / Emergencias", "Daños, damnificados y alertas de defensa civil", "desastres", "TriangleAlert", True, 4, "/api/cnat/eventos", "marker", {"color": "#EF4444", "icon": "🚨"}),
         ("bomberos", "Bomberos", "Incendios, rescates y materiales peligrosos", "emergencia", "Flame", True, 5, "/api/bomberos/incidents", "marker", {"color": "#EF4444", "icon": "🔥"}),
-        ("noticias", "Noticias", "Noticias relevantes georreferenciadas", "inteligencia", "Newspaper", False, 6, "/api/noticias", "marker", {"color": "#8B5CF6", "icon": "📰"}),
+        ("noticias", "Noticias", "Noticias relevantes georreferenciadas", "inteligencia", "Newspaper", False, 6, None, "marker", {"color": "#8B5CF6", "icon": "📰"}),
         ("redes_sociales", "Redes Sociales", "Rumores, protestas y concentraciones", "inteligencia", "MessageCircle", False, 7, None, "marker", {"color": "#8B5CF6", "icon": "💬"}),
         ("clima", "Clima", "Lluvias, tormentas y riesgo meteorológico", "ambiente", "CloudRain", False, 8, None, "marker", {"color": "#06B6D4", "icon": "🌧️"}),
         ("infraestructura_critica", "Infraestructura Crítica", "Puentes, hospitales, aeropuertos, comisarías", "infraestructura", "Building2", True, 9, None, "marker", {"color": "#3B82F6", "icon": "🏥"}),
@@ -413,7 +423,33 @@ def _seed_default_layers(db: Session):
     for layer_id, name, desc, category, icon, enabled, order, endpoint, render_type, style_config in defaults:
         if not db.query(OperationalLayer).filter(OperationalLayer.id == layer_id).first():
             db.add(OperationalLayer(id=layer_id, name=name, description=desc, category=category, icon=icon, enabled_by_default=enabled, order=order, source_endpoint=endpoint, render_type=render_type, style_config=style_config))
+    _fix_legacy_layer_defaults(db)
     db.commit()
+
+
+# Valores sembrados por versiones anteriores que no se podían dibujar (PR-15):
+# - vias_sutran como "polyline", pero /sutran/alertas devuelve puntos (latitud/longitud);
+# - noticias apuntando a /api/noticias, que redirige (307) y no trae coordenadas.
+# Solo se corrigen si siguen con el valor viejo exacto, para no pisar cambios del operador.
+_LEGACY_LAYER_FIXES = {
+    "vias_sutran": (
+        {"render_type": "polyline"},
+        {"render_type": "circle_marker", "style_config": {"color": "#F97316", "fill_color": "#F97316", "radius": 7}},
+    ),
+    "noticias": (
+        {"source_endpoint": "/api/noticias"},
+        {"source_endpoint": None},
+    ),
+}
+
+
+def _fix_legacy_layer_defaults(db: Session) -> None:
+    from app.models.cop import OperationalLayer
+    for layer_id, (old, new) in _LEGACY_LAYER_FIXES.items():
+        layer = db.query(OperationalLayer).filter(OperationalLayer.id == layer_id).first()
+        if layer is not None and all(getattr(layer, k) == v for k, v in old.items()):
+            for k, v in new.items():
+                setattr(layer, k, v)
 
 def list_own_units(db: Session, unit_type: Optional[str] = None, status: Optional[str] = None) -> list:
     query = db.query(OwnUnit)

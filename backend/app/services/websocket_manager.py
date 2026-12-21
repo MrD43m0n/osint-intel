@@ -1,6 +1,6 @@
 import asyncio
 from fastapi import WebSocket
-from typing import List
+from typing import List, Optional
 import json
 
 
@@ -24,9 +24,16 @@ async def heartbeat(websocket: WebSocket, interval: float = WS_HEARTBEAT_SECONDS
 class WebSocketManager:
     def __init__(self):
         self._connections: List[WebSocket] = []
+        # Loop principal de la app. broadcast_sync lo necesita porque se llama desde hilos
+        # (threadpool de rutas `def`, consumidores Kafka) que no tienen loop propio (PR-50).
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+
+    def bind_loop(self, loop: asyncio.AbstractEventLoop) -> None:
+        self._loop = loop
 
     async def connect(self, websocket: WebSocket):
         await websocket.accept()
+        self._loop = asyncio.get_running_loop()
         self._connections.append(websocket)
 
     def disconnect(self, websocket: WebSocket):
@@ -45,13 +52,24 @@ class WebSocketManager:
             self.disconnect(conn)
 
     def broadcast_sync(self, message: dict):
-        """Synchronous broadcast safe to call from threads or sync code."""
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
+        """Difunde desde código síncrono: el hilo del loop o cualquier otro hilo.
+
+        Antes salía sin enviar si el hilo llamador no tenía loop en ejecución, que es el caso de
+        todos los llamadores reales, así que ningún evento llegaba a los clientes (PR-50).
+        """
+        if not self._connections:
             return
-        if loop.is_running():
-            asyncio.run_coroutine_threadsafe(self.broadcast(message), loop)
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is not None:
+            running.create_task(self.broadcast(message))
+            return
+        loop = self._loop
+        if loop is None or loop.is_closed() or not loop.is_running():
+            return
+        asyncio.run_coroutine_threadsafe(self.broadcast(message), loop)
 
 
 ws_manager = WebSocketManager()

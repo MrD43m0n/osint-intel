@@ -82,4 +82,40 @@ describe("useAuthStore", () => {
     // (mockeados arriba) antes de terminar el test.
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
+
+  describe("checkAuth (PR-54)", () => {
+    const session = { token: "t", refreshToken: "r", user: { id: 1, username: "a", email: "", role: "viewer", is_active: true } }
+
+    it.each([401, 403])("cierra la sesión con %i", async (status) => {
+      useAuthStore.setState(session)
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status }))
+
+      expect(await useAuthStore.getState().checkAuth()).toBe(false)
+      expect(useAuthStore.getState().token).toBeNull()
+    })
+
+    it.each([429, 500, 503])("conserva la sesión con %i (error transitorio)", async (status) => {
+      useAuthStore.setState(session)
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status }))
+
+      expect(await useAuthStore.getState().checkAuth()).toBe(true)
+      expect(useAuthStore.getState().token).toBe("t")
+    })
+
+    it("conserva la sesión sin red", async () => {
+      useAuthStore.setState(session)
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")))
+
+      expect(await useAuthStore.getState().checkAuth()).toBe(true)
+      expect(useAuthStore.getState().token).toBe("t")
+    })
+
+    it("cierra la sesión si el backend responde authenticated: false", async () => {
+      useAuthStore.setState(session)
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ authenticated: false }) }))
+
+      expect(await useAuthStore.getState().checkAuth()).toBe(false)
+      expect(useAuthStore.getState().token).toBeNull()
+    })
+  })
 })

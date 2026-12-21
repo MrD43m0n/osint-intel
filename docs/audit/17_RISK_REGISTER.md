@@ -248,6 +248,46 @@ Baja:      4–7     → Monitorear
 
 ---
 
+### RSK-011: Indisponibilidad por rutas anónimas costosas
+
+| Campo | Valor |
+|-------|-------|
+| **ID** | RSK-011 |
+| **Título** | Denegación de servicio con peticiones anónimas a rutas de alto coste |
+| **Descripción** | La API corre en un solo proceso (PR-32). `/sutran/rutas-alternas`, sin autenticación, devuelve 65,7 MB y bloquea el proceso entre 13 y 18 s por llamada (PR-49); los GET de fuentes escriben en la BD fila por fila (PR-63). Un cliente dentro de su cupo de 20/min mantiene la API casi siempre congelada y puede hacer fallar el healthcheck. |
+| **Componente** | Backend (rutas de fuentes OSINT, `source_cache`, uvicorn) |
+| **Impacto** | Sala situacional sin servicio durante incidentes |
+| **Severidad** | 4 (Alta) |
+| **Probabilidad** | 3 (Media) — basta una URL pública conocida |
+| **Prioridad** | 12 — Alta |
+| **Esfuerzo de mitigación** | Medio |
+| **Estado** | Abierto (identificado 2026-12-21) |
+| **Mitigación actual** | Rate limit por IP (20/min en fuentes externas); caché de fuentes |
+| **Mitigación propuesta** | PW-R05 (PR-49: filtrar por región, auth y bytes precomputados) y PW-R08 (PR-32: pipeline en worker y varios workers; PR-63) |
+| **Propietario** | Equipo de backend |
+
+---
+
+### RSK-012: Exposición de credenciales y tokens en producción
+
+| Campo | Valor |
+|-------|-------|
+| **ID** | RSK-012 |
+| **Título** | Credenciales por defecto, registro abierto y tokens en claro o en logs |
+| **Descripción** | La contraseña del admin por defecto está versionada y se restablece en cada arranque (PR-09); cualquiera puede registrarse y leer todos los datos (PR-51); los JWT del WebSocket quedan en los logs de nginx y uvicorn (PR-52); no hay TLS (PR-53); `validate_production()` se puede eludir y el compose no fija `ENV=production` (PR-27, PR-06). |
+| **Componente** | Autenticación, `frontend/nginx.conf`, `docker-compose.yml`, `run.sh`, `.env.example` |
+| **Impacto** | Acceso no autorizado a incidentes y datos personales; suplantación de analistas |
+| **Severidad** | 5 (Crítica) |
+| **Probabilidad** | 3 (Media) |
+| **Prioridad** | 15 — Alta |
+| **Esfuerzo de mitigación** | Bajo-medio (diffs de despliegue ya preparados) |
+| **Estado** | Abierto (identificado 2026-12-21; relacionado con RSK-003 y RSK-008) |
+| **Mitigación actual** | Escrituras protegidas por rol (PR-01, PR-02, PR-07 cerrados); contraseñas de Postgres y Redis obligatorias; servicios internos solo en 127.0.0.1 |
+| **Mitigación propuesta** | PW-R06 (PR-09, PR-51, PR-27) y PW-R07 (PR-52, PR-53, PR-06) |
+| **Propietario** | Equipo de seguridad |
+
+---
+
 ## 3. Resumen de Prioridades
 
 ```
@@ -285,6 +325,8 @@ Probabilidad
 ## 5. Plan de Mitigación por Prioridad
 
 ### Acción Inmediata (esta semana)
+
+> 2026-12-21: RSK-011 (PW-R05, PW-R08) y RSK-012 (PW-R06, PW-R07) entran en acción inmediata; ver `22_PRODUCTION_READINESS.md`.
 
 | Riesgo | Mitigación | Esfuerzo |
 |--------|------------|----------|

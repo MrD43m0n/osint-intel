@@ -174,27 +174,34 @@ def search_recent_alerts(db: Session, limit: int = 5) -> list[dict]:
 
 
 def search_active_incidents(db: Session, limit: int = 5) -> list[dict]:
-    rows = db.execute(text("""
-        SELECT id, title, status, priority, severity, location_name,
-               risk_score, created_at
-        FROM incidents
-        WHERE status NOT IN ('closed', 'discarded', 'resolved')
-        ORDER BY
-            CASE priority WHEN 'alta' THEN 0 WHEN 'media' THEN 1 ELSE 2 END,
-            risk_score DESC
-        LIMIT :limit
-    """), {"limit": limit}).fetchall()
+    # Los incidentes viven en `cop_incidents` (modelo app.models.cop.Incident), que no tiene
+    # `priority` y usa `location_text`; la consulta anterior apuntaba a una tabla `incidents`
+    # inexistente y hacía que /ai/query respondiera siempre 500 (PR-29). Los estados de cierre
+    # del COP son "cerrado" y "descartado".
+    try:
+        rows = db.execute(text("""
+            SELECT id, title, status, severity, location_text, risk_score, created_at
+            FROM cop_incidents
+            WHERE status NOT IN ('cerrado', 'descartado')
+            ORDER BY risk_score DESC NULLS LAST, created_at DESC
+            LIMIT :limit
+        """), {"limit": limit}).fetchall()
+    except Exception:
+        logger.warning("Búsqueda de incidentes para RAG falló; se continúa sin incidentes", exc_info=True)
+        db.rollback()
+        return []
 
     return [
         {
             "id": str(row[0]),
-            "title": row[1],
+            "title": row[1] or "Sin título",
             "status": row[2],
-            "priority": row[3],
-            "severity": row[4],
-            "location": row[5],
-            "risk_score": row[6],
-            "created_at": str(row[7]) if row[7] else None,
+            # El prompt muestra una prioridad; el COP la expresa como severidad.
+            "priority": row[3] or "?",
+            "severity": row[3],
+            "location": row[4],
+            "risk_score": row[5] or 0,
+            "created_at": str(row[6]) if row[6] else None,
         }
         for row in rows
     ]

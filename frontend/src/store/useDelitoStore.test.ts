@@ -70,6 +70,17 @@ describe("useDelitoStore", () => {
       expect(useDelitoStore.getState().years).toEqual([2022, 2023, 2024])
     })
 
+    it("descarta elementos que no son años numéricos (PR-48)", async () => {
+      mockFetchOnce({
+        ok: true,
+        json: async () => ({ years: [{ year: 2024, total: 0, crime_types: {} }, 2023] }),
+      })
+
+      await useDelitoStore.getState().fetchYears()
+
+      expect(useDelitoStore.getState().years).toEqual([2023])
+    })
+
     it("con respuesta no-ok deja years sin cambios", async () => {
       mockFetchOnce({ ok: false })
 

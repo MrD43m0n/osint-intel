@@ -128,27 +128,43 @@ def _mark_arcgis_down() -> None:
     _arcgis_down_until = time.monotonic() + ARCGIS_BREAKER_SECONDS
 
 
+def _require_arcgis() -> None:
+    """Corta en seco si el cortacircuitos está abierto.
+
+    Antes los helpers devolvían 0 o [] con la fuente caída, y las rutas respondían 200 con
+    "no hay años", "no hay provincias", "0 delitos": datos falsos en vez de un error (PR-16).
+    """
+    if _arcgis_is_down():
+        raise SourceUnavailable("ArcGIS de Datacrim no responde")
+
+
+def _source_down(exc: Exception) -> SourceUnavailable:
+    _mark_arcgis_down()
+    return SourceUnavailable(f"ArcGIS de Datacrim no responde: {type(exc).__name__}")
+
+
 def _get_layer_id(year: int, crime_index: int) -> int:
     return YEAR_GROUP_START[year] + crime_index
 
 
 def _fetch_layer_count(layer_id: int) -> int:
-    if layer_id > MAX_EXISTING_LAYER_ID or _arcgis_is_down():
+    if layer_id > MAX_EXISTING_LAYER_ID:
         return 0
+    _require_arcgis()
     url = f"{ARCGIS_BASE}/{layer_id}/query"
     params = {"where": "1=1", "returnCountOnly": "true", "f": "json"}
     try:
         r = requests.get(url, params=params, timeout=TIMEOUT)
+    except (requests.Timeout, requests.ConnectionError) as exc:
+        raise _source_down(exc) from exc
+    try:
         data = r.json()
-        error = data.get("error")
-        if error:
-            return 0
-        return data.get("count", 0)
-    except (requests.Timeout, requests.ConnectionError):
-        _mark_arcgis_down()
-        return 0
     except Exception:
+        # Respuesta no interpretable de una capa: se trata como capa sin datos, no como caída.
         return 0
+    if data.get("error"):
+        return 0
+    return data.get("count", 0)
 
 
 def _fetch_layer_page(layer_id: int, offset: int, limit: int, out_fields: str = "NOMBDEP,NOMBPROV,NOMBDIST,x,y,GENERICO,ESPECIFICO,MODALIDAD", where: str = "1=1"):
@@ -161,7 +177,11 @@ def _fetch_layer_page(layer_id: int, offset: int, limit: int, out_fields: str = 
         "resultOffset": offset,
         "resultRecordCount": limit,
     }
-    r = requests.get(url, params=params, timeout=TIMEOUT)
+    _require_arcgis()
+    try:
+        r = requests.get(url, params=params, timeout=TIMEOUT)
+    except (requests.Timeout, requests.ConnectionError) as exc:
+        raise _source_down(exc) from exc
     data = r.json()
     return data.get("features", [])
 
@@ -176,8 +196,12 @@ def _fetch_unique_values(layer_id: int, field: str, where: str = "1=1") -> list[
         "returnDistinctValues": "true",
         "outFields": field,
     }
+    _require_arcgis()
     try:
         r = requests.get(url, params=params, timeout=TIMEOUT)
+    except (requests.Timeout, requests.ConnectionError) as exc:
+        raise _source_down(exc) from exc
+    try:
         data = r.json()
         features = data.get("features", [])
         values = set()
@@ -243,12 +267,10 @@ def fetch_crime_data(
         return {"error": "Invalid year or crime type", "points": [], "aggregation": {}}
 
     layer_id = _get_layer_id(year, crime_index)
+    # Con la fuente caída _fetch_layer_count lanza SourceUnavailable (→ 503): un mapa vacío
+    # se confundiría con "sin incidencias".
     total = _fetch_layer_count(layer_id)
     if total == 0:
-        if _arcgis_is_down():
-            # Caída de la fuente: no es lo mismo que "sin incidencias". Se propaga para que la
-            # ruta responda 503 y el frontend lo muestre (en vez de un mapa vacío).
-            raise SourceUnavailable("ArcGIS de Datacrim no responde")
         return {"points": [], "aggregation": {}, "total": 0}
 
     norm_filter = _normalize(department) if department else None
@@ -300,8 +322,6 @@ def fetch_aggregated_by_dept(
     layer_id = _get_layer_id(year, crime_index)
     total = _fetch_layer_count(layer_id)
     if total == 0:
-        if _arcgis_is_down():
-            raise SourceUnavailable("ArcGIS de Datacrim no responde")
         return {"departments": [], "total": 0}
 
     dept_counts = {}
@@ -400,10 +420,18 @@ def get_available_years() -> list[int]:
 
 def get_last_update_info() -> dict:
     """Return metadata about data freshness."""
-    arcgis_years = get_available_years()
+    # Metadatos: con ArcGIS caído se informa en el propio campo y se conservan los datos fijos de
+    # SIDPOL/MININTER, en vez de fallar toda la respuesta (PR-16).
+    try:
+        arcgis_years = get_available_years()
+        arcgis_available = True
+    except SourceUnavailable:
+        arcgis_years = []
+        arcgis_available = False
     last_arcgis_year = max(arcgis_years) if arcgis_years else None
     return {
         "arcgis": {
+            "available": arcgis_available,
             "available_years": arcgis_years,
             "latest_year": last_arcgis_year,
             "source": "INEI DataCrim - ArcGIS Server",

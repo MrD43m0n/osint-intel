@@ -80,7 +80,7 @@ def list_files(
         404: {"description": "No existe un archivo con ese ID en la base de datos"},
     },
 )
-def get_file(file_id: str, db: Session = Depends(get_db)):
+def get_file(file_id: uuid.UUID, db: Session = Depends(get_db)):
     db_file = db.query(UploadedFile).filter(UploadedFile.id == file_id).first()
     if not db_file:
         raise HTTPException(404, "Archivo no encontrado")
@@ -98,8 +98,8 @@ def get_file(file_id: str, db: Session = Depends(get_db)):
         404: {"description": "No existe el registro en la base de datos, o el archivo ya no está presente en disco"},
     },
 )
-def download_file(file_id: str, db: Session = Depends(get_db)):
-    path = file_service.get_file_path(file_id, db)
+def download_file(file_id: uuid.UUID, db: Session = Depends(get_db)):
+    path = file_service.get_file_path(str(file_id), db)
     if not path or not os.path.isfile(path):
         raise HTTPException(404, "Archivo no encontrado en disco")
     db_file = db.query(UploadedFile).filter(UploadedFile.id == file_id).first()

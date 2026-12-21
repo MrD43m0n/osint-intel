@@ -137,20 +137,13 @@ def fetch_rutas_alternas(region: str = "") -> dict:
         return {"type": "FeatureCollection", "features": []}
 
 
-@source_cached("sutran.regiones_rutas", ttl=TTL_SLOW)
-def fetch_regiones_rutas() -> dict:
-    regiones = [
-        "Ancash", "Bayovar", "Cajamarca", "Carretera_Central",
-        "Dv_Las_Vegas-Tarma-La_Merced_Satipo", "Huancavelica", "Huanuco",
-        "Junin-Pasco(Pe-24c)", "La_Cima", "La_Libertad",
-        "Lambayeque (Puente Reque)", "Libertadores", "Quebrada_Honda",
-        "Rutas_Alternas_Ruta_Pe-24b", "San_Martin", "Tumbes-Piura",
-        "Tzomaveni-Puerto Anapati", "Via_Pe-26a", "Via_Pe-3s",
-    ]
-    result = {}
-    for region in regiones:
-        data = fetch_rutas_alternas(region)
-        features = data.get("features", [])
-        if features:
-            result[region] = features
-    return result
+# Regiones con rutas alternas publicadas por SUTRAN. Antes, sin región, se descargaban y unían
+# las geometrías de todas (65 MB) en una sola respuesta que congelaba la API (PR-49).
+REGIONES_RUTAS = [
+    "Ancash", "Bayovar", "Cajamarca", "Carretera_Central",
+    "Dv_Las_Vegas-Tarma-La_Merced_Satipo", "Huancavelica", "Huanuco",
+    "Junin-Pasco(Pe-24c)", "La_Cima", "La_Libertad",
+    "Lambayeque (Puente Reque)", "Libertadores", "Quebrada_Honda",
+    "Rutas_Alternas_Ruta_Pe-24b", "San_Martin", "Tumbes-Piura",
+    "Tzomaveni-Puerto Anapati", "Via_Pe-26a", "Via_Pe-3s",
+]
