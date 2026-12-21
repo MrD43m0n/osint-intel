@@ -1,10 +1,13 @@
 import pytest
 from unittest.mock import patch
+
+from app.core.config import settings
 from sqlalchemy.orm import Session
 
 
 
 
+@patch.object(settings, "PUBLIC_REGISTRATION_ENABLED", True)
 def test_register_success(client):
     from app.main import app
     from app.core.database import get_db
@@ -25,7 +28,7 @@ def test_register_success(client):
     resp = client.post("/auth/register", json={
         "username": "newuser",
         "email": "new@test.com",
-        "password": "Pass123!",
+        "password": "PassSegura123!",
         "role": "admin",
     })
     assert resp.status_code == 200
@@ -38,6 +41,7 @@ def test_register_success(client):
     app.dependency_overrides.clear()
 
 
+@patch.object(settings, "PUBLIC_REGISTRATION_ENABLED", True)
 def test_register_duplicate(client):
     from app.main import app
     from app.core.database import get_db
@@ -57,7 +61,7 @@ def test_register_duplicate(client):
     resp = client.post("/auth/register", json={
         "username": "existing",
         "email": "dup@test.com",
-        "password": "Pass123!",
+        "password": "PassSegura123!",
     })
     assert resp.status_code == 400
     assert "ya existe" in resp.json()["detail"]
@@ -152,3 +156,12 @@ def test_check_authenticated(auth_client):
     data = resp.json()
     assert data["authenticated"] is True
     assert data["user"]["username"] == "testadmin"
+
+
+def test_public_registration_is_disabled_by_default(client):
+    """PR-51: sin configuración explícita, POST /auth/register no crea cuentas."""
+    assert settings.PUBLIC_REGISTRATION_ENABLED is False
+    resp = client.post("/auth/register", json={
+        "username": "nuevo_viewer", "email": "nuevo@x.pe", "password": "PassSegura123!",
+    })
+    assert resp.status_code == 403

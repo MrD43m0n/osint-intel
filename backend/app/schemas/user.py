@@ -1,6 +1,20 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 from datetime import datetime
 from typing import Optional, List
+
+# PR-55: contraseñas triviales (p. ej. "1") se rechazaban en ningún punto.
+MIN_PASSWORD_LENGTH = 10
+COMMON_PASSWORDS = {"password", "contraseña", "12345678", "1234567890", "qwerty123", "admin12345", "osint12345"}
+
+
+def check_password_policy(value: str, username: Optional[str] = None) -> str:
+    if len(value) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres")
+    if not any(c.isalpha() for c in value) or not any(c.isdigit() for c in value):
+        raise ValueError("La contraseña debe combinar letras y números")
+    if value.lower() in COMMON_PASSWORDS or (username and value.lower() == username.lower()):
+        raise ValueError("La contraseña es demasiado común")
+    return value
 
 
 class UserCreate(BaseModel):
@@ -8,6 +22,16 @@ class UserCreate(BaseModel):
     email: str
     password: str
     role: str = "viewer"
+
+    @field_validator("password")
+    @classmethod
+    def _policy(cls, v: str) -> str:
+        return check_password_policy(v)
+
+    @model_validator(mode="after")
+    def _password_not_username(self):
+        check_password_policy(self.password, self.username)
+        return self
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -27,6 +51,11 @@ class UserUpdate(BaseModel):
     password: Optional[str] = None
     role: Optional[str] = None
     is_active: Optional[bool] = None
+
+    @field_validator("password")
+    @classmethod
+    def _policy(cls, v: Optional[str]) -> Optional[str]:
+        return check_password_policy(v) if v is not None else v
 
 
 class UserOut(BaseModel):
@@ -116,6 +145,11 @@ class ProfileUpdate(BaseModel):
 class PasswordChange(BaseModel):
     current_password: str
     new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def _policy(cls, v: str) -> str:
+        return check_password_policy(v)
 
     model_config = ConfigDict(
         json_schema_extra={

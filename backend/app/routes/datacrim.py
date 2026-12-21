@@ -1,9 +1,11 @@
+from app.core.auth import get_current_user
+from fastapi import Depends
 from fastapi import APIRouter, HTTPException, Query
 from typing import Optional
 from app.core.source_cache import SourceUnavailable
 from app.services import datacrim_service
 
-router = APIRouter(prefix="/datacrim", tags=["Datacrim"])
+router = APIRouter(prefix="/datacrim", tags=["Datacrim"], dependencies=[Depends(get_current_user)])
 
 _UNAVAILABLE = {503: {"description": "El ArcGIS de Datacrim (INEI) no responde"}}
 

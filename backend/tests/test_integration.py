@@ -1,5 +1,7 @@
 """Integration tests - require real PostgreSQL database."""
 import pytest
+from unittest.mock import patch
+from app.core.config import settings
 
 from app.models.event import Event
 from app.models.user import User
@@ -115,6 +117,7 @@ class TestHealthEndpoint:
 class TestAuthEndpoints:
     """Test auth flow."""
 
+    @patch.object(settings, "PUBLIC_REGISTRATION_ENABLED", True)
     def test_register_and_login(self, client):
         register_data = {
             "username": "integ_authtest",

@@ -68,7 +68,7 @@ JWT_SECRET=$(python3 -c "import secrets; print(secrets.token_hex(32))")
 CORS_ORIGINS=*
 
 ADMIN_USERNAME=admin
-ADMIN_PASSWORD=OsintIntel2026!
+ADMIN_PASSWORD=Admin1-$(od -An -N18 -tx1 /dev/urandom | tr -cd 0-9a-f)
 
 NEWSAPI_API_KEY=
 GNEWS_API_KEY=

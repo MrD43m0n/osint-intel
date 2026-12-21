@@ -3,11 +3,12 @@ from fastapi import APIRouter, Query, Depends
 from typing import Optional
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.core.auth import get_current_user
 from app.core.source_cache import changed, mark_done
 from app.services import bomberos_service
 from app.services.external_event_service import upsert_event, get_events
 
-router = APIRouter(prefix="/bomberos", tags=["Bomberos"])
+router = APIRouter(prefix="/bomberos", tags=["Bomberos"], dependencies=[Depends(get_current_user)])
 
 
 @router.get(

@@ -9,7 +9,7 @@ from app.core.source_cache import changed, mark_done
 from app.services import sutran_service
 from app.services.external_event_service import upsert_event
 
-router = APIRouter(prefix="/sutran", tags=["Sutran"])
+router = APIRouter(prefix="/sutran", tags=["Sutran"], dependencies=[Depends(get_current_user)])
 
 
 @router.get(

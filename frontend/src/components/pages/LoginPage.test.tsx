@@ -33,11 +33,11 @@ describe("LoginPage", () => {
     const user = userEvent.setup()
     render(<LoginPage />)
 
-    await user.type(screen.getByLabelText("Nombre de usuario"), "admin")
-    await user.type(screen.getByLabelText("Contraseña"), "OsintIntel2026!")
+    await user.type(screen.getByLabelText("Nombre de usuario"), "usuario-prueba")
+    await user.type(screen.getByLabelText("Contraseña"), "Prueba-clave-123")
     await user.click(screen.getByRole("button", { name: "Ingresar" }))
 
-    expect(loginSpy).toHaveBeenCalledWith("admin", "OsintIntel2026!")
+    expect(loginSpy).toHaveBeenCalledWith("usuario-prueba", "Prueba-clave-123")
   })
 
   it("muestra el mensaje de error cuando el store tiene un error", () => {

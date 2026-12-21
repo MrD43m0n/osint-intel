@@ -1,8 +1,10 @@
+from app.core.auth import get_current_user
+from fastapi import Depends
 from fastapi import APIRouter, Query
 from app.services import bomberos_service, sismos_service, cnat_service, noticias_service, militares_service, sutran_service
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+router = APIRouter(prefix="/dashboard", tags=["Dashboard"], dependencies=[Depends(get_current_user)])
 
 
 @router.get(

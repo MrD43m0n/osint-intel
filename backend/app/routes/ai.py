@@ -4,10 +4,11 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.core.database import get_db
+from app.core.auth import require_write_role
 from app.core.auth import get_current_user
 from app.services.rag_service import rag_query, RagResponse
 
-router = APIRouter(prefix="/ai", tags=["AI / RAG"])
+router = APIRouter(prefix="/ai", tags=["AI / RAG"], dependencies=[Depends(require_write_role("analyst"))])
 
 
 class RagRequest(BaseModel):

@@ -153,19 +153,24 @@ def test_unique_values_connection_error_opens_breaker():
     "/datacrim/heatmap?year=2023&crime_type=robo_agravado",
     "/datacrim/aggregated?year=2023&crime_type=robo_agravado",
 ])
-def test_routes_return_503_when_source_down(client, path):
+def test_routes_return_503_when_source_down(auth_client, path):
     """PR-16: con ArcGIS caído las rutas respondían 200 con datos vacíos o ceros."""
     with patch("app.services.datacrim_service.requests.get",
                side_effect=requests.ConnectionError("no route")):
-        resp = client.get(path)
+        resp = auth_client.get(path)
     assert resp.status_code == 503, resp.text
 
 
-def test_update_info_degrades_instead_of_failing(client):
+def test_datacrim_requires_auth(client):
+    """PR-57: las rutas de Datacrim ya no son anónimas."""
+    assert client.get("/datacrim/years").status_code == 401
+
+
+def test_update_info_degrades_instead_of_failing(auth_client):
     """update-info son metadatos: con ArcGIS caído responde 200 y lo indica en arcgis.available."""
     with patch("app.services.datacrim_service.requests.get",
                side_effect=requests.ConnectionError("no route")):
-        resp = client.get("/datacrim/update-info")
+        resp = auth_client.get("/datacrim/update-info")
     assert resp.status_code == 200
     body = resp.json()
     assert body["arcgis"]["available"] is False

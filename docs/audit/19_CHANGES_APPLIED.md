@@ -1706,3 +1706,19 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - Tests nuevos: `test_sutran_rutas_alternas.py`, `test_ai_query.py`, `test_rate_limit_subject.py`, `test_cop_legacy_layers.py`, `layerFeatures.test.ts`, y casos añadidos en `test_source_cache.py`, `test_websocket_manager.py`, `test_datacrim_resilience.py`, `test_files.py`, `test_events.py`, `test_alerts.py`, `useAuthStore.test.ts`, `useDelitoStore.test.ts`.
 - Verificado: pytest 326 passed / 19 skipped; `ruff check app/` limpio; vitest 476/476; `tsc -b` y build exit 0; eslint 0 errores. Comprobación en vivo contra el backend (reiniciado para cargar el código, porque `--reload` dejó de detectar cambios en el montaje de Windows).
 - No verificado: recorrido en navegador de `/mapadelito` con sesión iniciada; eventos WebSocket con una conexión real; smoke completo de las 96 rutas.
+
+## 79. Lote 7 (en curso): PR-27, validate_production
+
+- `core/config.py`: normalización de `ENV`; entornos no productivos explícitos (development, dev, local, test, testing); CORS con `*` en cualquier posición; contraseñas numéricas comunes; `REDIS_URL` sin contraseña y `JWT_EXPIRATION_HOURS` > 24 se rechazan en producción.
+- Tests: `tests/core/test_config_production.py` (+10 casos). Suite backend: 336 passed, 19 skipped; ruff limpio.
+- PR-55 (`schemas/user.py`): política mínima de contraseñas en alta, edición y cambio.
+- PR-56 (`core/rate_limiter.py`): bloqueo de login con ventana desde el primer fallo.
+- PR-10 (`core/auth.py`, `routes/auth.py`): tokens con huella del hash de contraseña; cambiar la contraseña revoca los anteriores.
+- Tests del lote: 348 passed, 19 skipped. Nota: los contadores de rate limit de Redis db 15 se acumulan entre ejecuciones de la suite; limpiar `rl:*` y `rlf:*` si aparecen 429 inesperados.
+- PR-57 (backend) y PR-68 (`routes/*.py`, `main.py`, `files.py`): rutas de datos y `/ai` con sesión; `/uploads` ya no se sirve; subir archivos y `/ai` exigen analyst. Tests: `tests/routes/test_public_surface.py`. Verificado en vivo (401 sin token, `/uploads` 404).
+- PR-57 (nginx, aprobado por el usuario): `frontend/nginx.conf` devuelve 404 en `/api/docs`, `/api/redoc` y `/api/openapi.json`. Verificado con una instancia temporal de nginx 1.27 (sintaxis OK y los 4 paths en 404).
+- PR-51 (`core/config.py`, `routes/auth.py`): registro público desactivado por defecto (`PUBLIC_REGISTRATION_ENABLED=false`). Decisión del usuario. Verificado en vivo: 403.
+- PR-09 (`backend/.env.example`, `run.sh`, `frontend/src/components/pages/LoginPage.test.tsx`): sin contraseña por defecto en versionado; `run.sh` genera una aleatoria al crear `backend/.env`. `backend/.env` rotado con OK del usuario: contraseña nueva generada sin registrarla, `ADMIN_PASSWORD` actualizado y backend recreado con `docker compose up -d backend` (un `docker restart` no vuelve a leer `env_file`). Verificado: login admin 200 con la nueva y 401 con una incorrecta.
+- Lote 7 completo.
+- Tests del lote: 362 passed, 19 skipped.
+- Tests del lote: 361 passed, 19 skipped.

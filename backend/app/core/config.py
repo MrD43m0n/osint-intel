@@ -1,4 +1,5 @@
 import logging
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
 from typing import Optional
 
@@ -29,6 +30,8 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:8001"
     ADMIN_USERNAME: str = ""
     ADMIN_PASSWORD: str = ""
+    # PR-51: el registro público está desactivado. Las cuentas las crea un administrador (POST /users).
+    PUBLIC_REGISTRATION_ENABLED: bool = False
 
     SPACY_MODEL: str = "es_core_news_sm"
     EMBEDDING_MODEL: str = "all-MiniLM-L6-v2"
@@ -68,8 +71,19 @@ class Settings(BaseSettings):
         origins = [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
         return origins
 
+    @field_validator("ENV", mode="before")
+    @classmethod
+    def _normalize_env(cls, value: str) -> str:
+        """PR-27: "Production", " prod " y similares contaban como no-producción y saltaban las
+        validaciones. Se normaliza antes de cualquier comparación."""
+        normalized = str(value or "").strip().lower()
+        if normalized in ("prod", "production"):
+            return "production"
+        return normalized or "development"
+
     def validate_production(self) -> None:
-        if self.ENV != "production":
+        # Solo los entornos de desarrollo y pruebas se saltan; cualquier otro valor se valida (fail closed).
+        if self.ENV in ("development", "dev", "local", "test", "testing"):
             return
 
         errors: list[str] = []
@@ -80,7 +94,8 @@ class Settings(BaseSettings):
                 "Genera uno con: python -c \"import secrets; print(secrets.token_hex(32))\""
             )
 
-        if not self.CORS_ORIGINS or self.CORS_ORIGINS.strip() == "*":
+        origins = [o.strip() for o in (self.CORS_ORIGINS or "").split(",") if o.strip()]
+        if not origins or "*" in origins:
             errors.append(
                 "CORS_ORIGINS está en '*' en modo producción. "
                 "Debes especificar orígenes concretos (ej: https://tudominio.com)."
@@ -92,7 +107,7 @@ class Settings(BaseSettings):
             )
 
         # No se registra nunca el valor de la contraseña: solo que es un valor conocido.
-        weak_passwords = ("osint", "postgres", "admin", "password", "changeme")
+        weak_passwords = ("osint", "postgres", "admin", "password", "changeme", "123456", "12345678", "qwerty", "admin123", "secret")
         if self.DATABASE_URL and "postgresql" in self.DATABASE_URL:
             from urllib.parse import urlparse
             parsed = urlparse(self.DATABASE_URL)
@@ -107,6 +122,13 @@ class Settings(BaseSettings):
                 "JWT_SECRET es demasiado corto (mínimo 32 caracteres). "
                 "Genera uno con: python -c \"import secrets; print(secrets.token_hex(32))\""
             )
+
+        from urllib.parse import urlparse as _urlparse
+        if not _urlparse(self.REDIS_URL or "").password:
+            errors.append("REDIS_URL no tiene contraseña: Redis debe exigir autenticación en producción.")
+
+        if self.JWT_EXPIRATION_HOURS > 24:
+            errors.append("JWT_EXPIRATION_HOURS no puede superar 24 en producción (sin revocación de tokens).")
 
         if self.ADMIN_PASSWORD and self.ADMIN_PASSWORD.lower() in weak_passwords:
             errors.append(

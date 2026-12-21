@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.core.database import get_db
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, require_write_role
 from app.models.user import User
 from app.models.file import UploadedFile
 from app.schemas.file import FileOut, FileListResponse
@@ -28,6 +28,7 @@ router = APIRouter(prefix="/files", tags=["Files"], dependencies=[Depends(get_cu
     "/upload",
     response_model=FileOut,
     status_code=201,
+    dependencies=[Depends(require_write_role("analyst"))],
     summary="Subir un archivo adjunto (evidencia/multimedia)",
     description="""Sube un archivo y lo asocia opcionalmente a un incidente (`incident_id`) y/o un evento (`event_id`). Efectos secundarios reales: guarda el archivo en disco bajo `UPLOAD_DIR/YYYY/MM/DD/<uuid>.<ext>`, genera una miniatura si es una imagen soportada (jpg/jpeg/png/gif/webp), y crea el registro en la tabla `uploaded_files`.
 

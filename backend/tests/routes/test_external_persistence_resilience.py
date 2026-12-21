@@ -39,21 +39,21 @@ NOTICIA = {"id": "n1", "titulo": "Noticia", "descripcion": "d", "valor": 10,
            "publicado": "2026-12-15T10:00:00Z", "enlace": "https://ejemplo.test/n1", "etiquetas": []}
 
 
-def test_sismos_responde_con_datos_si_la_bd_cae(client, broken_db):
+def test_sismos_responde_con_datos_si_la_bd_cae(client, broken_db, override_auth):
     with patch("app.routes.sismos.sismos_service.fetch_reportes", return_value=[SISMO]):
         resp = client.get("/sismos/reportes", params={"year": 2026})
     assert resp.status_code == 200
     assert resp.json()["reportes"][0]["codigo"] == "2026-0001"
 
 
-def test_cnat_responde_con_datos_si_la_bd_cae(client, broken_db):
+def test_cnat_responde_con_datos_si_la_bd_cae(client, broken_db, override_auth):
     with patch("app.routes.cnat.cnat_service.fetch_eventos", return_value=[EVENTO_CNAT]):
         resp = client.get("/cnat/eventos")
     assert resp.status_code == 200
     assert resp.json()["eventos"][0]["lugar"] == "Pacasmayo"
 
 
-def test_noticias_responde_con_datos_si_la_bd_cae(client, broken_db):
+def test_noticias_responde_con_datos_si_la_bd_cae(client, broken_db, override_auth):
     with patch("app.routes.noticias.noticias_service.fetch_noticias", return_value=[NOTICIA]):
         resp = client.get("/noticias/")
     assert resp.status_code == 200

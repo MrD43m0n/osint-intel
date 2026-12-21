@@ -111,6 +111,47 @@ class RedisRateLimiter:
             self._mark_broken(e)
             return self._fallback.get_remaining(key, max_requests, window_seconds)
 
+    def record_failure(self, key: str, window_seconds: int) -> None:
+        """Cuenta un fallo en una ventana que empieza en el PRIMER fallo (PR-56).
+
+        Con la ventana alineada al reloj, tres fallos a las 11:14:45 se olvidaban a las 11:15:00
+        y un login correcto a las 11:15:48 entraba. Aquí el bloqueo dura `window_seconds` desde el primer fallo.
+        """
+        client = self._get_client()
+        if client is not None:
+            try:
+                count = client.incr(self._failure_key(key))
+                if count == 1:
+                    client.expire(self._failure_key(key), window_seconds)
+                return
+            except Exception as e:
+                self._mark_broken(e)
+        self._fallback.check(key, 10**9, window_seconds)
+
+    def failures_in_window(self, key: str, window_seconds: int) -> int:
+        client = self._get_client()
+        if client is not None:
+            try:
+                return int(client.get(self._failure_key(key)) or 0)
+            except Exception as e:
+                self._mark_broken(e)
+        bucket = self._fallback._buckets.get(key, [])
+        cutoff = time.time() - window_seconds
+        return sum(1 for t in bucket if t >= cutoff)
+
+    def reset_failures(self, key: str) -> None:
+        client = self._get_client()
+        if client is not None:
+            try:
+                client.delete(self._failure_key(key))
+            except Exception as e:
+                self._mark_broken(e)
+        self._fallback.reset(key)
+
+    @staticmethod
+    def _failure_key(key: str) -> str:
+        return f"rlf:{key}"
+
     def reset(self, key: str, window_seconds: int) -> None:
         client = self._get_client()
         if client is not None:
@@ -239,16 +280,15 @@ def check_login_failed_limit(username: str, client_ip: str) -> bool:
     correctos) sumaba al contador, y además se contaba de nuevo al registrar el fallo (PR-13).
     """
     max_req, window = RATE_LIMITS["login_failed"]
-    return rate_limiter.get_remaining(_login_failed_key(username, client_ip), max_req, window) > 0
+    return rate_limiter.failures_in_window(_login_failed_key(username, client_ip), window) < max_req
 
 
 def record_login_failure(username: str, client_ip: str):
     """Registra un intento fallido (único incremento del contador de fallos)."""
-    max_req, window = RATE_LIMITS["login_failed"]
-    rate_limiter.check(_login_failed_key(username, client_ip), max_req, window)
+    _, window = RATE_LIMITS["login_failed"]
+    rate_limiter.record_failure(_login_failed_key(username, client_ip), window)
 
 
 def reset_login_failures(username: str, client_ip: str):
     """Limpia el contador tras un login correcto."""
-    _, window = RATE_LIMITS["login_failed"]
-    rate_limiter.reset(_login_failed_key(username, client_ip), window)
+    rate_limiter.reset_failures(_login_failed_key(username, client_ip))

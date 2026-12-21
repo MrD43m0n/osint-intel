@@ -65,6 +65,19 @@ Todo lo afirmado aquí sale de comandos ejecutados durante la revisión. La evid
 
 ## 3. Hallazgos abiertos
 
+### Avance del Lote 7 (2026-12-21, sin commit; pendientes PR-51, PR-09, PR-57, PR-68)
+
+| ID | Estado | Corrección | Verificación |
+|---|---|---|---|
+| PR-27 | **Cerrado** | `ENV` se normaliza ("Production", " prod " → producción). Solo development/dev/local/test/testing se saltan la validación (fail closed). CORS con "*" en cualquier posición. Contraseñas numéricas comunes. `REDIS_URL` sin contraseña y `JWT_EXPIRATION_HOURS` > 24 son errores | `tests/core/test_config_production.py` (16 casos). Suite backend: 336 passed, 19 skipped |
+| PR-57 (backend) | **Cerrado en backend** | Dashboard, mapa, sismos, CNAT, noticias, militares, bomberos, sutran, datacrim y `/ai` exigen sesión (`/ai` además rol analyst). Se elimina el montaje público `/uploads`. Aplicado en nginx con OK del usuario: `/api/docs`, `/api/redoc` y `/api/openapi.json` devuelven 404 (`frontend/nginx.conf`) | `tests/routes/test_public_surface.py`; en vivo: 401 sin token y `/uploads/*` 404 |
+| PR-68 | **Cerrado** | Subir archivos exige rol analyst; `/ai` también (viewer → 403) | `tests/routes/test_public_surface.py`|
+| PR-51 | **Cerrado (registro desactivado)** | `PUBLIC_REGISTRATION_ENABLED=false` por defecto: `POST /auth/register` responde 403. Las cuentas las crea un administrador con `POST /users`. Para reactivarlo hace falta cambiar la configuración de forma explícita | `test_public_registration_is_disabled_by_default`. En vivo: 403 |
+| PR-09 | **Cerrado** (`backend/.env` rotado con OK del usuario; verificado: login admin 200 con la nueva, 401 con una incorrecta) | `.env.example` queda sin valor; `run.sh` genera una contraseña aleatoria al crear `backend/.env`; el test de login usa valores neutros. Ningún archivo versionado contiene ya el valor antiguo (`git grep`). El `backend/.env` local se rotó con OK del usuario (valor nuevo no registrado aquí) | `bash -n run.sh` OK; `LoginPage.test.tsx` 4/4; eslint OK |
+| PR-55 | **Cerrado** | Mínimo 10 caracteres, letras y números, sin ser igual al usuario ni una contraseña común. Aplica al alta, a la edición y al cambio de contraseña (no al login) | `tests/core/test_password_policy.py`. En vivo: registro con "1" → 422, sin cuenta creada |
+| PR-56 | **Cerrado** | El bloqueo por fallos de login dura una ventana desde el primer fallo, en Redis y en memoria (antes, bloque fijo que se liberaba a mitad de ventana) | `TestLoginLockoutWindow` en `tests/core/test_rate_limiter.py` |
+| PR-10 | **Cerrado** | Los tokens llevan una huella del hash de contraseña (`pwd`). Al cambiarla, access y refresh anteriores dejan de valer; sin tabla ni migración | `tests/core/test_token_revocation.py`; `/auth/refresh` rechaza tokens viejos |
+
 ### Avance del Lote 6 (2026-12-21, sin commit)
 
 | ID | Estado | Corrección | Verificación |

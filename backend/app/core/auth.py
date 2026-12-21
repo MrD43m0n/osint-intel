@@ -1,3 +1,4 @@
+import hashlib
 import hmac
 import logging
 import secrets
@@ -44,6 +45,16 @@ def verify_password(plain: str, hashed: str) -> bool:
     except Exception:
         return False
 
+def credential_fingerprint(user: User) -> str:
+    """Huella del hash de contraseña vigente. Va en el token: al cambiar la contraseña cambia
+    y los tokens anteriores dejan de valer (PR-10), sin tabla ni migración nueva."""
+    return hashlib.sha256(str(getattr(user, "hashed_password", "") or "").encode()).hexdigest()[:24]
+
+
+def token_matches_credentials(payload: dict, user: User) -> bool:
+    return hmac.compare_digest(str(payload.get("pwd", "")), credential_fingerprint(user))
+
+
 def create_access_token(
     user: User,
     expires_delta: Optional[timedelta] = None,
@@ -57,6 +68,7 @@ def create_access_token(
         "role": user.role,
         "type": token_type,
         "exp": expire,
+        "pwd": credential_fingerprint(user),
     }
     return jwt.encode(payload, secret, algorithm=settings.JWT_ALGORITHM)
 
@@ -92,7 +104,7 @@ async def get_current_user(
                 headers={"WWW-Authenticate": "Bearer"},
             )
         user = db.query(User).filter(User.id == int(payload["sub"])).first()
-        if user and user.is_active:
+        if user and user.is_active and token_matches_credentials(payload, user):
             return user
     # Comparación en tiempo constante (no revela la clave por tiempo de respuesta).
     if settings.API_KEY and x_api_key and hmac.compare_digest(x_api_key, settings.API_KEY):

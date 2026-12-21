@@ -1,12 +1,10 @@
 import asyncio
-import os
 import time
 import uuid
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.staticfiles import StaticFiles
 from app.core.database import Base, engine
 from app.core.config import settings
 from app.core.logging_config import setup_logging, get_logger, request_id_var
@@ -211,11 +209,8 @@ app.include_router(admin.router)
 app.include_router(ai.router)
 app.include_router(metrics_router.router)
 
-upload_dir = os.path.abspath(settings.UPLOAD_DIR)
-if os.path.isdir(upload_dir):
-    app.mount("/uploads", StaticFiles(directory=upload_dir), name="uploads")
-else:
-    logger.warning("Upload directory '%s' does not exist. Static file serving for uploads disabled.", upload_dir)
+# PR-57: los adjuntos ya NO se sirven como estáticos (cualquiera con la URL los leía sin sesión).
+# Se descargan por GET /files/{id}/download, con autenticación.
 
 
 @app.websocket("/c2/ws")

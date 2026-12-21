@@ -10,6 +10,7 @@ from app.core.database import get_db
 from app.core.auth import (
     hash_password, verify_password, create_access_token,
     create_refresh_token, get_current_user, get_jwt_secret, log_audit,
+    token_matches_credentials,
 )
 from app.core.rate_limiter import (
     rate_limit, check_login_failed_limit, record_login_failure, reset_login_failures,
@@ -48,6 +49,9 @@ se ignora. Los analistas y administradores los crea un administrador en `/users`
     },
 )
 def register(data: UserCreate, _rl: bool = Depends(rate_limit("register")), db: Session = Depends(get_db)):
+    if not settings.PUBLIC_REGISTRATION_ENABLED:
+        # PR-51: antes cualquiera creaba un viewer con acceso a WS y a los datos autenticados.
+        raise HTTPException(status_code=403, detail="El registro público está desactivado; solicite una cuenta a un administrador")
     if db.query(User).filter((User.username == data.username) | (User.email == data.email)).first():
         raise HTTPException(status_code=400, detail="Usuario o email ya existe")
 
@@ -261,6 +265,9 @@ def refresh(data: RefreshRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.id == int(payload["sub"])).first()
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="Usuario no encontrado o desactivado")
+    if not token_matches_credentials(payload, user):
+        # La contraseña cambió después de emitir este refresh token (PR-10).
+        raise HTTPException(status_code=401, detail="Refresh token revocado: la contraseña cambió")
 
     new_access = create_access_token(user)
     return {"access_token": new_access, "token_type": "bearer"}

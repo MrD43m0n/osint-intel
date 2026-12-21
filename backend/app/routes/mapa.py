@@ -1,3 +1,5 @@
+from app.core.auth import get_current_user
+from fastapi import Depends
 from fastapi import APIRouter, Query
 import logging
 from app.services import bomberos_service, sismos_service, cnat_service, sutran_service
@@ -7,7 +9,7 @@ from datetime import datetime
 logger = logging.getLogger(__name__)
 
 
-router = APIRouter(prefix="/mapa", tags=["Mapa"])
+router = APIRouter(prefix="/mapa", tags=["Mapa"], dependencies=[Depends(get_current_user)])
 
 
 def _coincide_region(texto: str, region: str) -> bool:

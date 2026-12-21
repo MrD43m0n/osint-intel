@@ -108,3 +108,34 @@ class TestRedisRateLimiter:
         with patch.object(limiter, "_get_client", return_value=None):
             remaining = limiter.get_remaining("test:err-remaining-unico", 10, 60)
             assert remaining == 10
+
+
+class TestLoginLockoutWindow:
+    """PR-56: el bloqueo dura una ventana desde el primer fallo, no hasta el final de un bloque fijo."""
+
+    def test_redis_failure_window_starts_at_first_failure(self):
+        from app.core.rate_limiter import RedisRateLimiter
+
+        client = MagicMock()
+        client.incr.side_effect = [1, 2]
+        limiter = RedisRateLimiter()
+        with patch.object(limiter, "_get_client", return_value=client):
+            limiter.record_failure("login_failed:u:ip", 900)
+            limiter.record_failure("login_failed:u:ip", 900)
+        client.expire.assert_called_once_with("rlf:login_failed:u:ip", 900)
+
+    def test_lockout_is_not_released_by_clock_bucket(self):
+        from app.core import rate_limiter as rl
+
+        clock = {"t": 1_000_000.0}
+        with patch.object(rl.time, "time", lambda: clock["t"]), \
+             patch.object(rl.rate_limiter, "_get_client", return_value=None):
+            rl.rate_limiter.reset_failures("lf-test")
+            for _ in range(3):
+                rl.rate_limiter.record_failure("lf-test", 900)
+            # Antes: el bloque fijo de 15 min se reiniciaba al cambiar de bloque y el bloqueo desaparecía.
+            clock["t"] += 899
+            assert rl.rate_limiter.failures_in_window("lf-test", 900) == 3
+            clock["t"] += 2
+            assert rl.rate_limiter.failures_in_window("lf-test", 900) == 0
+            rl.rate_limiter.reset_failures("lf-test")

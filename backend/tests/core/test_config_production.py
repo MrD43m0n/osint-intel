@@ -13,6 +13,7 @@ BASE = dict(
     ADMIN_USERNAME="admin",
     ADMIN_PASSWORD="Xq9!vlong-unique-7731",
     DATABASE_URL="postgresql+psycopg2://app:Xq9!vlong-unique-7731@db:5432/osint",
+    REDIS_URL="redis://:Xq9-redis-unique-7731@redis:6379/0",
 )
 
 
@@ -51,3 +52,38 @@ def test_database_password_is_never_logged(caplog):
 
 def test_development_skips_production_checks():
     _settings(ENV="development", JWT_SECRET="", ADMIN_PASSWORD="password").validate_production()
+
+
+@pytest.mark.parametrize("env", ["Production", " prod ", "PRODUCTION", "prod"])
+def test_env_variants_are_treated_as_production(env):
+    """PR-27: estas variantes saltaban validate_production() antes de normalizar ENV."""
+    s = _settings(ENV=env, JWT_SECRET="corto")
+    assert s.ENV == "production"
+    with pytest.raises(RuntimeError, match="JWT_SECRET es demasiado corto"):
+        s.validate_production()
+
+
+def test_unknown_env_fails_closed():
+    with pytest.raises(RuntimeError, match="JWT_SECRET es demasiado corto"):
+        _settings(ENV="staging", JWT_SECRET="corto").validate_production()
+
+
+@pytest.mark.parametrize("origins", ["*,https://a.gob.pe", "https://a.gob.pe,*"])
+def test_wildcard_cors_anywhere_in_list_is_rejected(origins):
+    with pytest.raises(RuntimeError, match="CORS_ORIGINS"):
+        _settings(CORS_ORIGINS=origins).validate_production()
+
+
+def test_numeric_admin_password_is_rejected():
+    with pytest.raises(RuntimeError, match="ADMIN_PASSWORD es un valor por defecto"):
+        _settings(ADMIN_PASSWORD="123456").validate_production()
+
+
+def test_redis_url_without_password_is_rejected():
+    with pytest.raises(RuntimeError, match="REDIS_URL no tiene contraseña"):
+        _settings(REDIS_URL="redis://redis:6379/0").validate_production()
+
+
+def test_long_jwt_expiration_is_rejected():
+    with pytest.raises(RuntimeError, match="JWT_EXPIRATION_HOURS"):
+        _settings(JWT_EXPIRATION_HOURS=8760).validate_production()
