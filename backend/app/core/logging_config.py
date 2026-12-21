@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 import sys
 from contextvars import ContextVar
 
@@ -9,6 +10,23 @@ request_id_var: ContextVar[str] = ContextVar("request_id", default="")
 class RequestIDFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         record.request_id = request_id_var.get() or "-"
+        return True
+
+
+_TOKEN_RE = re.compile(r"(token=)[^&\s\"']+")
+
+
+class RedactTokenFilter(logging.Filter):
+    """Oculta el JWT de la query string (WebSocket ?token=...) en los logs de uvicorn (PR-26)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                _TOKEN_RE.sub(r"\1<redacted>", a) if isinstance(a, str) else a
+                for a in record.args
+            )
+        if isinstance(record.msg, str):
+            record.msg = _TOKEN_RE.sub(r"\1<redacted>", record.msg)
         return True
 
 
@@ -57,6 +75,10 @@ def setup_logging(env: str = "development") -> None:
         logging.getLogger(lib).setLevel(logging.WARNING)
 
     logging.getLogger("app").setLevel(level)
+
+    redact = RedactTokenFilter()
+    for name in ("uvicorn.access", "uvicorn.error"):
+        logging.getLogger(name).addFilter(redact)
 
 
 def get_logger(name: str) -> logging.Logger:

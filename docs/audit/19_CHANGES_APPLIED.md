@@ -1722,3 +1722,11 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - Lote 7 completo.
 - Tests del lote: 362 passed, 19 skipped.
 - Tests del lote: 361 passed, 19 skipped.
+
+## 80. Lote 8 (en curso): PR-52, logs sin token
+
+- `backend/app/core/logging_config.py`: `RedactTokenFilter` sobre `uvicorn.access` y `uvicorn.error`; oculta `token=` en la query string. Tests nuevos: `tests/core/test_log_redaction.py` (3 casos en verde; ruff limpio).
+- `frontend/nginx.conf` (aprobado por el usuario): formato de log sin query string; `/ws` y `/c2/ws` con coincidencia exacta y `access_log off`; resolver de Docker (PR-58); cabeceras y caché de `index.html` (PR-65); rutas `/tmp` para la imagen sin root (PR-59, pendiente).
+- Verificado: `nginx -t` con nginx 1.27-alpine OK. Instancia temporal en `osint-intel_osint_network`: `/api/health/live` 200; handshake de `/ws` y `/c2/ws` llega al backend (403 con token inválido); 0 líneas con `token=` en el log de nginx.
+- No verificado: conexión WebSocket real con sesión válida a través del frontend de producción.
+- Pendiente del Lote 8: PR-53 (decisión TLS), PR-06 (decisión Kafka SASL y `docker-compose.prod.yml`), PR-59, PR-21, PR-60, PR-11, PR-38, PR-37.
