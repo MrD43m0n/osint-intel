@@ -1831,3 +1831,23 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - Relay verificado contra el backend de produccion: un evento publicado desde el worker llega a un WebSocket conectado a la API.
 - Pendiente: ENV sigue en development (viene de backend/.env), asi que validate_production() no se ejecuta en esta prueba local. El perfil de produccion real (PR-06) debe fijar ENV=production.
 - Worker sigue unhealthy por el healthcheck heredado (pendiente de OK para docker-compose.yml).
+
+## 94. Decisiones del usuario sobre el Lote 9 y Lote 8
+
+- PR-53 (TLS): opción B. TLS en el nginx del frontend con HSTS. Pendiente: dominio y certificados (no disponibles aún).
+- PR-06 (Kafka): opción A. PLAINTEXT aceptado; el perfil de produccion no publica Kafka. Pendiente: docker-compose.prod.yml con OK por archivo.
+- PR-43 (retencion): opcion A. RETENTION_ENABLED se mantiene en false hasta la revision legal (PW-S02). Riesgo aceptado.
+- PR-67 (tokens): opcion A. Tokens en localStorage con CSP como mitigacion. Riesgo aceptado; migracion a cookies queda como tarea aparte.
+- PR-33 sismos y mapa: opcion A. Sin paginacion por ahora. Riesgo aceptado.
+- DB_PASSWORD: opcion B. Se mantiene osint: el usuario confirma que esta maquina no es produccion. Riesgo aceptado para este entorno; el despliegue real debe usar otra contrasena.
+- PR-44 y PR-66: pendientes de OK por archivo.
+- Worker healthcheck: opcion B (heartbeat propio). Pendiente: codigo y diff de compose con OK.
+- Fuente Inter: opcion A (autoalojada con @fontsource).
+- Dependencias (PR-44, PR-66): opcion A (versiones exactas y acciones con SHA).
+
+## 95. Ejecucion de decisiones 7, 8 y 9
+
+- Decision 7 (Inter): fuente autoalojada con @fontsource/inter; Google Fonts quitado de index.html. Build sin referencias a Google; 42 archivos woff2 servidos. Pendiente aparte: la CSP de frontend/nginx.conf aun permite fonts.googleapis (archivo de produccion, con OK).
+- Decision 8 (healthcheck worker): latido en archivo cada 15 s (app/worker.py), comando "healthcheck" y tests (5). Pendiente OK: bloque healthcheck en docker-compose.yml.
+- Decision 9 (dependencias): requirements.txt fijado con versiones exactas (45). SQLAlchemy fijado en 2.0.59 porque el requirement original es <2.1 y el entorno tenia 2.1.10 (fuera de rango). Verificado: suite 404 passed, 19 skipped; alembic check limpio; pip check sin conflictos.
+- Pendiente OK por archivo (diffs preparados en osint-intel-backups/pendientes_OK): ci.yml (22 referencias de acciones a SHA), backend/Dockerfile (torch==2.16.0), docker-compose.yml (healthcheck del worker).
