@@ -64,7 +64,7 @@ run_psql -d postgres -c \
 run_psql -d postgres -c "DROP DATABASE IF EXISTS ${DB_NAME};"
 run_psql -d postgres -c "CREATE DATABASE ${DB_NAME};"
 
-# Restore from backup
-gunzip -c "${BACKUP_FILE}" | run_psql -d "${DB_NAME}" --quiet
+# Restore from backup: cualquier error SQL aborta y revierte todo (no deja una base a medias con exit 0).
+gunzip -c "${BACKUP_FILE}" | run_psql -d "${DB_NAME}" --quiet -v ON_ERROR_STOP=1 --single-transaction
 
 echo "[$(date)] Restore complete. Run 'docker compose restart backend' to apply."
