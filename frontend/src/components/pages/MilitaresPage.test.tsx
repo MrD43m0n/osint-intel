@@ -314,4 +314,20 @@ describe("MilitaresPage", () => {
 
     expect(screen.queryByText("Noticia seleccionada")).not.toBeInTheDocument()
   })
+
+  it("pide la lista con limit y \"Cargar más\" sube el límite (PR-33)", async () => {
+    const pagina = Array.from({ length: 50 }, (_, i) => buildNoticia({ id: `p${i}`, titulo: `Noticia ${i}` }))
+    const fetchMock = mockFetchImpl(pagina, resumenFull)
+    vi.stubGlobal("fetch", fetchMock)
+    const user = userEvent.setup()
+
+    render(<MilitaresPage />)
+
+    await waitFor(() => expect(screen.getByText("Noticia 0")).toBeInTheDocument())
+    expect(expectSomeCallWith(fetchMock, "limit=50")).toBe(true)
+
+    await user.click(screen.getByRole("button", { name: "Cargar más" }))
+
+    await waitFor(() => expect(expectSomeCallWith(fetchMock, "limit=100")).toBe(true))
+  })
 })

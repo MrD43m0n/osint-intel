@@ -1784,3 +1784,9 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - Limitación: el recorte es después de consultar las fuentes. Reduce el tamaño de la respuesta, no el trabajo de las fuentes externas.
 - Pendiente (coordinado con frontend): que las pantallas usen `limit`/`skip`.
 - Tests: `tests/routes/test_pagination.py` (9). Suite backend 399 passed, 19 skipped, con Redis temporal sin contraseña igual que CI; ruff limpio.
+
+## 87. Lote 9: PR-33, frontend de militares
+
+- `MilitaresPage.tsx`: pide la lista con `limit` (50 por página). El botón "Cargar más" sube el límite en 50 y vuelve a pedir; aparece mientras la última respuesta llena la página. El contador muestra "N+" cuando hay más.
+- No se paginó `SismosCnatUnificadoPage` ni el mapa de marcadores: pintan todos los puntos en el mapa y recortarlos ocultaría datos sin aviso. Queda como decisión de producto.
+- Verificado: tsc OK; vitest 473/473 (test nuevo de límite y "Cargar más"); eslint 0 errores (2 avisos previos en el archivo); build OK.

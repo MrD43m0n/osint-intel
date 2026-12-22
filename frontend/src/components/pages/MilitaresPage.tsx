@@ -74,6 +74,8 @@ function timeAgo(iso: string): string {
 }
 
 const RAMAS = ["FAP", "Ejército", "Marina", "Mindef", "CCFFAA"]
+// Tamaño de página de la lista. Se pide con limit y "Cargar más" sube el límite (PR-33).
+const PAGE_NOTICIAS = 50
 
 export function MilitaresPage() {
   const [search, setSearch] = useState("")
@@ -83,6 +85,7 @@ export function MilitaresPage() {
   const [selected, setSelected] = useState<NoticiaMilitar | null>(null)
   const [fechaDesde, setFechaDesde] = useState("")
   const [fechaHasta, setFechaHasta] = useState("")
+  const [limite, setLimite] = useState(PAGE_NOTICIAS)
 
   const { data: loaded, loading, reload: fetchData } = useLoad<{ noticias: NoticiaMilitar[]; resumen: MilitaresResumen }>(
     async () => {
@@ -92,6 +95,7 @@ export function MilitaresPage() {
       if (search) params.set("busqueda", search)
       if (fechaDesde) params.set("desde", fechaDesde)
       if (fechaHasta) params.set("hasta", fechaHasta)
+      params.set("limit", String(limite))
       const [resN, resR] = await Promise.all([
         fetch(`${API_BASE}/militares/?${params}`, { headers: authHeaders() }),
         fetch(`${API_BASE}/militares/resumen`, { headers: authHeaders() }),
@@ -100,7 +104,7 @@ export function MilitaresPage() {
       const resumen: MilitaresResumen = resR.ok ? await resR.json() : {}
       return { noticias, resumen }
     },
-    [ramaFilter, minValor, search, fechaDesde, fechaHasta],
+    [ramaFilter, minValor, search, fechaDesde, fechaHasta, limite],
   )
   const noticias = loaded?.noticias ?? []
   const resumen = loaded?.resumen ?? {}
@@ -122,6 +126,7 @@ export function MilitaresPage() {
     () => noticias.length,
     [noticias]
   )
+  const hayMas = noticias.length >= limite
 
   return (
     <div className="space-y-4">
@@ -133,7 +138,7 @@ export function MilitaresPage() {
           </h1>
           <p className="text-xs text-text-secondary mt-0.5">
             FAP · Ejército · Marina · Mindef · CCFFAA
-            <span className="ml-3 text-green-400">{totalNoticias} noticias</span>
+            <span className="ml-3 text-green-400">{totalNoticias}{hayMas ? "+" : ""} noticias</span>
           </p>
         </div>
       </div>
@@ -330,6 +335,15 @@ export function MilitaresPage() {
                 </button>
               )
             })
+          )}
+          {!loading && hayMas && (
+            <button
+              type="button"
+              onClick={() => setLimite((l) => l + PAGE_NOTICIAS)}
+              className="w-full text-xs text-text-secondary hover:text-text-primary py-2 border border-border rounded-xl"
+            >
+              Cargar más
+            </button>
           )}
         </div>
 
