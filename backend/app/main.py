@@ -80,6 +80,7 @@ async def lifespan(app: FastAPI):
     try:
         from apscheduler.schedulers.background import BackgroundScheduler
         from app.services.ingestion_service import ingest_real_to_kafka
+        from app.services.external_persistence import sync_external_sources
 
         if settings.INGESTION_ENABLED or settings.RETENTION_ENABLED:
             scheduler = BackgroundScheduler()
@@ -90,6 +91,14 @@ async def lifespan(app: FastAPI):
                 "interval",
                 minutes=settings.INGESTION_INTERVAL_MINUTES,
                 id="real_ingestion",
+                replace_existing=True,
+            )
+            # Persistencia de fuentes externas fuera de los GET (PR-63).
+            scheduler.add_job(
+                sync_external_sources,
+                "interval",
+                minutes=settings.INGESTION_INTERVAL_MINUTES,
+                id="external_persistence",
                 replace_existing=True,
             )
             logger.info("Auto-ingestion scheduled every %s minutes", settings.INGESTION_INTERVAL_MINUTES)

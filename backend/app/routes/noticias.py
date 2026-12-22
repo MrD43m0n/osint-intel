@@ -1,13 +1,11 @@
 import logging
 
 from fastapi import APIRouter, Query, Depends
-from datetime import datetime
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.auth import get_current_user
-from app.core.source_cache import changed, mark_done
 from app.services import noticias_service
-from app.services.external_event_service import upsert_event, get_events
+from app.services.external_event_service import get_events
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/noticias", tags=["Noticias"], dependencies=[Depends(get_current_user)])
@@ -35,34 +33,6 @@ def get_noticias(
         )
     except Exception:
         noticias = []
-
-    # Datos en caché: solo se persiste si cambiaron desde el último guardado exitoso.
-    upsert_key = [fuente, valor_min, desde, hasta, busqueda]
-    # La persistencia es best-effort: si la BD falla, la fuente igual responde (PR-24).
-    if noticias and changed("noticias.upsert", upsert_key, noticias):
-        try:
-            for n in noticias:
-                published = None
-                if n.get("publicado"):
-                    try:
-                        published = datetime.fromisoformat(str(n["publicado"]).replace("Z", "+00:00"))
-                    except Exception:
-                        pass
-                upsert_event(
-                    db, source="noticias", external_id=str(n.get("id", "")),
-                    title=n.get("titulo"),
-                    description=n.get("descripcion"),
-                    event_type=n.get("etiquetas", [None])[0] if n.get("etiquetas") else None,
-                    severity="critico" if n.get("valor", 0) >= 100 else "alto" if n.get("valor", 0) >= 50 else "moderate" if n.get("valor", 0) >= 25 else "bajo",
-                    url=n.get("enlace"),
-                    published_at=published,
-                    data=n,
-                )
-            db.commit()
-            mark_done("noticias.upsert", upsert_key, noticias)
-        except Exception:
-            logger.warning("No se pudo persistir noticias; se sirven los datos de la fuente", exc_info=True)
-            db.rollback()
 
     if not noticias:
         try:

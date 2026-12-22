@@ -1,12 +1,10 @@
-from datetime import datetime
 from fastapi import APIRouter, Query, Depends, HTTPException
 from typing import Optional
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.auth import get_current_user
-from app.core.source_cache import changed, mark_done
 from app.services import bomberos_service
-from app.services.external_event_service import upsert_event, get_events
+from app.services.external_event_service import get_events
 
 router = APIRouter(prefix="/bomberos", tags=["Bomberos"], dependencies=[Depends(get_current_user)])
 
@@ -33,33 +31,6 @@ def list_incidents(
         all_incidents = bomberos_service.fetch_incidents(criterio or "")
     except Exception:
         all_incidents = []
-
-    # Datos en caché: solo se persiste si cambiaron desde el último guardado exitoso.
-    upsert_key = [criterio or ""]
-    if all_incidents and changed("bomberos.upsert", upsert_key, all_incidents):
-        try:
-            for inc in all_incidents:
-                published = None
-                if inc.get("fecha"):
-                    try:
-                        published = datetime.strptime(inc["fecha"].split(" ")[0], "%d/%m/%Y")
-                    except Exception:
-                        pass
-                upsert_event(
-                    db, source="bomberos", external_id=inc["id"],
-                    title=f"{inc.get('tipo','')} - {inc.get('direccion','')}",
-                    description=inc.get("detalle"),
-                    status=inc.get("estado"),
-                    event_type=inc.get("tipo"),
-                    lat=inc.get("lat"), lng=inc.get("lng"),
-                    location_text=f"{inc.get('direccion','')}, {inc.get('distrito','')}",
-                    published_at=published,
-                    data=inc,
-                )
-            db.commit()
-            mark_done("bomberos.upsert", upsert_key, all_incidents)
-        except Exception:
-            db.rollback()
 
     if not all_incidents:
         try:

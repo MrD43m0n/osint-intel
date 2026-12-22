@@ -1,11 +1,9 @@
 from fastapi import APIRouter, Query, Depends
-from datetime import datetime
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.auth import get_current_user
-from app.core.source_cache import changed, mark_done
 from app.services import militares_service
-from app.services.external_event_service import upsert_event, get_events
+from app.services.external_event_service import get_events
 
 router = APIRouter(prefix="/militares", tags=["Noticias Militares"], dependencies=[Depends(get_current_user)])
 
@@ -35,32 +33,6 @@ def get_noticias_militares(
         )
     except Exception:
         noticias = []
-
-    # Datos en caché: solo se persiste si cambiaron desde el último guardado exitoso.
-    upsert_key = [rama, valor_min, desde, hasta, busqueda]
-    if noticias and changed("militares.upsert", upsert_key, noticias):
-        for n in noticias:
-            published = None
-            if n.get("publicado"):
-                try:
-                    published = datetime.fromisoformat(str(n["publicado"]).replace("Z", "+00:00"))
-                except Exception:
-                    pass
-            upsert_event(
-                db, source="militares", external_id=str(n.get("id", "")),
-                title=n.get("titulo"),
-                description=n.get("descripcion"),
-                event_type=n.get("rama_principal"),
-                severity="critico" if n.get("valor", 0) >= 100 else "alto" if n.get("valor", 0) >= 50 else "moderate" if n.get("valor", 0) >= 25 else "bajo",
-                url=n.get("enlace"),
-                published_at=published,
-                data=n,
-            )
-        try:
-            db.commit()
-            mark_done("militares.upsert", upsert_key, noticias)
-        except Exception:
-            db.rollback()
 
     if not noticias:
         try:

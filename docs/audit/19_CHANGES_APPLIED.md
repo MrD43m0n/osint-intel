@@ -1749,3 +1749,12 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - PR-36 (`services/ingestion_service.py`): verificado a mano: solo `rpp.pe/rss` devuelve XML; `elcomercio`/`gestion` redirigen a HTML y los otros dan 404 o 403. Se dejan solo los que funcionan (11 de 12 rotos, no 10 como decía el informe).
 - PR-43 (`services/retention_service.py`, `core/config.py`, `main.py`): purga por lotes de `audit_logs` (365 días) y `raw_items` (90 días). Desactivada por defecto (`RETENTION_ENABLED=false`); job en el scheduler cada `RETENTION_INTERVAL_HOURS`. Tests: `tests/services/test_retention.py` (3). Pendiente de decisión legal (PW-S02) antes de activarla en producción.
 - Pendiente de Lote 9: PR-63 (persistencia en GET de seis rutas: bomberos, cnat, militares, noticias, sismos, sutran) y PR-32 (worker separado, con cambio de `docker-compose.yml` que requiere OK).
+
+## 83. Lote 9 (segunda aprobación): PR-63, persistencia fuera de los GET
+
+- `services/external_persistence.py` (nuevo): `sync_<fuente>` para bomberos, cnat, militares, noticias, sismos y sutran, con la misma lógica de mapeo y las mismas claves de caché que tenían los GET. `sync_external_sources()` corre cada fuente con su propia sesión; un fallo no afecta a las demás.
+- `routes/{bomberos,cnat,militares,noticias,sismos,sutran}.py`: se quitó el bloque de escritura. Los GET ya no escriben; el fallback a la base de datos se mantiene.
+- `main.py`: el job `external_persistence` se registra en el scheduler de la ingesta (cada `INGESTION_INTERVAL_MINUTES`). Consecuencia: si `INGESTION_ENABLED=false`, el fallback de los GET no tendrá datos guardados.
+- Tests: `tests/services/test_external_persistence.py` (5): el GET de militares no escribe; el job persiste; no reescribe datos sin cambios; un error de BD revierte sin propagar; un fallo de fuente no detiene a las demás.
+- Verificado: suite backend 386 passed, 19 skipped; `ruff check app/` limpio.
+- Pendiente de Lote 9: PR-32 (worker separado, requiere OK para `docker-compose.yml`).

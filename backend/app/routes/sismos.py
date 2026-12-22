@@ -1,13 +1,11 @@
 import logging
 
 from fastapi import APIRouter, Query, Depends
-from datetime import datetime
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.auth import get_current_user
-from app.core.source_cache import changed, mark_done
 from app.services import sismos_service
-from app.services.external_event_service import upsert_event, get_events
+from app.services.external_event_service import get_events
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/sismos", tags=["Sismos"], dependencies=[Depends(get_current_user)])
@@ -34,37 +32,6 @@ def get_reportes(
         reportes = sismos_service.fetch_reportes(year, fecha_desde, fecha_hasta)
     except Exception:
         reportes = []
-
-    # Los datos vienen de caché (ver source_cache): solo se persiste si cambiaron desde la
-    # última vez que se guardaron, para no hacer N upserts en cada petición de lectura.
-    upsert_key = [year, fecha_desde, fecha_hasta]
-    # La persistencia es best-effort: si la BD falla, la fuente igual responde (PR-24).
-    if reportes and changed("sismos.upsert", upsert_key, reportes):
-        try:
-            for r in reportes:
-                eid = str(r.get("codigo", "")) or str(r.get("fecha_local", ""))
-                published = None
-                if r.get("fecha_local"):
-                    try:
-                        published = datetime.fromisoformat(r["fecha_local"])
-                    except Exception:
-                        pass
-                upsert_event(
-                    db, source="sismos", external_id=eid,
-                    title=f"Sismo {r.get('magnitud','?')} - {r.get('referencia','')}",
-                    description=f"{r.get('magnitud','')} {r.get('tipomagnitud','')} - Prof: {r.get('profundidad','')}km",
-                    event_type="sismo",
-                    severity="critico" if (r.get("magnitud", 0) or 0) >= 7 else "alto" if (r.get("magnitud", 0) or 0) >= 5 else "moderate" if (r.get("magnitud", 0) or 0) >= 4 else "bajo",
-                    lat=r.get("latitud"), lng=r.get("longitud"),
-                    location_text=r.get("referencia"),
-                    published_at=published,
-                    data=r,
-                )
-            db.commit()
-            mark_done("sismos.upsert", upsert_key, reportes)
-        except Exception:
-            logger.warning("No se pudo persistir sismos; se sirven los datos de la fuente", exc_info=True)
-            db.rollback()
 
     if not reportes:
         try:
