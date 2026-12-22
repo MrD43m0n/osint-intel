@@ -6,18 +6,18 @@ from app.core.database import Base
 class Event(Base):
     __tablename__ = "events"
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True)
 
     title = Column(String, index=True)
-    type = Column(String, index=True)
+    type = Column(String)
     summary = Column(Text)
 
-    location = Column(String, index=True, nullable=True)
+    location = Column(String, nullable=True)
     region = Column(String, index=True, nullable=True)
     district = Column(String, index=True, nullable=True)
 
     risk_score = Column(Float, default=0.0, index=True)
-    risk_level = Column(String, default="bajo", index=True)
+    risk_level = Column(String, default="bajo")
 
     mentions_count = Column(Integer, default=1)
 

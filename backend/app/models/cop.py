@@ -8,13 +8,13 @@ from app.core.database import Base
 class Incident(Base):
     __tablename__ = "cop_incidents"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     external_id = Column(String, nullable=True, index=True)
 
-    incident_type = Column(String, index=True)
+    incident_type = Column(String)
     title = Column(String)
     description = Column(Text)
-    status = Column(String, default="nuevo", index=True)
+    status = Column(String, default="nuevo")
 
     severity = Column(String, default="informativo", index=True)
     confidence = Column(Float, default=0.0)

@@ -1767,3 +1767,12 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - `services/websocket_manager.py`: relay por Redis pub/sub. El worker publica (`WS_RELAY_PUBLISH`) y la API suscrita difunde a sus clientes (`WS_RELAY_SUBSCRIBE`). Sin estas banderas el comportamiento es el mismo.
 - Tests: `tests/services/test_worker_relay.py` (4). Suite backend 390 passed, 19 skipped; ruff limpio.
 - Aplicado el diff de `docker-compose.yml` (servicio `worker` y dos variables en `backend`), con OK del usuario. Verificado en contenedores: el worker une sus tres grupos de Kafka y el scheduler queda desactivado; el relay funciona en ambos sentidos: un evento publicado desde el worker llega a un WebSocket conectado a la API. Pendiente: el worker hereda el HEALTHCHECK de la imagen (consulta `:8000`), así que aparece `unhealthy`.
+
+## 85. Lote 9: PR-47, índices redundantes
+
+- Verificado en `osint_db` (solo lectura): 4 índices `ix_*_id` duplican la clave primaria y 6 índices de una columna quedan cubiertos por un índice compuesto o por la restricción única `uq_external_source_id`.
+- `migrations/versions/b3e9d4a7c210_drop_redundant_indexes.py` (nueva, tras `fd8e2c1a4b5f`): elimina los 10 índices; `downgrade` los recrea.
+- Modelos: se quita `index=True` en las 10 columnas (`cop.py`, `event.py`, `user.py`, `raw_item.py`, `external_event.py`).
+- Verificado en `osint_db_test` (reiniciado solo en esa base): `upgrade head`, `alembic check` sin diferencias, `downgrade -1`, `upgrade head` de nuevo. Suite backend 390 passed, 19 skipped; ruff limpio.
+- **No aplicado en `osint_db`.** Esa base no tiene `alembic_version` (PR-37): antes hay que hacer el `stamp head` con respaldo. Sin ese paso, `upgrade head` intentaría recrear tablas existentes.
+- Quedan fuera de este cambio: los índices de PK de las tablas `c2_*` (no existen en `osint_db`; hay que revisarlos cuando se creen) y el resto de PR-47 (Google Fonts y `recharts` sin uso, que son cambios de frontend).

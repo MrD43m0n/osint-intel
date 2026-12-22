@@ -6,7 +6,7 @@ from app.core.database import Base
 class RawItem(Base):
     __tablename__ = "raw_items"
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True)
     title = Column(String)
     content = Column(Text)
     url = Column(String)

@@ -8,7 +8,7 @@ class ExternalEvent(Base):
     __tablename__ = "external_events"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    source = Column(String(50), nullable=False, index=True)
+    source = Column(String(50), nullable=False)
     external_id = Column(String(255), nullable=False, index=True)
     event_type = Column(String(100), index=True)
     title = Column(String(500))
