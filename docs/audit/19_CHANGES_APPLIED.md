@@ -1802,3 +1802,11 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - Se elimina la dependencia `recharts` de `frontend/package.json` y del lockfile. Ningún archivo de `src` la importaba.
 - Verificado: tsc OK; vitest 473/473; build OK; eslint 0 errores (13 avisos previos).
 - Pendiente de decisión: la fuente Inter de Google Fonts en `index.html`. Quitarla cambia la tipografía de toda la app.
+
+## 90. Lote 8: PR-37, stamp de Alembic en osint_db
+
+- Respaldo previo: `osint-intel-backups/osint_db_pre_PR37_20261222_154826.dump` (fuera del repositorio; formato custom, 747 KB).
+- Restauración de prueba en una base temporal (`osint_restore_check`, eliminada después): 32 tablas y conteos iguales en `users`, `events`, `cop_incidents`, `raw_items` y `external_events`.
+- `alembic stamp fd8e2c1a4b5f` en `osint_db`. Se usa la revisión anterior a PR-47, no `head`: con `head` la base quedaría marcada como si tuviera la migración de índices, que todavía no está aplicada.
+- Comparación modelos vs base (solo lectura): 10 diferencias, todas `remove_index`, es decir, exactamente los índices que elimina `b3e9d4a7c210`. El resto coincide.
+- Pendiente: `alembic upgrade head` en `osint_db` (PR-47), con OK aparte.
