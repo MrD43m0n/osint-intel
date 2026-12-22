@@ -9,8 +9,20 @@ from app.services import militares_service
 
 
 @pytest.fixture(autouse=True)
-def _clear_cache():
+def _marcas_en_memoria(monkeypatch):
+    """Las marcas de cambio viven también en Redis (24 h). En CI Redis responde y una marca de otro
+    test contaminaría este; aquí se aíslan con un diccionario propio por test."""
     sc._clear()
+    marcas = {}
+
+    def changed(namespace, key_parts, value):
+        return marcas.get((namespace, str(key_parts))) != str(value)
+
+    def mark_done(namespace, key_parts, value):
+        marcas[(namespace, str(key_parts))] = str(value)
+
+    monkeypatch.setattr(ep, "changed", changed)
+    monkeypatch.setattr(ep, "mark_done", mark_done)
     yield
     sc._clear()
 
