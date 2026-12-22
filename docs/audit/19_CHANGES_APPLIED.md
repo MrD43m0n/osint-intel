@@ -1730,3 +1730,11 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - Verificado: `nginx -t` con nginx 1.27-alpine OK. Instancia temporal en `osint-intel_osint_network`: `/api/health/live` 200; handshake de `/ws` y `/c2/ws` llega al backend (403 con token inválido); 0 líneas con `token=` en el log de nginx.
 - No verificado: conexión WebSocket real con sesión válida a través del frontend de producción.
 - Pendiente del Lote 8: PR-53 (decisión TLS), PR-06 (decisión Kafka SASL y `docker-compose.prod.yml`), PR-59, PR-21, PR-60, PR-11, PR-38, PR-37.
+
+## 81. Lote 9 (en curso): PR-62, PR-64, PR-70
+
+- PR-62 (`core/kafka_consumer.py`, `services/streaming/{nlp,event,risk}_consumer.py`): el deserializador devuelve `InvalidMessage` en lugar de lanzar; los tres bucles descartan el mensaje con un log de error y siguen. Antes, un JSON inválido provocaba reconexión en el mismo offset sin fin. Tests: `tests/core/test_kafka_invalid_message.py` (6).
+- PR-64 (`routes/health.py`): el cliente de Redis y el `KafkaAdminClient` se reutilizan entre llamadas a `/health`; se recrean solo tras un fallo. Tests: `tests/routes/test_health_clients.py` (4). No se cambió la cubeta del rate limit de `/health`.
+- PR-70 (`core/auth.py`, `core/rate_limiter.py`): `get_current_user` pasa a `def` (FastAPI la ejecuta en el pool de hilos) y la consulta a Redis del middleware corre con `run_in_threadpool`.
+- Verificado: suite backend completa 375 passed, 19 skipped (antes de este lote, 362 passed, 19 skipped, más los 13 tests nuevos); `ruff check app/` limpio.
+- Pendiente de Lote 9: PR-63 (los GET persisten en BD) requiere decidir si la persistencia pasa a la ingesta programada; PR-33 (paginación) requiere cambio coordinado con el frontend; el resto del lote sigue en `22_PRODUCTION_READINESS.md`.

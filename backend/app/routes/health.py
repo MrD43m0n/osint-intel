@@ -1,4 +1,5 @@
 import logging
+import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from time import time
 
@@ -23,34 +24,71 @@ def _check_db() -> dict:
         return {"status": "error", "detail": str(e)}
 
 
+# Clientes reutilizados entre llamadas a /health (PR-64): crear un cliente por petición costaba
+# ~340 ms y abría conexiones nuevas en cada chequeo. Se recrean solo si fallan.
+_redis_client = None
+_redis_lock = threading.Lock()
+_kafka_admin = None
+_kafka_lock = threading.Lock()
+
+
+def _get_redis():
+    global _redis_client
+    with _redis_lock:
+        if _redis_client is None:
+            import redis as redis_module
+            _redis_client = redis_module.from_url(settings.REDIS_URL, socket_connect_timeout=2, socket_timeout=2)
+        return _redis_client
+
+
+def _reset_redis() -> None:
+    global _redis_client
+    with _redis_lock:
+        _redis_client = None
+
+
 def _check_redis() -> dict:
     try:
-        import redis as redis_module
-        r = redis_module.from_url(settings.REDIS_URL, socket_connect_timeout=2, socket_timeout=2)
-        r.ping()
-        r.close()
+        _get_redis().ping()
         return {"status": "ok"}
     except Exception as e:
+        _reset_redis()
         logger.warning("Health check Redis failed: %s", e)
         return {"status": "error", "detail": str(e)}
 
 
+def _reset_kafka() -> None:
+    global _kafka_admin
+    with _kafka_lock:
+        admin, _kafka_admin = _kafka_admin, None
+    if admin is not None:
+        try:
+            admin.close()
+        except Exception:
+            pass
+
+
 def _check_kafka() -> dict:
+    global _kafka_admin
     try:
         from kafka import KafkaAdminClient
         from kafka.errors import NoBrokersAvailable
-        admin = KafkaAdminClient(
-            bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
-            client_id="health_check",
-            request_timeout_ms=2000,
-            api_version_auto_timeout_ms=2000,
-        )
+        with _kafka_lock:
+            if _kafka_admin is None:
+                _kafka_admin = KafkaAdminClient(
+                    bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
+                    client_id="health_check",
+                    request_timeout_ms=2000,
+                    api_version_auto_timeout_ms=2000,
+                )
+            admin = _kafka_admin
         cluster = admin.describe_cluster()
-        admin.close()
         return {"status": "ok", "brokers": len(cluster.get("brokers", []))}
     except NoBrokersAvailable:
+        _reset_kafka()
         return {"status": "error", "detail": "No brokers available"}
     except Exception as e:
+        _reset_kafka()
         logger.warning("Health check Kafka failed: %s", e)
         return {"status": "error", "detail": str(e)}
 

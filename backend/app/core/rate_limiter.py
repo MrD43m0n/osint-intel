@@ -6,6 +6,7 @@ from typing import Optional
 import redis
 from fastapi import Request, HTTPException
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 
@@ -259,7 +260,8 @@ async def rate_limit_middleware(request: Request, call_next):
         max_req, window = AUTHENTICATED_LIMITS[limit]
     key = f"mw:{limit}:{subject}"
 
-    if not rate_limiter.check(key, max_req, window):
+    # Redis es síncrono: se ejecuta en el pool de hilos para no bloquear el loop (PR-70).
+    if not await run_in_threadpool(rate_limiter.check, key, max_req, window):
         return JSONResponse(
             status_code=429,
             content={"detail": "Demasiadas solicitudes. Intente nuevamente más tarde."},

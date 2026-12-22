@@ -3,7 +3,7 @@ import time
 from app.services.nlp_service import analyze
 from app.services.classifier_trainer import classify
 from app.core.kafka_producer import produce
-from app.core.kafka_consumer import close_consumer, get_consumer
+from app.core.kafka_consumer import close_consumer, get_consumer, is_invalid_message
 from app.core.kafka_config import CONSUMER_GROUPS, TOPICS
 from app.core.metrics import metrics
 from app.core.tracing import (
@@ -28,6 +28,9 @@ def run_nlp_consumer():
 
         try:
             for message in consumer:
+                if is_invalid_message(message.value):
+                    logger.error("Mensaje Kafka no válido descartado (offset=%s): %s", message.offset, message.value.error)
+                    continue
                 try:
                     raw_item = message.value
                 except Exception as inner_e:

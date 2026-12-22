@@ -89,7 +89,9 @@ def decode_token(token: str) -> dict:
             detail="Token inválido o expirado",
         )
 
-async def get_current_user(
+# Síncrona a propósito (PR-70): usa la sesión de SQLAlchemy; FastAPI la ejecuta en el pool de
+# hilos y no bloquea el loop de eventos.
+def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
     x_api_key: Optional[str] = Header(None),
     db: Session = Depends(get_db),

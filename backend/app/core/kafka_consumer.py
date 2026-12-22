@@ -7,9 +7,25 @@ from app.core.kafka_config import KAFKA_BOOTSTRAP_SERVERS, CONSUMER_GROUP
 logger = logging.getLogger(__name__)
 
 
+class InvalidMessage:
+    """Marcador de un mensaje que no es JSON válido. Se devuelve en lugar de lanzar: si el
+    deserializador lanzara, el consumidor reconectaría en el mismo offset y reprocesaría el
+    mensaje sin fin (PR-62)."""
+
+    def __init__(self, error: str):
+        self.error = error
+
+
+def is_invalid_message(value) -> bool:
+    return isinstance(value, InvalidMessage)
+
+
 class JSONDeserializer:
     def __call__(self, bytes_obj):
-        return json.loads(bytes_obj.decode("utf-8"))
+        try:
+            return json.loads(bytes_obj.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as e:
+            return InvalidMessage(str(e))
 
 
 def close_consumer(consumer: KafkaConsumer | None) -> None:

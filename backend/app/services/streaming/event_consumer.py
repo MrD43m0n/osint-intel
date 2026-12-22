@@ -3,7 +3,7 @@ import logging
 from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
 from app.core.kafka_producer import produce
-from app.core.kafka_consumer import close_consumer, get_consumer
+from app.core.kafka_consumer import close_consumer, get_consumer, is_invalid_message
 from app.core.kafka_config import CONSUMER_GROUPS, TOPICS
 from app.core.redis_cache import cache
 from app.core.metrics import metrics
@@ -30,6 +30,9 @@ def run_event_consumer():
 
         try:
             for message in consumer:
+                if is_invalid_message(message.value):
+                    logger.error("Mensaje Kafka no válido descartado (offset=%s): %s", message.offset, message.value.error)
+                    continue
                 nlp_data = message.value
 
                 db: Session = SessionLocal()
