@@ -81,8 +81,10 @@ async def lifespan(app: FastAPI):
         from apscheduler.schedulers.background import BackgroundScheduler
         from app.services.ingestion_service import ingest_real_to_kafka
 
-        if settings.INGESTION_ENABLED:
+        if settings.INGESTION_ENABLED or settings.RETENTION_ENABLED:
             scheduler = BackgroundScheduler()
+
+        if settings.INGESTION_ENABLED:
             scheduler.add_job(
                 ingest_real_to_kafka,
                 "interval",
@@ -90,10 +92,24 @@ async def lifespan(app: FastAPI):
                 id="real_ingestion",
                 replace_existing=True,
             )
-            scheduler.start()
             logger.info("Auto-ingestion scheduled every %s minutes", settings.INGESTION_INTERVAL_MINUTES)
         else:
             logger.info("Auto-ingestion disabled via INGESTION_ENABLED=False")
+
+        if settings.RETENTION_ENABLED:
+            from app.services.retention_service import run_retention
+
+            scheduler.add_job(
+                run_retention,
+                "interval",
+                hours=settings.RETENTION_INTERVAL_HOURS,
+                id="data_retention",
+                replace_existing=True,
+            )
+            logger.info("Data retention scheduled every %s hours", settings.RETENTION_INTERVAL_HOURS)
+
+        if scheduler:
+            scheduler.start()
     except Exception as e:
         logger.warning("Scheduler not started: %s", e)
 

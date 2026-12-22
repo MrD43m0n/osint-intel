@@ -1742,3 +1742,10 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - PR-69 (`routes/bomberos.py`): `/bomberos/incidents/{id}` inexistente responde 404 (antes 200 con `error`). El frontend solo usa el listado. Test: `tests/routes/test_bomberos_incident.py`.
 - Pendiente de PR-69: `RATE_LIMIT_ENABLED` no tiene efecto; requiere decidir si se hace efectivo (y se prohíbe en producción) o se elimina.
 - PR-69 (frontend): eliminados `services/datacrim.service.ts` y su test; no tenían usos y llamaban a `/datacrim/stats`, que no existe. Verificado: tsc OK; vitest 472/472; eslint 0 errores (13 advertencias preexistentes).
+
+## 82. Lote 9 (segunda aprobación): PR-69, PR-36, PR-43
+
+- PR-69 (`core/rate_limiter.py`, `core/config.py`): `RATE_LIMIT_ENABLED` ahora tiene efecto en el middleware y `validate_production()` rechaza `false`. `tests/conftest.py` fija `false`: los tests de cupo (`test_rate_limit_subject.py`) lo activan con fixture y el de configuración de producción lo fija en `True`.
+- PR-36 (`services/ingestion_service.py`): verificado a mano: solo `rpp.pe/rss` devuelve XML; `elcomercio`/`gestion` redirigen a HTML y los otros dan 404 o 403. Se dejan solo los que funcionan (11 de 12 rotos, no 10 como decía el informe).
+- PR-43 (`services/retention_service.py`, `core/config.py`, `main.py`): purga por lotes de `audit_logs` (365 días) y `raw_items` (90 días). Desactivada por defecto (`RETENTION_ENABLED=false`); job en el scheduler cada `RETENTION_INTERVAL_HOURS`. Tests: `tests/services/test_retention.py` (3). Pendiente de decisión legal (PW-S02) antes de activarla en producción.
+- Pendiente de Lote 9: PR-63 (persistencia en GET de seis rutas: bomberos, cnat, militares, noticias, sismos, sutran) y PR-32 (worker separado, con cambio de `docker-compose.yml` que requiere OK).

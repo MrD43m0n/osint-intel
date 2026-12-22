@@ -1,12 +1,19 @@
 """PR-54: cupo por usuario autenticado y sondas de salud fuera del limitador."""
 from unittest.mock import patch
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.core import rate_limiter as rl
 from app.core.auth import create_access_token
 from app.models.user import User
+
+
+@pytest.fixture(autouse=True)
+def _limiter_on(monkeypatch):
+    # tests/conftest.py fija RATE_LIMIT_ENABLED=false; estos tests necesitan el limitador activo.
+    monkeypatch.setattr(rl.settings, "RATE_LIMIT_ENABLED", True)
 
 
 def _token(user_id, token_type="access"):

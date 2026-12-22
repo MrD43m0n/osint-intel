@@ -54,6 +54,12 @@ class Settings(BaseSettings):
 
     RATE_LIMIT_ENABLED: bool = True
 
+    # Retención de datos personales (PR-43). Desactivada por defecto: no borra nada hasta activarla.
+    RETENTION_ENABLED: bool = False
+    RETENTION_INTERVAL_HOURS: int = 24
+    AUDIT_LOG_RETENTION_DAYS: int = 365
+    RAW_ITEMS_RETENTION_DAYS: int = 90
+
     BACKUP_DIR: str = "/backups/postgres"
     BACKUP_RETENTION_DAYS: int = 30
     METRICS_RETENTION_REQUESTS: int = 1000
@@ -126,6 +132,9 @@ class Settings(BaseSettings):
         from urllib.parse import urlparse as _urlparse
         if not _urlparse(self.REDIS_URL or "").password:
             errors.append("REDIS_URL no tiene contraseña: Redis debe exigir autenticación en producción.")
+
+        if not self.RATE_LIMIT_ENABLED:
+            errors.append("RATE_LIMIT_ENABLED=false no está permitido en producción (PR-69).")
 
         if self.JWT_EXPIRATION_HOURS > 24:
             errors.append("JWT_EXPIRATION_HOURS no puede superar 24 en producción (sin revocación de tokens).")

@@ -14,6 +14,7 @@ BASE = dict(
     ADMIN_PASSWORD="Xq9!vlong-unique-7731",
     DATABASE_URL="postgresql+psycopg2://app:Xq9!vlong-unique-7731@db:5432/osint",
     REDIS_URL="redis://:Xq9-redis-unique-7731@redis:6379/0",
+    RATE_LIMIT_ENABLED=True,  # explícito: tests/conftest.py fija false en el entorno
 )
 
 
@@ -87,3 +88,13 @@ def test_redis_url_without_password_is_rejected():
 def test_long_jwt_expiration_is_rejected():
     with pytest.raises(RuntimeError, match="JWT_EXPIRATION_HOURS"):
         _settings(JWT_EXPIRATION_HOURS=8760).validate_production()
+
+
+def test_rate_limit_cannot_be_disabled_in_production():
+    # PR-69: RATE_LIMIT_ENABLED=false no es válido en producción.
+    with pytest.raises(RuntimeError, match="RATE_LIMIT_ENABLED"):
+        _settings(RATE_LIMIT_ENABLED=False).validate_production()
+
+
+def test_rate_limit_enabled_is_accepted_in_production():
+    _settings(RATE_LIMIT_ENABLED=True).validate_production()

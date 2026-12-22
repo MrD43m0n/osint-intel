@@ -48,19 +48,10 @@ CONTENTS = [
 SOURCES = ["RPP_Noticias", "La_Republica", "El_Comercio", "Andina", "Peru21", "Gestion", "Exitosa"]
 
 # Fuentes reales Perú
+# Feeds verificados (PR-36, 2026-12-22). Los demás devuelven 404, 403 o una página HTML en lugar de
+# XML; se quitan hasta que la fuente publique un feed válido. Revisar antes de volver a añadir uno.
 RSS_FEEDS_PERU = [
     "https://rpp.pe/rss",
-    "https://larepublica.pe/rss",
-    "https://elcomercio.pe/rss",
-    "https://andina.pe/rss",
-    "https://peru21.pe/rss",
-    "https://gestion.pe/rss",
-    "https://exitosanoticias.pe/rss",
-    "https://diariocorreo.pe/rss",
-    "https://ojo.pe/rss",
-    "https://panamericana.pe/rss",
-    "https://tvperu.gob.pe/rss",
-    "https://latina.pe/rss",
 ]
 
 KEYWORDS_PERU = [

@@ -235,7 +235,7 @@ def _rate_subject(request: Request) -> tuple[str, bool]:
 async def rate_limit_middleware(request: Request, call_next):
     path = request.url.path
 
-    if path.startswith("/metrics") or path in UNLIMITED_PATHS:
+    if not settings.RATE_LIMIT_ENABLED or path.startswith("/metrics") or path in UNLIMITED_PATHS:
         # Prometheus y sondas de salud: sin rate limiting.
         return await call_next(request)
 
