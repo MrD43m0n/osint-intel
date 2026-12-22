@@ -1,5 +1,5 @@
 from datetime import datetime
-from fastapi import APIRouter, Query, Depends
+from fastapi import APIRouter, Query, Depends, HTTPException
 from typing import Optional
 from sqlalchemy.orm import Session
 from app.core.database import get_db
@@ -105,9 +105,8 @@ def list_incidents(
     description="""Busca un incidente puntual por su número de parte entre los incidentes
 obtenidos en vivo del CGBVP y, de encontrarlo, le agrega el resumen de vehículos asignados
 (`bomberos_service.fetch_vehicle_summary`). Si el scraping en vivo falla o no incluye ese
-incidente, intenta recuperarlo desde el evento ya almacenado en base de datos. No lanza
-`HTTPException`: si no se encuentra en ninguna fuente, devuelve `{"error": "Incident not
-found"}` con código 200. No requiere autenticación.""",
+incidente, intenta recuperarlo desde el evento ya almacenado en base de datos. Si no se
+encuentra en ninguna fuente, responde 404 (PR-69; antes devolvía 200 con `error`).""",
 )
 def get_incident_detail(num_parte: str, db: Session = Depends(get_db)):
     try:
@@ -120,7 +119,7 @@ def get_incident_detail(num_parte: str, db: Session = Depends(get_db)):
         ev = get_by_external_id(db, "bomberos", num_parte)
         if ev and ev.data:
             return dict(ev.data)
-        return {"error": "Incident not found"}
+        raise HTTPException(status_code=404, detail="Incident not found")
     vehicles = bomberos_service.fetch_vehicle_summary(num_parte)
     incident["vehiculos"] = vehicles
     return incident

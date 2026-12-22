@@ -1738,3 +1738,6 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - PR-70 (`core/auth.py`, `core/rate_limiter.py`): `get_current_user` pasa a `def` (FastAPI la ejecuta en el pool de hilos) y la consulta a Redis del middleware corre con `run_in_threadpool`.
 - Verificado: suite backend completa 375 passed, 19 skipped (antes de este lote, 362 passed, 19 skipped, más los 13 tests nuevos); `ruff check app/` limpio.
 - Pendiente de Lote 9: PR-63 (los GET persisten en BD) requiere decidir si la persistencia pasa a la ingesta programada; PR-33 (paginación) requiere cambio coordinado con el frontend; el resto del lote sigue en `22_PRODUCTION_READINESS.md`.
+- PR-41 (`backend/.env.example`): todas las variables de `config.py` documentadas; las opcionales como líneas comentadas con su valor por defecto (no cambian el arranque). `REDIS_URL` ahora muestra el formato con contraseña; el job de integración no se ve afectado porque compose sobrescribe `REDIS_URL`.
+- PR-69 (`routes/bomberos.py`): `/bomberos/incidents/{id}` inexistente responde 404 (antes 200 con `error`). El frontend solo usa el listado. Test: `tests/routes/test_bomberos_incident.py`.
+- Pendiente de PR-69: `RATE_LIMIT_ENABLED` no tiene efecto; requiere decidir si se hace efectivo (y se prohíbe en producción) o se elimina.
