@@ -32,9 +32,7 @@ jobs:
         continue-on-error: true
         run: mypy app/ --ignore-missing-imports --no-strict-optional --explicit-package-bases
       - name: pip-audit (dependency vulnerability scan)
-        # TODO(RSK-010): non-blocking for now because this is the first time it actually
-        # runs in CI and there are pre-existing known vulnerabilities (python-jose, ecdsa)
-        # to triage first. Flip continue-on-error to false once those are resolved/accepted.
+        # No bloqueante: CVE-2026-137940 en Pillow 13.0.0, sin versión corregida publicada (2026-12-22). Volver a bloqueante cuando exista la corrección.
         continue-on-error: true
         run: |
           pip install pip-audit
@@ -91,22 +89,10 @@ jobs:
           flags: backend
           fail_ci_if_error: false
 
-  # ── Migration Testing (RSK-006 mitigación parcial, docs/audit/17_RISK_REGISTER.md) ──
-  # Verifica `alembic upgrade head` (y el ciclo downgrade/upgrade para detectar
-  # migraciones no reversibles) contra una base de datos Postgres+pgvector
-  # efímera, igual a la del job backend-test.
-  #
-  # HALLAZGO CONOCIDO (ver docs/audit/19_CHANGES_APPLIED.md): la migración
-  # 71175197a3d9_initial_schema.py NO crea ninguna tabla base (solo contiene
-  # alter_column/drop_index/create_index) — asume que las tablas ya existen
-  # porque el esquema real se crea en producción vía
-  # `Base.metadata.create_all()` en el lifespan de `app/main.py`, no vía
-  # Alembic. Por eso este job usa `continue-on-error` en el paso de
-  # migración: se espera que falle sobre una DB vacía hasta que se regenere
-  # una migración baseline real (fuera de alcance de esta tarea, no se generó
-  # ninguna migración nueva). El job queda en CI para que la brecha sea
-  # visible y para detectar automáticamente regresiones en CUALQUIER
-  # migración nueva que se agregue de aquí en adelante.
+  # ── Migration Testing (RSK-006, docs/audit/17_RISK_REGISTER.md) ──
+  # Verifica `alembic upgrade head` y el ciclo downgrade/upgrade (migraciones no
+  # reversibles) contra un Postgres+pgvector efímero. Bloqueante desde PR-39: la
+  # baseline ya crea el esquema completo sobre una base vacía.
   backend-migration-test:
     name: Backend - Alembic Migration Test
     runs-on: ubuntu-latest
@@ -140,19 +126,13 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Alembic upgrade head
-        id: migration_upgrade
-        continue-on-error: true
         run: alembic upgrade head
+      - name: Alembic check (modelos y migraciones sin deriva)
+        run: alembic check
       - name: Alembic downgrade base + upgrade head (reversibilidad)
-        if: steps.migration_upgrade.outcome == 'success'
-        continue-on-error: true
         run: |
           alembic downgrade base
           alembic upgrade head
-      - name: Anotar hallazgo conocido si la migración falló
-        if: steps.migration_upgrade.outcome == 'failure'
-        run: |
-          echo "::warning::alembic upgrade head falló sobre una base de datos vacía. Hallazgo conocido: la migración 71175197a3d9_initial_schema.py no crea tablas base, asume que ya existen (ver docs/audit/19_CHANGES_APPLIED.md y RSK-006 en 17_RISK_REGISTER.md). No bloquea el pipeline (continue-on-error)."
 
   # ── Frontend Quality ──
   frontend-lint:
@@ -174,9 +154,7 @@ jobs:
       - run: npm run test
       - run: npm run build
       - name: npm audit (dependency vulnerability scan)
-        # TODO(RSK-010): non-blocking for now, same reasoning as the backend pip-audit step
-        # (first real run in CI, pre-existing known vulnerabilities need triage first).
-        continue-on-error: true
+        # Bloqueante (PR-39): 0 vulnerabilidades altas/críticas (2026-12-21, 1 moderada).
         run: npm audit --audit-level=high
 
   # ── Frontend E2E Smoke (PW-T02, docs/audit/20_PENDING_WORK.md — bootstrap inicial) ──
@@ -251,7 +229,8 @@ jobs:
   cd-publish-images:
     name: CD - Publish Images to GHCR
     runs-on: ubuntu-latest
-    needs: [backend-test, frontend-lint]
+    # No publicar imágenes de un commit cuyo E2E, migraciones o integración fallaron (PR-39).
+    needs: [backend-test, backend-migration-test, frontend-lint, frontend-e2e, integration-test]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     permissions:
       contents: read
