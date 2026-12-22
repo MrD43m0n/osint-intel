@@ -4,6 +4,7 @@ from app.core.database import get_db
 from app.core.auth import get_current_user
 from app.services import militares_service
 from app.services.external_event_service import get_events
+from app.core.pagination import limit_query, paginate, skip_query
 
 router = APIRouter(prefix="/militares", tags=["Noticias Militares"], dependencies=[Depends(get_current_user)])
 
@@ -25,6 +26,8 @@ def get_noticias_militares(
     desde: str | None = Query(None, description="YYYY-MM-DD"),
     hasta: str | None = Query(None, description="YYYY-MM-DD"),
     busqueda: str | None = Query(None, description="Texto de búsqueda libre sobre las noticias"),
+    limit: int | None = limit_query(),
+    skip: int = skip_query(),
     db: Session = Depends(get_db),
 ):
     try:
@@ -50,7 +53,7 @@ def get_noticias_militares(
             if not rama or (e.data or {}).get("rama_principal") == rama
         ]
 
-    return {"noticias": noticias}
+    return {"noticias": paginate(noticias, limit, skip)}
 
 
 @router.get(

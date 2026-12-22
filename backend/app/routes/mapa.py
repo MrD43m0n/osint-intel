@@ -3,6 +3,7 @@ from fastapi import Depends
 from fastapi import APIRouter, Query
 import logging
 from app.services import bomberos_service, sismos_service, cnat_service, sutran_service
+from app.core.pagination import limit_query, paginate, skip_query
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
@@ -61,6 +62,8 @@ def get_marcadores(
     region: str = Query(None, description="Filtrar por región/departamento (coincidencia de subcadena, case-insensitive, sobre título/subtítulo/etiqueta/referencia del marcador)"),
     fecha_desde: str = Query(None, description="Fecha mínima en formato ISO (inclusive)"),
     fecha_hasta: str = Query(None, description="Fecha máxima en formato ISO (inclusive, hasta el final del día)"),
+    limit: int | None = limit_query(),
+    skip: int = skip_query(),
 ):
     def fetch_bomberos():
         try:
@@ -213,7 +216,7 @@ def get_marcadores(
         filtrados.append(m)
 
     return {
-        "marcadores": filtrados,
+        "marcadores": paginate(filtrados, limit, skip),
         "total": len(filtrados),
         "conteo": {
             "bomberos": sum(1 for m in filtrados if m["tipo"] == "bomberos"),

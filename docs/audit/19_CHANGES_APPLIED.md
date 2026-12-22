@@ -1776,3 +1776,11 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - Verificado en `osint_db_test` (reiniciado solo en esa base): `upgrade head`, `alembic check` sin diferencias, `downgrade -1`, `upgrade head` de nuevo. Suite backend 390 passed, 19 skipped; ruff limpio.
 - **No aplicado en `osint_db`.** Esa base no tiene `alembic_version` (PR-37): antes hay que hacer el `stamp head` con respaldo. Sin ese paso, `upgrade head` intentaría recrear tablas existentes.
 - Quedan fuera de este cambio: los índices de PK de las tablas `c2_*` (no existen en `osint_db`; hay que revisarlos cuando se creen) y el resto de PR-47 (Google Fonts y `recharts` sin uso, que son cambios de frontend).
+
+## 86. Lote 9: PR-33, paginación opcional (backend)
+
+- `core/pagination.py` (nuevo): `limit` (1–5000) y `skip` opcionales, y el helper `paginate`.
+- `/militares/`, `/sismos/reportes` y `/mapa/marcadores` aceptan `limit` y `skip`. Sin `limit` la respuesta es la de siempre. En el mapa, `total` y `conteo` siguen calculados sobre todo el resultado filtrado; solo se recorta la lista `marcadores`.
+- Limitación: el recorte es después de consultar las fuentes. Reduce el tamaño de la respuesta, no el trabajo de las fuentes externas.
+- Pendiente (coordinado con frontend): que las pantallas usen `limit`/`skip`.
+- Tests: `tests/routes/test_pagination.py` (9). Suite backend 399 passed, 19 skipped, con Redis temporal sin contraseña igual que CI; ruff limpio.

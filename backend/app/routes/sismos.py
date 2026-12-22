@@ -6,6 +6,7 @@ from app.core.database import get_db
 from app.core.auth import get_current_user
 from app.services import sismos_service
 from app.services.external_event_service import get_events
+from app.core.pagination import limit_query, paginate, skip_query
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/sismos", tags=["Sismos"], dependencies=[Depends(get_current_user)])
@@ -26,6 +27,8 @@ def get_reportes(
     year: int = Query(0, ge=0, le=2100, description="Año a consultar (0 = sin filtrar por año)"),
     fecha_desde: str = Query("", description="YYYY-MM-DD"),
     fecha_hasta: str = Query("", description="YYYY-MM-DD"),
+    limit: int | None = limit_query(),
+    skip: int = skip_query(),
     db: Session = Depends(get_db),
 ):
     try:
@@ -47,7 +50,7 @@ def get_reportes(
             for e in stored
         ]
 
-    return {"reportes": reportes}
+    return {"reportes": paginate(reportes, limit, skip)}
 
 
 @router.get(
