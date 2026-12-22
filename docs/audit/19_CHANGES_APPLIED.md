@@ -1823,3 +1823,11 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - Desarrollo: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d`. Lo usan `run.sh` (infraestructura) y el README (paso 2).
 - Validado: `config -q` de la base y de base+dev; sintaxis de `run.sh`.
 - Sin reiniciar contenedores. El frontend en marcha es la imagen de producción; el backend sigue con la configuración de desarrollo hasta recrearlo.
+
+## 93. Backend y worker en modo produccion (sin override)
+
+- `docker compose -f docker-compose.yml up -d --build backend worker`. Backend: imagen de produccion, sin --reload ni codigo montado, `/health/ready` 200, sin errores en el log.
+- Compose recreo db, redis y kafka porque sus puertos cambian entre base y dev. Kafka se reinicio a las 22:09:15; el worker tuvo un rebalanceo breve y despues sus tres grupos quedaron Stable con 1 miembro cada uno.
+- Relay verificado contra el backend de produccion: un evento publicado desde el worker llega a un WebSocket conectado a la API.
+- Pendiente: ENV sigue en development (viene de backend/.env), asi que validate_production() no se ejecuta en esta prueba local. El perfil de produccion real (PR-06) debe fijar ENV=production.
+- Worker sigue unhealthy por el healthcheck heredado (pendiente de OK para docker-compose.yml).
