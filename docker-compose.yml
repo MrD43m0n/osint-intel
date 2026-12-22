@@ -114,6 +114,9 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9093
       REDIS_URL: redis://:${REDIS_PASSWORD:?Define REDIS_PASSWORD en .env}@redis:6379/0
       UPLOAD_DIR: /uploads
+      # La API no corre el pipeline ni el scheduler; los corre el servicio worker (PR-32).
+      RUN_BACKGROUND_JOBS: "false"
+      WS_RELAY_SUBSCRIBE: "true"
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8001}:8000"
     volumes:
@@ -126,6 +129,32 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+
+  worker:
+    build: ./backend
+    container_name: osint_worker
+    logging: *default-logging
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${DB_USER:-osint}:${DB_PASSWORD:?Define DB_PASSWORD en .env}@db:5432/${DB_NAME:-osint_db}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9093
+      REDIS_URL: redis://:${REDIS_PASSWORD:?Define REDIS_PASSWORD en .env}@redis:6379/0
+      # Publica los eventos WebSocket en Redis para que la API los difunda (PR-32).
+      WS_RELAY_PUBLISH: "true"
+    networks:
+      - osint_network
 
   frontend:
     build: ./frontend

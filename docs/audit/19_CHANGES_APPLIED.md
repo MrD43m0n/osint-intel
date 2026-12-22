@@ -1758,3 +1758,12 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - Tests: `tests/services/test_external_persistence.py` (5): el GET de militares no escribe; el job persiste; no reescribe datos sin cambios; un error de BD revierte sin propagar; un fallo de fuente no detiene a las demás.
 - Verificado: suite backend 386 passed, 19 skipped; `ruff check app/` limpio.
 - Pendiente de Lote 9: PR-32 (worker separado, requiere OK para `docker-compose.yml`).
+
+## 84. Lote 9 (tercera aprobación): PR-32, worker separado (código; compose pendiente de OK)
+
+- `core/config.py`: `RUN_BACKGROUND_JOBS` (por defecto true: todo en la API, como antes), `WS_RELAY_PUBLISH` y `WS_RELAY_SUBSCRIBE` (por defecto false), `WS_RELAY_CHANNEL`.
+- `services/background_jobs.py` (nuevo): pipeline Kafka y scheduler, código movido desde el lifespan de `main.py` sin cambios de lógica.
+- `app/worker.py` (nuevo): proceso sin HTTP con `python -m app.worker`; se detiene limpiamente con SIGTERM/SIGINT.
+- `services/websocket_manager.py`: relay por Redis pub/sub. El worker publica (`WS_RELAY_PUBLISH`) y la API suscrita difunde a sus clientes (`WS_RELAY_SUBSCRIBE`). Sin estas banderas el comportamiento es el mismo.
+- Tests: `tests/services/test_worker_relay.py` (4). Suite backend 390 passed, 19 skipped; ruff limpio.
+- Aplicado el diff de `docker-compose.yml` (servicio `worker` y dos variables en `backend`), con OK del usuario. Verificado en contenedores: el worker une sus tres grupos de Kafka y el scheduler queda desactivado; el relay funciona en ambos sentidos: un evento publicado desde el worker llega a un WebSocket conectado a la API. Pendiente: el worker hereda el HEALTHCHECK de la imagen (consulta `:8000`), así que aparece `unhealthy`.

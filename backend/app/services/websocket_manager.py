@@ -1,7 +1,14 @@
 import asyncio
+import json
+import logging
+import threading
+import time
 from fastapi import WebSocket
 from typing import List, Optional
-import json
+
+from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 # Intervalo del ping de keepalive. Debe ser menor que el proxy_read_timeout de nginx (60 s por
@@ -57,6 +64,10 @@ class WebSocketManager:
         Antes salía sin enviar si el hilo llamador no tenía loop en ejecución, que es el caso de
         todos los llamadores reales, así que ningún evento llegaba a los clientes (PR-50).
         """
+        if settings.WS_RELAY_PUBLISH:
+            # Worker: no tiene clientes; el evento va a la API por Redis (PR-32).
+            _publish_to_relay(message)
+            return
         if not self._connections:
             return
         try:
@@ -73,3 +84,44 @@ class WebSocketManager:
 
 
 ws_manager = WebSocketManager()
+
+_relay_client = None
+_relay_lock = threading.Lock()
+
+
+def _publish_to_relay(message: dict) -> None:
+    """Publica un evento en el canal de Redis. Nunca lanza: un fallo no debe parar el pipeline."""
+    global _relay_client
+    try:
+        import redis
+        with _relay_lock:
+            if _relay_client is None:
+                _relay_client = redis.from_url(settings.REDIS_URL, socket_connect_timeout=2, socket_timeout=2)
+            client = _relay_client
+        client.publish(settings.WS_RELAY_CHANNEL, json.dumps(message, default=str))
+    except Exception as e:
+        with _relay_lock:
+            _relay_client = None
+        logger.warning("No se pudo publicar evento WebSocket en Redis: %s", e)
+
+
+def start_ws_relay_subscriber() -> threading.Thread:
+    """API: recibe los eventos del worker por Redis y los difunde a sus clientes locales."""
+
+    def run() -> None:
+        import redis
+        while True:
+            try:
+                client = redis.from_url(settings.REDIS_URL, socket_connect_timeout=2)
+                pubsub = client.pubsub(ignore_subscribe_messages=True)
+                pubsub.subscribe(settings.WS_RELAY_CHANNEL)
+                for msg in pubsub.listen():
+                    if msg.get("type") == "message":
+                        ws_manager.broadcast_sync(json.loads(msg["data"]))
+            except Exception as e:
+                logger.warning("Relay WebSocket desconectado, reintentando: %s", e)
+                time.sleep(2)
+
+    thread = threading.Thread(target=run, name="ws-relay", daemon=True)
+    thread.start()
+    return thread

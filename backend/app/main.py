@@ -69,64 +69,18 @@ async def lifespan(app: FastAPI):
         finally:
             db.close()
 
-    try:
-        from app.services.streaming.pipeline import start_pipeline
-        start_pipeline()
-        logger.info("Streaming pipeline started")
-    except Exception as e:
-        logger.warning("Streaming pipeline not started: %s", e)
-
     scheduler = None
-    try:
-        from apscheduler.schedulers.background import BackgroundScheduler
-        from app.services.ingestion_service import ingest_real_to_kafka
-        from app.services.external_persistence import sync_external_sources
-
-        if settings.INGESTION_ENABLED or settings.RETENTION_ENABLED:
-            scheduler = BackgroundScheduler()
-
-        if settings.INGESTION_ENABLED:
-            scheduler.add_job(
-                ingest_real_to_kafka,
-                "interval",
-                minutes=settings.INGESTION_INTERVAL_MINUTES,
-                id="real_ingestion",
-                replace_existing=True,
-            )
-            # Persistencia de fuentes externas fuera de los GET (PR-63).
-            scheduler.add_job(
-                sync_external_sources,
-                "interval",
-                minutes=settings.INGESTION_INTERVAL_MINUTES,
-                id="external_persistence",
-                replace_existing=True,
-            )
-            logger.info("Auto-ingestion scheduled every %s minutes", settings.INGESTION_INTERVAL_MINUTES)
-        else:
-            logger.info("Auto-ingestion disabled via INGESTION_ENABLED=False")
-
-        if settings.RETENTION_ENABLED:
-            from app.services.retention_service import run_retention
-
-            scheduler.add_job(
-                run_retention,
-                "interval",
-                hours=settings.RETENTION_INTERVAL_HOURS,
-                id="data_retention",
-                replace_existing=True,
-            )
-            logger.info("Data retention scheduled every %s hours", settings.RETENTION_INTERVAL_HOURS)
-
-        if scheduler:
-            scheduler.start()
-    except Exception as e:
-        logger.warning("Scheduler not started: %s", e)
+    if settings.RUN_BACKGROUND_JOBS:
+        from app.services.background_jobs import start_background_jobs
+        scheduler = start_background_jobs()
+    if settings.WS_RELAY_SUBSCRIBE:
+        from app.services.websocket_manager import start_ws_relay_subscriber
+        start_ws_relay_subscriber()
 
     yield
 
-    if scheduler:
-        scheduler.shutdown(wait=False)
-        logger.info("Scheduler shut down")
+    from app.services.background_jobs import stop_background_jobs
+    stop_background_jobs(scheduler)
 
     from app.core.kafka_producer import flush_producer
     flush_producer()

@@ -54,6 +54,14 @@ class Settings(BaseSettings):
 
     RATE_LIMIT_ENABLED: bool = True
 
+    # Procesos (PR-32). Por defecto todo corre en la API, como antes. En compose la API no ejecuta
+    # el pipeline ni el scheduler; los corre el servicio worker (app/worker.py).
+    RUN_BACKGROUND_JOBS: bool = True
+    # Eventos WebSocket entre procesos por Redis pub/sub: el worker publica y la API difunde.
+    WS_RELAY_PUBLISH: bool = False
+    WS_RELAY_SUBSCRIBE: bool = False
+    WS_RELAY_CHANNEL: str = "osint:ws-events"
+
     # Retención de datos personales (PR-43). Desactivada por defecto: no borra nada hasta activarla.
     RETENTION_ENABLED: bool = False
     RETENTION_INTERVAL_HOURS: int = 24
