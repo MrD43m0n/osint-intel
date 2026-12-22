@@ -57,8 +57,10 @@ cd osint-intel
 
 ### 2. Iniciar infraestructura Docker
 ```bash
-docker compose up -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 ```
+
+El modo de desarrollo usa `docker-compose.dev.yml` (backend con recarga, frontend con Vite). Sin ese archivo, `docker compose up -d` levanta la configuración de producción.
 
 ### 3. Configurar y ejecutar el backend
 ```bash

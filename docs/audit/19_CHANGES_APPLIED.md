@@ -1816,3 +1816,10 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - Respaldo previo: `osint-intel-backups/osint_db_pre_PR47_20261222_161315.dump` (fuera del repositorio), verificado con pg_restore -l.
 - `alembic upgrade head` en osint_db: fd8e2c1a4b5f -> b3e9d4a7c210. `alembic current` = b3e9d4a7c210 (head); `alembic check` sin diferencias.
 - Verificado en la base real: los 10 indices eliminados ya no existen; users, raw_items y external_events conservan sus conteos; users_pkey intacto. Backend /health/ready 200.
+
+## 92. Separación de modos de compose
+
+- `docker-compose.override.yml` renombrado a `docker-compose.dev.yml` (git mv). Ya no se carga automáticamente: `docker compose up` levanta la configuración de producción.
+- Desarrollo: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d`. Lo usan `run.sh` (infraestructura) y el README (paso 2).
+- Validado: `config -q` de la base y de base+dev; sintaxis de `run.sh`.
+- Sin reiniciar contenedores. El frontend en marcha es la imagen de producción; el backend sigue con la configuración de desarrollo hasta recrearlo.

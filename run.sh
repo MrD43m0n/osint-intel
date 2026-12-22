@@ -156,7 +156,7 @@ else
 fi
 
 echo -e "${YELLOW}[~] Levantando infraestructura (db, redis, zookeeper, kafka)...${NC}"
-$COMPOSE_CMD up -d db redis zookeeper kafka
+$COMPOSE_CMD -f docker-compose.yml -f docker-compose.dev.yml up -d db redis zookeeper kafka
 
 # ─── 4. Esperar servicios ───
 echo -e "${BOLD}[4/6] Esperando servicios...${NC}"

@@ -1,7 +1,8 @@
 # ──────────────────────────────────────────────────────────
-# OSINT Intel — docker-compose.override.yml
-# Sobrescribe docker-compose.yml para entorno de desarrollo.
-# Se carga automáticamente cuando existe.
+# OSINT Intel — docker-compose.dev.yml
+# Entorno de desarrollo: backend con --reload y código montado, frontend con Vite, y puertos
+# de db/redis/kafka en [::1]. Uso: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+# Sin este archivo, docker compose levanta la configuración de producción.
 # ──────────────────────────────────────────────────────────
 services:
   backend:
