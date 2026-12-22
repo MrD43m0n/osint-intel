@@ -153,7 +153,7 @@ Columnas: ID, hallazgo con evidencia principal, hallazgos de origen de los agent
 | PR-69 | **Varios.** `/bomberos/incidents/{id}` inexistente devuelve 200 con `{"error":…}`; `RATE_LIMIT_ENABLED` no tiene efecto; `datacrim.service.ts` sin uso y llamando a una ruta inexistente; `toLocaleString()` sin locale en 6 sitios cosméticos; timeouts de fuentes de 20 s; ingesta automática desactivada por defecto (decisión de despliegue) | QA-9, QA-10, CON-12, CON-14, CON-15 |
 | PR-70 | **Trabajo síncrono en el loop.** `get_current_user` es `async` con consultas síncronas, y el middleware usa Redis síncrono. Inferido por código, sin medición propia | PERF-7 |
 | PR-44 | **Dependencias sin fijar.** 38 de 45 dependencias con `>=`, y torch sin versión en el Dockerfile. `pip install -r` hoy difiere del venv local en 6 paquetes | SEC-14, QA |
-| PR-47 | **Cerrado en código (Lote 9, sección 85): 10 índices eliminados por migración, pendiente de aplicar en `osint_db` tras PR-37.** Índices y recursos externos. 9 índices `ix_*_id` duplican la PK, más 4 redundantes por prefijo; Google Fonts externo; `recharts` sin uso | PERF-6 |
+| PR-47 | **Cerrado en código: índices (sección 85) y `recharts` (sección 89). Pendiente: Google Fonts, decisión de tipografía.** Previo: **Cerrado en código (Lote 9, sección 85): 10 índices eliminados por migración, pendiente de aplicar en `osint_db` tras PR-37.** Índices y recursos externos. 9 índices `ix_*_id` duplican la PK, más 4 redundantes por prefijo; Google Fonts externo; `recharts` sin uso | PERF-6 |
 
 ---
 

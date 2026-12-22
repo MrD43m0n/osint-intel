@@ -1796,3 +1796,9 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - PR-51: registro público desactivado por defecto; `POST /auth/register` en el backend en vivo responde 403. Sin cambios de código.
 - PR-09: `.env.example` con `ADMIN_PASSWORD` vacío, `run.sh` genera una aleatoria; contraseña viva rotada antes. Sin cambios de código.
 - `22_PRODUCTION_READINESS.md` actualizado: ambos cerrados.
+
+## 89. Lote 9: PR-47, frontend
+
+- Se elimina la dependencia `recharts` de `frontend/package.json` y del lockfile. Ningún archivo de `src` la importaba.
+- Verificado: tsc OK; vitest 473/473; build OK; eslint 0 errores (13 avisos previos).
+- Pendiente de decisión: la fuente Inter de Google Fonts en `index.html`. Quitarla cambia la tipografía de toda la app.
