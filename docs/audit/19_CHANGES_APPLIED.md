@@ -1810,3 +1810,9 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - `alembic stamp fd8e2c1a4b5f` en `osint_db`. Se usa la revisión anterior a PR-47, no `head`: con `head` la base quedaría marcada como si tuviera la migración de índices, que todavía no está aplicada.
 - Comparación modelos vs base (solo lectura): 10 diferencias, todas `remove_index`, es decir, exactamente los índices que elimina `b3e9d4a7c210`. El resto coincide.
 - Pendiente: `alembic upgrade head` en `osint_db` (PR-47), con OK aparte.
+
+## 91. Lote 9: PR-47, migracion aplicada en osint_db
+
+- Respaldo previo: `osint-intel-backups/osint_db_pre_PR47_20261222_161315.dump` (fuera del repositorio), verificado con pg_restore -l.
+- `alembic upgrade head` en osint_db: fd8e2c1a4b5f -> b3e9d4a7c210. `alembic current` = b3e9d4a7c210 (head); `alembic check` sin diferencias.
+- Verificado en la base real: los 10 indices eliminados ya no existen; users, raw_items y external_events conservan sus conteos; users_pkey intacto. Backend /health/ready 200.
