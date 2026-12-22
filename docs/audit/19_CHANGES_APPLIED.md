@@ -1741,3 +1741,4 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - PR-41 (`backend/.env.example`): todas las variables de `config.py` documentadas; las opcionales como líneas comentadas con su valor por defecto (no cambian el arranque). `REDIS_URL` ahora muestra el formato con contraseña; el job de integración no se ve afectado porque compose sobrescribe `REDIS_URL`.
 - PR-69 (`routes/bomberos.py`): `/bomberos/incidents/{id}` inexistente responde 404 (antes 200 con `error`). El frontend solo usa el listado. Test: `tests/routes/test_bomberos_incident.py`.
 - Pendiente de PR-69: `RATE_LIMIT_ENABLED` no tiene efecto; requiere decidir si se hace efectivo (y se prohíbe en producción) o se elimina.
+- PR-69 (frontend): eliminados `services/datacrim.service.ts` y su test; no tenían usos y llamaban a `/datacrim/stats`, que no existe. Verificado: tsc OK; vitest 472/472; eslint 0 errores (13 advertencias preexistentes).
