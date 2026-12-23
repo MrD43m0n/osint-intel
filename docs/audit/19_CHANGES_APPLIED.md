@@ -1883,3 +1883,9 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - PR-57 (corregido): docs, redoc y openapi.json solo fuera de producción. docs_enabled() en app/core/config.py, cerrado por defecto para entornos desconocidos. Tests en tests/core/test_docs_exposure.py.
 - Verificado: suite completa 416 passed, 19 skipped (Redis temporal sin contraseña, como CI); ruff app/ limpio; /docs responde 200 en desarrollo.
 - Pendiente: PR-10 revocación (requiere almacén de revocación); rotación de la contraseña expuesta.
+
+## 100. PW-R07: revision y cabeceras de /assets (PR-65)
+
+- Verificado en codigo: PR-52, PR-58, PR-59, PR-11, PR-21, PR-38, PR-60 y PR-39 cerrados o con excepcion documentada (mypy no bloqueante; pip-audit no bloqueante por CVE de Pillow sin correccion).
+- PR-65 (corregido, OK del usuario): frontend/nginx.conf, bloque location /assets/ con X-Frame-Options, Referrer-Policy, Permissions-Policy y Content-Security-Policy, iguales a las del servidor. Verificado: nginx -t con la imagen nginx-unprivileged 1.30 (successful). Pendiente de verificar en contenedor de produccion (las cabeceras solo se ven con la imagen de produccion).
+- Pendiente: PR-60 subred fija 172.28.0.0/16 (requiere ventana de mantenimiento).
