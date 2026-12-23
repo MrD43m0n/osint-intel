@@ -1897,3 +1897,10 @@ Estado de cada hallazgo y su verificaci√≥n: `22_PRODUCTION_READINESS.md`, secci√
 - PR-41: docker-compose.yml pasa backend/.env al backend (env_file). REDIS_URL del ejemplo ya incluye contrasena.
 - Abiertos: PR-36 (feeds RSS rotos, dependen de fuentes externas) y PR-41 documentacion (21 variables de config.py). PR-64: /health/ready sin Kafka, decision de diseno a confirmar.
 - Backlog: PW-R08 actualizado a En progreso con este detalle.
+
+## 102. PW-I04: decision de bootstrap del esquema
+
+- Verificado: job backend-migration-test en ci.yml sin continue-on-error; pasa en las ultimas 6 ejecuciones de main (upgrade head sobre Postgres vacio, check, downgrade base y upgrade head).
+- Decision (usuario, 2026-12-23): create_all() sigue siendo la fuente de verdad del esquema al arrancar; Alembic gestiona cambios incrementales post-bootstrap.
+- Consecuencia: el SQL 001_add_audit_and_hash_columns.sql no se integra en la cadena de Alembic.
+- PW-I04 pasa a Cerrado en 20_PENDING_WORK.md.

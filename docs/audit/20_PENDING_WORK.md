@@ -390,7 +390,7 @@ Origen: `/revision-produccion` sobre `8168bf2`, informe en `docs/audit/22_PRODUC
 | PW-I01 | HA Deployment | Infraestructura | P1 | 2–4 sem | Abierto |
 | PW-I02 | DR Site y Testing | Infraestructura | P1 | 2–3 sem | Abierto |
 | PW-I03 | CD Pipeline | DevOps | P2 | 1–2 sem | En progreso |
-| PW-I04 | Migración baseline de Alembic desincronizada | Infraestructura/BD | P1 | 2–3 días | En progreso (verificado en Postgres real 2026-12-19; falta CI) |
+| PW-I04 | Migración baseline de Alembic | Infraestructura/BD | P1 | 2–3 días | Cerrado (2026-12-23): decisión de diseño: `create_all()` es la fuente de verdad del esquema al arrancar; Alembic gestiona cambios incrementales. Job `backend-migration-test` bloqueante y verde en las últimas 6 ejecuciones de main. El SQL `001_add_audit_and_hash_columns.sql` no se integra en Alembic (sin efecto en el arranque) |
 | PW-R01 | Revisión prod. — seguridad crítica | Seguridad | P1 | 2–4 días | Cerrado (verificado 2026-12-21; PR-10 restante en PW-R06) |
 | PW-R02 | Revisión prod. — arranque y despliegue | Infraestructura | P1 | 3–5 días | Cerrado en lo esencial (G11 sí; PR-23 worker con healthcheck propio aplicado `94b8b11`; PR-06, PR-11, PR-21 restantes en PW-R07; PR-09 en PW-R06) |
 | PW-R03 | Revisión prod. — funcionalidad visible | Funcional/Rendimiento | P1 | 3–5 días | Cerrado en lo esencial (restos de PR-15 y PR-16 en PW-R05) |
