@@ -1874,3 +1874,12 @@ Estado de cada hallazgo y su verificación: `22_PRODUCTION_READINESS.md`, secci�
 - CSP de frontend/nginx.conf: se quita fonts.googleapis y fonts.gstatic de style-src y font-src (ambos bloques). Pendiente de aplicar (OK del usuario).
 
 - Aplicado (OK del usuario): docker-compose.prod.yml (nuevo) y frontend/nginx.conf (CSP sin Google Fonts). Verificado: docker compose config con el perfil (rc 0; sin CORS_ORIGINS falla); nginx -t con la imagen nginx-unprivileged 1.30 (syntax ok). Sin reconstruir ni desplegar; el perfil de produccion no se ha levantado porque la validacion exige valores de produccion.
+
+## 99. PW-R06: verificación de seguridad y PR-57
+
+- Verificado en código: PR-27 (normalización de ENV, validación fail-closed, tests), PR-68 (escrituras con require_write_role), PR-51 (registro 403 por defecto), PR-10 (refresh no admitido como access en HTTP y WebSocket; revocación abierta).
+- PR-09: el árbol actual no tiene valor por defecto. El historial contiene un valor débil conocido en backend/.env.example (commit c0a47c1). Secreto expuesto: rotar cualquier entorno que lo haya usado. No se reescribe el historial sin aprobación.
+- PR-55: mínimo de 10 caracteres; sin reglas de complejidad. PR-56: lockout con ventana fija de 15 min; aceptado.
+- PR-57 (corregido): docs, redoc y openapi.json solo fuera de producción. docs_enabled() en app/core/config.py, cerrado por defecto para entornos desconocidos. Tests en tests/core/test_docs_exposure.py.
+- Verificado: suite completa 416 passed, 19 skipped (Redis temporal sin contraseña, como CI); ruff app/ limpio; /docs responde 200 en desarrollo.
+- Pendiente: PR-10 revocación (requiere almacén de revocación); rotación de la contraseña expuesta.

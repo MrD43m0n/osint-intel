@@ -159,6 +159,15 @@ class Settings(BaseSettings):
             )
 
 
+# PR-57: la documentacion interactiva de la API solo esta disponible en entornos de desarrollo y pruebas.
+# Cerrado por defecto: cualquier otro valor (incluido uno desconocido) la oculta.
+DOCS_ENVIRONMENTS = ("development", "dev", "local", "test", "testing")
+
+
+def docs_enabled(env: str) -> bool:
+    return (env or "").strip().lower() in DOCS_ENVIRONMENTS
+
+
 settings = Settings()
 
 settings.validate_production()

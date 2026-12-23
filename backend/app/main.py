@@ -6,7 +6,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from app.core.database import Base, engine
-from app.core.config import settings
+from app.core.config import settings, docs_enabled
 from app.core.logging_config import setup_logging, get_logger, request_id_var
 
 setup_logging(settings.ENV)
@@ -87,7 +87,14 @@ async def lifespan(app: FastAPI):
     logger.info("Producer flushed")
 
 
-app = FastAPI(title="OSINT INTEL API", lifespan=lifespan)
+_docs_on = docs_enabled(settings.ENV)  # PR-57: /docs, /redoc y /openapi.json solo fuera de produccion
+app = FastAPI(
+    title="OSINT INTEL API",
+    lifespan=lifespan,
+    docs_url="/docs" if _docs_on else None,
+    redoc_url="/redoc" if _docs_on else None,
+    openapi_url="/openapi.json" if _docs_on else None,
+)
 
 app.add_middleware(
     CORSMiddleware,
