@@ -18,7 +18,7 @@ COPY requirements.txt ./
 # PyTorch CPU primero: sentence-transformers arrastra torch con CUDA (varios GB, >15 min).
 # Al instalarlo antes, el resolver de requirements.txt ve torch ya satisfecho.
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install torch --index-url https://download.pytorch.org/whl/cpu && \
+    pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu && \
     pip install -r requirements.txt && \
     python -m spacy download es_core_news_sm
 

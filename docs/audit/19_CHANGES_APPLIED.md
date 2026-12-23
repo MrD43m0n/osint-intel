@@ -1857,3 +1857,10 @@ Estado de cada hallazgo y su verificaci√≥n: `22_PRODUCTION_READINESS.md`, secci√
 - docker-compose.yml: healthcheck del worker con `python -m app.worker healthcheck` (aprobado por el usuario). Reconstruido y recreado solo el worker.
 - Verificado: estado healthy; comando manual rc 0; grupos Kafka nlp, event y risk Stable.
 - Pendiente de OK: ci.yml (SHA de acciones) y backend/Dockerfile (torch==2.16.0).
+
+## 97. Pines de CI y torch aplicados
+
+- .github/workflows/ci.yml: 22 referencias a acciones fijadas a SHA (tag en comentario). Verificado: YAML valido, 8 jobs, 0 referencias por tag.
+- backend/Dockerfile: torch==2.16.0 (la version del entorno local). Verificado solo por lectura; la imagen se construye en el job Docker - Build Images de CI, no localmente.
+- Lint: CI ejecuta ruff solo sobre app/ (pasa). Hay 24 avisos previos en tests/ fuera de la compuerta de CI; no se tocaron.
+- PR-44 y PR-66 quedan cerrados en lo accionable.
