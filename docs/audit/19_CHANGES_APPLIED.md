@@ -1889,3 +1889,11 @@ Estado de cada hallazgo y su verificaci√≥n: `22_PRODUCTION_READINESS.md`, secci√
 - Verificado en codigo: PR-52, PR-58, PR-59, PR-11, PR-21, PR-38, PR-60 y PR-39 cerrados o con excepcion documentada (mypy no bloqueante; pip-audit no bloqueante por CVE de Pillow sin correccion).
 - PR-65 (corregido, OK del usuario): frontend/nginx.conf, bloque location /assets/ con X-Frame-Options, Referrer-Policy, Permissions-Policy y Content-Security-Policy, iguales a las del servidor. Verificado: nginx -t con la imagen nginx-unprivileged 1.30 (successful). Pendiente de verificar en contenedor de produccion (las cabeceras solo se ven con la imagen de produccion).
 - Pendiente: PR-60 subred fija 172.28.0.0/16 (requiere ventana de mantenimiento).
+
+## 101. PW-R08: revision del bloque de rendimiento y resto
+
+- Verificado en codigo (lectura, sin mediciones nuevas): PR-62, PR-64, PR-69, PR-70, PR-41 y PR-33 ya estan corregidos o no aplican tal como describe el informe.
+- PR-70: el rate limiter corre con run_in_threadpool y get_current_user es sincrona (FastAPI la ejecuta fuera del event loop).
+- PR-41: docker-compose.yml pasa backend/.env al backend (env_file). REDIS_URL del ejemplo ya incluye contrasena.
+- Abiertos: PR-36 (feeds RSS rotos, dependen de fuentes externas) y PR-41 documentacion (21 variables de config.py). PR-64: /health/ready sin Kafka, decision de diseno a confirmar.
+- Backlog: PW-R08 actualizado a En progreso con este detalle.
