@@ -300,6 +300,17 @@ Origen: `/revision-produccion` sobre `8168bf2`, informe en `docs/audit/22_PRODUC
 | PW-R07 | 8. Despliegue | PR-52 tokens en logs, PR-06 perfil de producción, PR-53 TLS (decisión), PR-58, PR-59, PR-65 nginx, PR-11 XFF, PR-21 multi-stage, PR-60 compose, PR-39 CI, PR-38 restore, PR-37 stamp de Alembic | P1 | **sí** | `docker compose -f docker-compose.yml -f docker-compose.prod.yml up` arranca con `ENV=production` y healthchecks verdes; 0 tokens en logs; CI sin `continue-on-error` salvo mypy (G10, G11) |
 | PW-R08 | 9. Rendimiento y resto | PR-32 pipeline en worker, PR-33, PR-63, PR-64, PR-62, PR-36, PR-41, PR-43, PR-44, PR-47, PR-66, PR-67, PR-69, PR-70 | P2 | parcial | p95 < 300 ms cacheado con 20 usuarios concurrentes; respuestas paginadas (G12) |
 
+**Decisiones de 2026-12-23 (cierre de pendientes):**
+- PR-53 (TLS): diferido. Todo corre en red interna y local; si se expone fuera de la red, reabrir. Riesgo aceptado.
+- PR-06 (Kafka): PLAINTEXT aceptado en red interna. El perfil de producción no publica Kafka al host.
+- PR-43 (retención): desactivada hasta la revisión legal (PW-S02).
+- PR-67 (tokens en `localStorage`): aceptado con CSP como mitigación. Migración a cookies httpOnly queda como tarea aparte.
+- PR-33 (sismos y mapa): sin paginación por ahora. Riesgo aceptado.
+- DB_PASSWORD=osint: aceptado solo para este entorno de desarrollo. Un despliegue real debe usar otra contraseña (PW-R06).
+- Worker: healthcheck propio con latido en archivo (`94b8b11`).
+- Fuente Inter autoalojada; CSP sin Google Fonts (`0a851e6`).
+- Pendiente de verificar: el perfil de producción no se ha levantado de punta a punta, porque exige valores de producción reales.
+
 ---
 
 ## 6. Documentación
@@ -381,13 +392,13 @@ Origen: `/revision-produccion` sobre `8168bf2`, informe en `docs/audit/22_PRODUC
 | PW-I03 | CD Pipeline | DevOps | P2 | 1–2 sem | En progreso |
 | PW-I04 | Migración baseline de Alembic desincronizada | Infraestructura/BD | P1 | 2–3 días | En progreso (verificado en Postgres real 2026-12-19; falta CI) |
 | PW-R01 | Revisión prod. — seguridad crítica | Seguridad | P1 | 2–4 días | Cerrado (verificado 2026-12-21; PR-10 restante en PW-R06) |
-| PW-R02 | Revisión prod. — arranque y despliegue | Infraestructura | P1 | 3–5 días | Cerrado en lo esencial (G11 sí; PR-06, PR-11, PR-21 restantes en PW-R07; PR-09 en PW-R06) |
+| PW-R02 | Revisión prod. — arranque y despliegue | Infraestructura | P1 | 3–5 días | Cerrado en lo esencial (G11 sí; PR-23 worker con healthcheck propio aplicado `94b8b11`; PR-06, PR-11, PR-21 restantes en PW-R07; PR-09 en PW-R06) |
 | PW-R03 | Revisión prod. — funcionalidad visible | Funcional/Rendimiento | P1 | 3–5 días | Cerrado en lo esencial (restos de PR-15 y PR-16 en PW-R05) |
 | PW-R04 | Revisión prod. — calidad y CI | Testing/DevOps | P2 | 3–5 días | Cerrado (G2 y G3 sí; CI verde) |
 | PW-R05 | Re-revisión prod. — bloqueantes y funcionalidad | Funcional/Rendimiento | P1 | 3–5 días | Cerrado en código y con tope de memoria de Redis (19_CHANGES_APPLIED §78); falta solo el recorrido en navegador de `/mapadelito` con sesión iniciada |
 | PW-R06 | Re-revisión prod. — seguridad (código) | Seguridad | P1 | 3–5 días | Abierto (requiere decisión sobre registro público) |
-| PW-R07 | Re-revisión prod. — despliegue | Infraestructura | P1 | 3–5 días | Abierto (diffs preparados; requiere decisión TLS y Kafka) |
-| PW-R08 | Re-revisión prod. — rendimiento y resto | Rendimiento/Deuda | P2 | 1–2 sem | Abierto |
+| PW-R07 | Re-revisión prod. — despliegue | Infraestructura | P1 | 3–5 días | En progreso (2026-12-23): perfil de producción aplicado (`0a851e6`); PR-53 TLS diferido por red interna y PR-06 Kafka PLAINTEXT aceptados como riesgo; resto de la lista sin tocar en esta tanda |
+| PW-R08 | Re-revisión prod. — rendimiento y resto | Rendimiento/Deuda | P2 | 1–2 sem | En progreso (2026-12-23): PR-44 y PR-66 cerrados (`af15980`); PR-43 y PR-67 aceptados como riesgo; PR-33 parcial (militares paginado, sismos y mapa aceptados sin paginar); PR-32, PR-47 y PR-63 cerrados antes |
 | PW-D01 | Architecture Decision Records | Documentación | P2 | 1 sem | En progreso |
 | PW-D02 | Runbooks Operacionales | Documentación | P2 | 1–2 sem | Abierto |
 | PW-D03 | API Documentation | Documentación | P3 | 3–5 días | En progreso |

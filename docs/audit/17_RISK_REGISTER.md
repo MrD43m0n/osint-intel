@@ -124,6 +124,7 @@ Baja:      4–7     → Monitorear
 | **Estado** | Abierto |
 | **Mitigación actual** | Ninguna |
 | **Mitigación propuesta** | Kafka cluster con 3 brokers, replication-factor=3, idempotent producer |
+| **Decisión 2026-12-23** | Aceptado para red interna: PLAINTEXT en Kafka y perfil de producción sin puertos publicados. El riesgo de broker único sigue abierto. |
 | **Propietario** | Equipo de infraestructura |
 
 ---
@@ -144,6 +145,7 @@ Baja:      4–7     → Monitorear
 | **Estado** | Mitigado parcialmente |
 | **Mitigación actual** | Graceful degradation (fallback in-memory si Redis cae) + Redis AOF (`--appendonly yes --appendfsync everysec`) y volumen `redis_data:/data` configurados en `docker-compose.yml` (ronda de mejora, ver `docs/audit/19_CHANGES_APPLIED.md`); pendiente de verificación real en un entorno con Docker disponible (no se pudo levantar el stack en el entorno donde se aplicó el cambio) |
 | **Mitigación propuesta** | Redis Sentinel para failover (PW-I01, alta disponibilidad multi-nodo) |
+| **Decisión 2026-12-23** | Caché de digests de fuentes en Redis con TTL de 24 h aceptado. Si se vacía la base, borrar las claves de digest para forzar la reescritura. |
 | **Propietario** | Equipo de infraestructura |
 
 ---
@@ -204,6 +206,7 @@ Baja:      4–7     → Monitorear
 | **Estado** | Abierto |
 | **Mitigación actual** | Política de retención configurable (30 días backup, no especificado para datos) |
 | **Mitigación propuesta** | Revisión legal formal + privacy impact assessment + controles de consentimiento + right to erasure |
+| **Decisión 2026-12-23** | Retención desactivada (`RETENTION_ENABLED=false`) hasta la revisión legal (PW-S02). Riesgo aceptado mientras no haya dictamen. |
 | **Propietario** | Equipo legal + Equipo técnico |
 
 ---
@@ -284,6 +287,7 @@ Baja:      4–7     → Monitorear
 | **Estado** | Abierto (identificado 2026-12-21; relacionado con RSK-003 y RSK-008) |
 | **Mitigación actual** | Escrituras protegidas por rol (PR-01, PR-02, PR-07 cerrados); contraseñas de Postgres y Redis obligatorias; servicios internos solo en 127.0.0.1 |
 | **Mitigación propuesta** | PW-R06 (PR-09, PR-51, PR-27) y PW-R07 (PR-52, PR-53, PR-06) |
+| **Decisión 2026-12-23** | Aceptados: tokens en `localStorage` con CSP como mitigación (PR-67); TLS diferido mientras la red sea interna (PR-53); `DB_PASSWORD=osint` solo en desarrollo. PR-09, PR-51 y PR-27 siguen en PW-R06. |
 | **Propietario** | Equipo de seguridad |
 
 ---
@@ -367,5 +371,6 @@ Probabilidad
 |-------|--------|-------------|
 | Mensual | Revisar registro y actualizar calificaciones | Líder técnico |
 | Post-incidente | Actualizar riesgos relevantes | Equipo de operaciones |
+| 2026-12-23 | Decisiones aceptadas en RSK-004, RSK-005, RSK-008 y RSK-012; PW-R07 y PW-R08 en progreso | Líder técnico |
 | Trimestral | Revisar mitigaciones y cerrar riesgos mitigados | Equipo completo |
 | Anual | Revisión completa + auditoría externa | Dirección + externos |
