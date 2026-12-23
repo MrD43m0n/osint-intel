@@ -1851,3 +1851,9 @@ Estado de cada hallazgo y su verificaci√≥n: `22_PRODUCTION_READINESS.md`, secci√
 - Decision 8 (healthcheck worker): latido en archivo cada 15 s (app/worker.py), comando "healthcheck" y tests (5). Pendiente OK: bloque healthcheck en docker-compose.yml.
 - Decision 9 (dependencias): requirements.txt fijado con versiones exactas (45). SQLAlchemy fijado en 2.0.59 porque el requirement original es <2.1 y el entorno tenia 2.1.10 (fuera de rango). Verificado: suite 404 passed, 19 skipped; alembic check limpio; pip check sin conflictos.
 - Pendiente OK por archivo (diffs preparados en osint-intel-backups/pendientes_OK): ci.yml (22 referencias de acciones a SHA), backend/Dockerfile (torch==2.16.0), docker-compose.yml (healthcheck del worker).
+
+## 96. Healthcheck del worker aplicado
+
+- docker-compose.yml: healthcheck del worker con `python -m app.worker healthcheck` (aprobado por el usuario). Reconstruido y recreado solo el worker.
+- Verificado: estado healthy; comando manual rc 0; grupos Kafka nlp, event y risk Stable.
+- Pendiente de OK: ci.yml (SHA de acciones) y backend/Dockerfile (torch==2.16.0).
