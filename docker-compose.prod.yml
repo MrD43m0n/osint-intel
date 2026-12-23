@@ -1,0 +1,16 @@
+# Perfil de produccion (PR-06). Uso:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# - Fija ENV=production en backend y worker: activa validate_production() y ambos se niegan a arrancar con valores por defecto.
+# - CORS_ORIGINS es obligatorio en .env (origenes concretos, nunca "*").
+# - Kafka no se publica al host; solo es accesible dentro de la red de Docker.
+services:
+  backend:
+    environment:
+      ENV: production
+      CORS_ORIGINS: ${CORS_ORIGINS:?Define CORS_ORIGINS en .env con origenes concretos}
+  worker:
+    environment:
+      ENV: production
+      CORS_ORIGINS: ${CORS_ORIGINS:?Define CORS_ORIGINS en .env con origenes concretos}
+  kafka:
+    ports: !reset []

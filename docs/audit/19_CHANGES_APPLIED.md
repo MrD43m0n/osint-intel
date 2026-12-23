@@ -1864,3 +1864,13 @@ Estado de cada hallazgo y su verificaci√≥n: `22_PRODUCTION_READINESS.md`, secci√
 - backend/Dockerfile: torch==2.16.0 (la version del entorno local). Verificado solo por lectura; la imagen se construye en el job Docker - Build Images de CI, no localmente.
 - Lint: CI ejecuta ruff solo sobre app/ (pasa). Hay 24 avisos previos en tests/ fuera de la compuerta de CI; no se tocaron.
 - PR-44 y PR-66 quedan cerrados en lo accionable.
+
+## 98. Decisiones de cierre de pendientes
+
+- PR-53 (TLS): el usuario indica que todo corre en red interna y local. TLS queda diferido; la opcion 1-B anterior queda superada. Riesgo aceptado para red interna; reabrir si se expone fuera de la red.
+- Entorno: el usuario confirma que esta maquina es solo de desarrollo. DB_PASSWORD=osint se mantiene como riesgo aceptado para este entorno (confirmado; la seccion 94 queda vigente).
+- Cache de digests en Redis (TTL 24 h): riesgo aceptado. Si se vacia la base, borrar las claves de digest en Redis para forzar la reescritura.
+- Perfil de produccion (PR-06): docker-compose.prod.yml fija ENV=production en backend y worker, exige CORS_ORIGINS y no publica Kafka. Validado con docker compose config. Pendiente de aplicar (OK del usuario).
+- CSP de frontend/nginx.conf: se quita fonts.googleapis y fonts.gstatic de style-src y font-src (ambos bloques). Pendiente de aplicar (OK del usuario).
+
+- Aplicado (OK del usuario): docker-compose.prod.yml (nuevo) y frontend/nginx.conf (CSP sin Google Fonts). Verificado: docker compose config con el perfil (rc 0; sin CORS_ORIGINS falla); nginx -t con la imagen nginx-unprivileged 1.30 (syntax ok). Sin reconstruir ni desplegar; el perfil de produccion no se ha levantado porque la validacion exige valores de produccion.
