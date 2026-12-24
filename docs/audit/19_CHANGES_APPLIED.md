@@ -1963,3 +1963,10 @@ Estado de cada hallazgo y su verificaci√≥n: `22_PRODUCTION_READINESS.md`, secci√
 - backend/app/core/config.py, validate_production(): rechaza API_KEY (SEC-1); refresh mayor de 168 h y JWT_SECRET con menos de 8 caracteres distintos (SEC-2); ADMIN_PASSWORD que no cumple 10 caracteres con letra y digito (SEC-3); registro publico activo, ADMIN_USERNAME admin/administrator/root y contrasena de BD de menos de 16 caracteres (REL-9, PR-51).
 - tests/core/test_config_production.py: fixture con JWT_SECRET de entropia suficiente y ADMIN_USERNAME no previsible. Ambos eran valores que ahora se rechazan.
 - Verificado: cada regla se dispara con un valor malo; tests de configuracion 18 passed; suite completa 416 passed, 19 skipped; ruff app limpio; backend de desarrollo healthy y /docs 200.
+
+## 112. Lote C: restore validado y permisos de backup (PR-73, REL-4)
+
+- scripts/restore.sh: gzip -t antes de cualquier accion sobre la base; sale con codigo 3 si el backup esta corrupto.
+- scripts/backup.sh: umask 077 y directorio con mkdir -m 700.
+- Verificado en base temporal osint_lotec_test (eliminada): backup con integridad OK; backup corrupto rc 3 y la base conserva sus filas; backup valido rc 0 y restaura.
+- No verificado: permisos 600/700 del backup. Git Bash en Windows no aplica umask (el fichero quedo en 644); comprobar en Linux.

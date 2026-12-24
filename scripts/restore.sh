@@ -31,6 +31,12 @@ if [ ! -f "${BACKUP_FILE}" ]; then
     exit 1
 fi
 
+# PR-73: validar el fichero antes de tocar la base. Un backup corrupto no debe dejarla vacía.
+if ! gzip -t "${BACKUP_FILE}" 2>/dev/null; then
+    echo "ERROR: backup corrupto o incompleto. La base no se ha modificado." >&2
+    exit 3
+fi
+
 echo "WARNING: This will overwrite the database '${DB_NAME}'!"
 echo "Backup file: ${BACKUP_FILE}"
 

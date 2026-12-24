@@ -10,6 +10,9 @@
 
 set -euo pipefail
 
+# REL-4: el dump contiene hashes de contraseñas y datos personales; solo lo puede leer el dueño.
+umask 077
+
 BACKUP_TYPE="${1:-manual}"
 BACKUP_DIR="${BACKUP_DIR:-/backups/postgres}"
 RETENTION_DAYS="${RETENTION_DAYS:-30}"
@@ -21,7 +24,7 @@ DB_CONTAINER="${DB_CONTAINER:-}"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 BACKUP_FILE="${BACKUP_DIR}/${DB_NAME}_${BACKUP_TYPE}_${TIMESTAMP}.sql.gz"
 
-mkdir -p "${BACKUP_DIR}"
+mkdir -p -m 700 "${BACKUP_DIR}"
 
 # Un volcado a medias no debe quedar como si fuera un backup válido.
 trap 'rm -f "${BACKUP_FILE}"' ERR
