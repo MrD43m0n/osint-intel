@@ -112,7 +112,8 @@ DEPARTMENT_GROUPS = {
 TIMEOUT = (5, 10)
 # Cortacircuitos: tras un timeout o error de conexión no se vuelve a consultar ArcGIS durante este
 # tiempo. Sin esto, con la fuente caída cada capa de cada año esperaba su timeout en serie.
-ARCGIS_BREAKER_SECONDS = 30
+# PERF-4: 30 s dejaba pagar el timeout (~5 s) en cada ventana; 120 s lo limita a una vez cada 2 min.
+ARCGIS_BREAKER_SECONDS = 120
 MAX_RECORDS_PER_QUERY = 1000
 REQUEST_DELAY = 0.3
 

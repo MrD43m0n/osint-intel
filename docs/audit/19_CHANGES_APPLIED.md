@@ -1970,3 +1970,10 @@ Estado de cada hallazgo y su verificaci√≥n: `22_PRODUCTION_READINESS.md`, secci√
 - scripts/backup.sh: umask 077 y directorio con mkdir -m 700.
 - Verificado en base temporal osint_lotec_test (eliminada): backup con integridad OK; backup corrupto rc 3 y la base conserva sus filas; backup valido rc 0 y restaura.
 - No verificado: permisos 600/700 del backup. Git Bash en Windows no aplica umask (el fichero quedo en 644); comprobar en Linux.
+
+## 113. Lote D (parcial): rendimiento (PERF-1, PERF-4)
+
+- backend/app/routes/health.py: /health/live pasa a async def sin I/O (PERF-1). Medido con 100 req x10 concurrentes a /mapa/marcadores: /health/live durante carga p50 43 ms, p95 455 ms, max 909 ms (antes p50 394, p95 802, max 1375 con def). Una ejecucion, 45 muestras.
+- backend/app/services/datacrim_service.py: ARCGIS_BREAKER_SECONDS de 30 a 120 (PERF-4). El timeout (5,10) no cambia: el test de resiliencia lo fija.
+- Verificado: suite completa 416 passed, 19 skipped; ruff app limpio.
+- No tocado: PR-74 (separar pipeline de la API y varios workers, arquitectura, PW-R23). PERF-3 (tokens por usuario de prueba) requiere crear cuentas de prueba, que necesita aprobacion.

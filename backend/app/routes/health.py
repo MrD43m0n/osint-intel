@@ -151,7 +151,8 @@ def health():
 No requiere autenticación. Pensado para el `livenessProbe` de Kubernetes/Docker: siempre responde
 HTTP 200 mientras el proceso de FastAPI esté corriendo.""",
 )
-def health_live():
+# PERF-1: async y sin I/O. Como `def`, competía con las rutas pesadas por el threadpool y su p95 subía a ~1 s bajo carga.
+async def health_live():
     return {"status": "alive"}
 
 
