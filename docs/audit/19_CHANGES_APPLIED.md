@@ -1904,3 +1904,38 @@ Estado de cada hallazgo y su verificaci√≥n: `22_PRODUCTION_READINESS.md`, secci√
 - Decision (usuario, 2026-12-23): create_all() sigue siendo la fuente de verdad del esquema al arrancar; Alembic gestiona cambios incrementales post-bootstrap.
 - Consecuencia: el SQL 001_add_audit_and_hash_columns.sql no se integra en la cadena de Alembic.
 - PW-I04 pasa a Cerrado en 20_PENDING_WORK.md.
+
+## 103. Bloque de tests: medicion de PW-T01 y PW-T02
+
+- Cobertura frontend (vitest, 2026-12-24): lineas 66,7% global; media 40,6% en 30 archivos criticos (LoginPage 91%, CopPage 73%, DelitoUnificadoPage 100%). Brecha: components/cop/ en 0%.
+- No existe componente Dashboard; la ruta / redirige a /mapadelito.
+- E2E: 15 pasan en local (tras instalar Chromium de Playwright); 45/45 en 3 repeticiones.
+- Pendiente: PW-T03 (Locust) no existe; PW-T01 decidir umbral de cobertura en CI y tests de COP.
+
+## 104. PW-T03: escenario de carga con Locust
+
+- Creado backend/loadtest/locustfile.py (LectorOsint: /events, /auth/me y /health/live; un login por ejecucion) y backend/loadtest/README.md.
+- Excluidos: POST /raw-items/ingest-stream y /raw-items/ingest-real (Kafka y scraping externo); GET /dashboard/resumen (fuentes externas). El criterio "/raw-items/ingest" del backlog no existe como ruta.
+- locust 2.48 en requirements-dev.txt (no en produccion). backend/loadtest/resultados/ ignorado en .gitignore.
+- Lint: ruff limpio. Smoke: no ejecutado: Docker Desktop apagado (backend en 8001 sin respuesta).
+- Pendiente: ejecutar 10/50/100 usuarios con el stack arriba; resultados y punto de saturacion.
+
+## 105. PW-T03: resultados de Locust (rate limit activo)
+
+- Smoke 5 usuarios, 20 s: 45 peticiones, 0 fallos.
+- 10 usuarios, 90 s: 448 peticiones, 133 fallos. Todos son HTTP 429 (rate limit por IP), no errores de la API.
+- Latencia (respuestas exitosas, 315): p50 9 ms, p95 19 ms agregado; /events p95 30 ms; /auth/me p95 14 ms; /health/live p95 9 ms.
+- Conclusion: con el rate limit activo la prueba mide el limite, no la capacidad. Para medir capacidad hace falta RATE_LIMIT_ENABLED=false en el entorno de desarrollo (decision pendiente) y reiniciar el backend.
+- Pendiente: 50 y 100 usuarios con el rate limit desactivado.
+
+## 106. PW-T03: carga de 50 y 100 usuarios con rate limit desactivado (dev)
+
+- backend/.env (no versionado): RATE_LIMIT_ENABLED=false; backend de desarrollo recreado y healthy.
+- 50 usuarios, 2 min: 2898 peticiones, 0 fallos. p50 13 ms, p95 39 ms agregado; /events p95 41 ms; /auth/me p95 40 ms.
+- 100 usuarios, 2 min: 5813 peticiones, 0 fallos. p50 16 ms, p95 76 ms agregado; /events p95 85 ms; ~49 req/s.
+- Sin saturacion en este rango. El login se hizo una sola vez por ejecucion (limite 5/min).
+- Pendiente: restaurar RATE_LIMIT_ENABLED en dev; sin medicion por encima de 100 usuarios.
+
+## 107. Restaurado el rate limit en dev
+
+- Eliminada la linea RATE_LIMIT_ENABLED=false de backend/.env (no versionado); el valor por defecto True vuelve a aplicar. Backend recreado, healthy; settings.RATE_LIMIT_ENABLED = True.

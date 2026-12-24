@@ -377,9 +377,9 @@ Origen: `/revision-produccion` sobre `8168bf2`, informe en `docs/audit/22_PRODUC
 
 | ID | Ítem | Categoría | Prioridad | Esfuerzo | Estado |
 |----|------|-----------|-----------|----------|--------|
-| PW-T01 | Tests Frontend (Vitest/Jest) | Testing | P1 | 2–4 sem | En progreso |
-| PW-T02 | Tests E2E (Playwright) | Testing | P2 | 2–3 sem | En progreso |
-| PW-T03 | Tests de Carga (Locust) | Testing | P2 | 1–2 sem | Abierto |
+| PW-T01 | Tests Frontend (Vitest/Jest) | Testing | P1 | 2–4 sem | En progreso (2026-12-24): 473 tests en 43 archivos, `npm run test` bloqueante en CI. Cobertura medida: líneas 66,7% global; media 40,6% en 30 archivos críticos (LoginPage 91%, CopPage 73%, DelitoUnificadoPage 100%). No existe un componente `Dashboard`: la ruta `/` redirige a `/mapadelito`. Brecha: capas de COP (`components/cop/`) en 0% |
+| PW-T02 | Tests E2E (Playwright) | Testing | P2 | 2–3 sem | En progreso (2026-12-24): 15 E2E (login, dashboard, eventos, alertas, sitrep, tareas, recursos) pasan en local; 45/45 en 3 repeticiones (0% inestabilidad medida). Job bloqueante en CI. Falta ejecutar la ruta completa contra el backend real |
+| PW-T03 | Tests de Carga (Locust) | Testing | P2 | 1–2 sem | Medido (2026-12-24) con RATE_LIMIT_ENABLED=false en dev: 50 usuarios 2 min: 2898 peticiones, 0 fallos, p95 agregado 39 ms. 100 usuarios 2 min: 5813 peticiones, 0 fallos, p95 agregado 76 ms, ~49 req/s. Sin saturacion observada en este rango. Pendiente: restaurar el rate limit en dev y decidir si se repite a mayor carga |
 | PW-O01 | OpenTelemetry | Observabilidad | P2 | 1–2 sem | En progreso |
 | PW-O02 | Grafana Dashboards | Observabilidad | P2 | 1–2 sem | Abierto |
 | PW-O03 | Prometheus Endpoint | Observabilidad | P2 | 2–3 días | Cerrado |

@@ -113,3 +113,6 @@ node-compile-cache/
 # ─── Frontend ───────────────────────────────────────────────────────────────
 frontend/.vite/
 frontend/dist-ssr/
+
+# Resultados de pruebas de carga (PW-T03)
+backend/loadtest/resultados/
