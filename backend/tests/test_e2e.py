@@ -1,6 +1,5 @@
 import requests
 import time
-import json
 import os
 
 BASE = os.environ.get("API_BASE", "http://127.0.0.1:8000")

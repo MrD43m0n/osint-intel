@@ -5,7 +5,6 @@ from app.core.config import settings
 
 from app.models.event import Event
 from app.models.user import User
-from app.models.audit_log import AuditLog
 from app.core.auth import hash_password
 
 

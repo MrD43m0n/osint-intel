@@ -3,7 +3,7 @@ Full seed script: incidents, tasks, alerts, sitrep, risk analytics, entities, gr
 Run: cd backend && ./venv/bin/python seed_full_data.py
 """
 import sys, os, uuid
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -368,8 +368,6 @@ def seed(db):
     print(f"[+] {len(edge_data)} relationship edges created")
 
     # ── 13. CORRELATION GROUPS ───────────────────────────────────
-    inc_ids_all = [str(i.id) for i in incidents]
-
     corr_data = [
         {
             "correlation_score": 0.82,

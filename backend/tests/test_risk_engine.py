@@ -1,6 +1,5 @@
 from datetime import datetime
 
-import pytest
 from unittest.mock import MagicMock
 
 from app.utils.time_utils import utcnow
@@ -11,7 +10,6 @@ from app.services.risk_engine.signals import (
     type_signal,
     source_diversity_signal,
     location_presence_signal,
-    velocity_signal,
     spike_signal,
     geo_risk_signal,
     temporal_signal,

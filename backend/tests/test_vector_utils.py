@@ -1,4 +1,3 @@
-import pytest
 import numpy as np
 from app.utils.vector_utils import vector_to_json, json_to_vector
 

@@ -1,4 +1,3 @@
-import pytest
 from app.utils.text_cleaner import clean_text, extract_summary
 
 

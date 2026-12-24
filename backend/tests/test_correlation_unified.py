@@ -1,6 +1,5 @@
 from datetime import datetime
 
-import pytest
 
 from app.utils.time_utils import utcnow
 from app.services.correlation import CorrelationEngine, CorrelationConfig, v1_engine, v2_engine
@@ -8,7 +7,7 @@ from app.services.correlation.signals import (
     normalize_text, text_hash, correlate_semantic, correlate_temporal,
     correlate_spatial, correlate_by_entities, correlate_by_narrative,
     correlate_by_source, correlate_by_type, correlate_by_infrastructure,
-    correlate_by_route, NARRATIVE_STOPWORDS, INFRA_KEYWORDS, ROUTE_KEYWORDS,
+    correlate_by_route,
 )
 
 class MockEvent:

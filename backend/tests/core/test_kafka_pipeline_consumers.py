@@ -4,7 +4,7 @@ Antes: el iterador termina por consumer_timeout_ms (1 s), el bucle externo creab
 KafkaConsumer sin cerrar el anterior y el grupo rebalanceaba cada segundo; además las tres
 etapas compartían group_id. Se simula Kafka con un consumidor falso.
 """
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 

@@ -1992,3 +1992,11 @@ Estado de cada hallazgo y su verificaci√≥n: `22_PRODUCTION_READINESS.md`, secci√
 - Verificado: ningun modulo de app/ importa esas rutas; imagen de backend construye; las rutas excluidas no estan en la imagen; migrations/, app/ y alembic.ini presentes; import de app.main OK con las variables de desarrollo. Imagen temporal eliminada.
 - Pendiente de OK por archivo de produccion: REL-5 (frontend/nginx.conf), REL-6, REL-7, REL-8 (docker-compose.yml, docker-compose.prod.yml, backend/Dockerfile), REL-15 (Dockerfiles y compose), REL-10, REL-11, REL-12 (.github/workflows/ci.yml), REL-14 (.github/dependabot.yml).
 - Pendiente de datos del usuario: REL-13 (versiones exactas de ruff y mypy; no se inventan).
+
+## 116. Lote G (parcial): calidad y dependencias (QA-1, QA-2, PERF-6)
+
+- QA-2: ruff --select F401 --fix en tests/ y scripts raiz (28 imports sin uso); eliminadas 2 asignaciones F841 (seed_full_data.py y tests/core/test_cached.py). ruff check . limpio.
+- QA-1: backend/app/__init__.py y backend/app/utils/__init__.py vacios. mypy ya arranca: 243 errores en 41 archivos (deuda de tipado, el paso de CI es continue-on-error). No se corrigieron.
+- PERF-6: framer-motion desinstalado del frontend (no tenia uso en src/).
+- Verificado: backend 416 passed, 19 skipped; ruff limpio. Frontend: tsc OK, eslint 0 errores y 13 avisos, vitest 473/473, build OK.
+- Pendiente: QA-4 (13 avisos exhaustive-deps) requiere revisar cada efecto para no crear bucles; PERF-7 (indice compuesto en cop_operational_tasks) es una migracion de esquema y necesita aprobacion.

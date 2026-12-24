@@ -12,9 +12,8 @@ from app.utils.time_utils import utcnow
 # Add backend to path
 sys.path.insert(0, os.path.dirname(__file__))
 
-from app.core.database import SessionLocal, engine
+from app.core.database import SessionLocal
 from app.models.event import Event
-from app.models.raw_item import RawItem
 
 # Lima districts (high concentration)
 LIMA_DISTRICTS = [

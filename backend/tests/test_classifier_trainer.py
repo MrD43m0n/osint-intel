@@ -1,5 +1,5 @@
 import pytest
-from app.services.classifier_trainer import classify, train, _load_model
+from app.services.classifier_trainer import classify, train
 
 
 class TestClassifierTrainer:

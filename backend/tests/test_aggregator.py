@@ -1,4 +1,3 @@
-import pytest
 from app.services.risk_engine.aggregator import aggregate, aggregate_v1, WEIGHTS_V1
 
 

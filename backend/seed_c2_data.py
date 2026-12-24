@@ -14,7 +14,6 @@ from app.core.database import SessionLocal
 from app.models.cop import (
     CriticalAsset, OwnUnit, Geofence, OperationalLayer, RouteImpact,
 )
-from app.models.c2_graph import Entity
 
 def seed():
     db = SessionLocal()

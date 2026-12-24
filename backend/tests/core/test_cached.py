@@ -1,4 +1,3 @@
-import pytest
 from unittest.mock import patch, MagicMock
 
 
@@ -112,7 +111,7 @@ class TestCachedDecorator:
         def my_func():
             return {"result": 42}
 
-        with patch("app.core.cached._get_client", return_value=mock_client) as mock_get:
+        with patch("app.core.cached._get_client", return_value=mock_client):
             my_func()
             stored_key = mock_client.setex.call_args[0][0]
             assert stored_key.startswith("cache:custom_prefix:")

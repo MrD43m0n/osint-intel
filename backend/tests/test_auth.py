@@ -1,6 +1,4 @@
 import pytest
-from datetime import datetime
-from unittest.mock import MagicMock
 
 from app.core.auth import (
     hash_password,

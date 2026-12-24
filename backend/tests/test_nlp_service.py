@@ -1,4 +1,3 @@
-import pytest
 from app.services.event_classifier import classify_event
 from app.services.nlp_service import extract_keywords
 
