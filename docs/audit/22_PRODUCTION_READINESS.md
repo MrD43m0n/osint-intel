@@ -3,15 +3,77 @@
 | Campo | Valor |
 |-------|-------|
 | **Proyecto** | OSINT Intel |
-| **Fecha de revisión** | 2026-12-21 (re-revisión; la primera fue el 2026-12-19 sobre `d94ff8a`, ver historial de git de este archivo) |
-| **Commit evaluado** | `8168bf2` (rama `main`, CI verde en los 8 jobs) |
+| **Fecha de revisión** | 2026-12-24 (re-revisión sobre `22d0826`; anterior 2026-12-21 sobre `8168bf2`, secciones 1 a 7 de abajo) |
+| **Commit evaluado** | `22d0826` (rama `main`, CI verde en los 8 jobs). Secciones 1 a 7: `8168bf2` |
 | **Orquestador** | skill `/revision-produccion` (Fases 0–2) |
 | **Agentes** | `qa-funcional`, `security-auditor`, `connections-auditor`, `performance-auditor`, `release-engineer` |
-| **Veredicto** | **NO-GO**: 2 hallazgos Bloqueantes y 9 Altos abiertos |
+| **Veredicto** | **NO-GO**: 1 Bloqueante y 3 Altas abiertas (sección 0) |
 
 Todo lo afirmado aquí sale de comandos ejecutados durante la revisión. La evidencia en bruto y los scripts quedaron en el scratchpad de la sesión (`revision/<agente>/`). Lo que no se pudo ejecutar figura en la sección 7 como "no verificado". En las Fases 0–2 no se modificó código ni configuración del repositorio.
 
 ---
+
+## 0. Re-revisión 2026-12-24 (commit `22d0826`, CI verde en los 8 jobs)
+
+**Veredicto: NO-GO.** Hay 1 Bloqueante y 3 Altas abiertas. Las Medias y Bajas quedan como lotes de corrección (sección 0.4). Esta re-revisión la ejecutaron cinco revisores en paralelo (`qa-funcional`, `security-auditor`, `connections-auditor`, `performance-auditor`, `release-engineer`). Ninguno modificó el repositorio. Sus evidencias están en `revision/<agente>/` del scratchpad.
+
+### 0.1 Bloqueantes y Altas
+
+| ID (PR) | Agente | Severidad | Hallazgo | Corrige |
+|---|---|---|---|---|
+| PR-71 | REL-1 (+ CON-1) | Bloqueante | El perfil de producción no renderiza ni arranca. `docker-compose.prod.yml` exige `CORS_ORIGINS` y la raíz `.env` no lo define. Además `DB_PASSWORD` (5 caracteres) está en la lista de contraseñas por defecto, así que `validate_production()` lo bloquea. | Acción del usuario sobre `.env` raíz: `CORS_ORIGINS` y rotar `DB_PASSWORD` (24+ caracteres) con `ALTER USER` en `osint_db` existente |
+| PR-72 | CON-2 | Alta | `ENV` por defecto es `development`. Sin el overlay de producción, `validate_production()` no valida nada y `/docs` queda expuesto. El comentario de `docker-compose.dev.yml:5` afirma lo contrario. | `release-engineer` (compose) y `pipeline-engineer` (`config.py`): default fail-closed o `ENV=production` en el base |
+| PR-73 | REL-3 | Alta | `restore.sh` hace `DROP DATABASE` antes de validar el backup (`gzip -t`). Un backup corrupto deja la base vacía. La restauración no se ha probado contra una base real. | `release-engineer` (diff en sección 0.3) |
+| PR-74 | PERF-2 | Alta | Un único proceso uvicorn: techo de unas 24 req/s en `/audit` y unas 10 en `/mapa/marcadores`. Confirma PR-32. | `pipeline-engineer` + `release-engineer` (separar pipeline de la API, luego varios workers) |
+
+PR-09 sigue abierto como proceso, no como código: el valor de `ADMIN_PASSWORD` en el historial (`c0a47c1`) requiere rotación si llegó a usarse. Es una acción humana.
+
+### 0.2 Verificados en esta re-revisión
+
+- **Acceso:** todas las rutas protegidas responden 401 sin token. Escrituras solo con rol (`require_write_role`), y los dos endpoints de archivos tienen control adicional. CORS no refleja orígenes ajenos.
+- **Registro público:** cerrado por defecto (`PUBLIC_REGISTRATION_ENABLED=False`, 403 verificado). Queda como lote de validación (REL-9).
+- **Dependencias:** `npm audit --omit=dev` en 0. `pip-audit` con 1 vulnerabilidad sin corrección en Pillow (SEC-7).
+- **Pruebas:** backend `pytest` sin fallos ni cuelgues. Frontend `vitest` 473/473, `tsc -b` y `build` en verde, lint sin errores. Los 15 E2E pasan con red mockeada.
+- **Carga:** 50 usuarios (2898 req) y 100 usuarios (5813 req), 0 fallos, p95 39 y 76 ms, con el rate limit desactivado (medición de PW-T03).
+- **Conexiones:** Postgres, Redis, Kafka (grupos en Stable), WebSockets y relay Redis→API→WS funcionan en vivo. El proxy nginx de producción pasó las pruebas. `alembic upgrade head` y `alembic check` están limpios.
+- **Imágenes:** backend (2.72 GB, uid 10001, torch CPU) y frontend (94 MB, uid 101, `nginx -t` OK) construyen y tienen healthcheck.
+
+### 0.3 Medias y Bajas por agente (acciones)
+
+Los IDs son los de cada agente. Los que tengan impacto de producción necesitan un OK por archivo antes de aplicarse.
+
+- **Seguridad** (`validate_production` y auth): SEC-1 `API_KEY` concede admin sin estar en la validación. SEC-2 refresh de 365 días y `JWT_SECRET` de baja entropía. SEC-3 `ADMIN_PASSWORD` sin longitud mínima. SEC-4 `/health` expone detalle de excepciones. SEC-5 handshake WebSocket sin rate limit. SEC-6 cualquier viewer lista y descarga adjuntos (decisión de producto). SEC-7 Pillow sin corrección.
+- **Conexiones:** CON-3 topics `alerts` y `risk-results` sin crear y con auto-create activo. CON-4 `/health/ready` no mira Kafka, y el healthcheck del worker tampoco (confirma PR-64). CON-5 cliente Redis de `@cached` sin timeout. CON-6 Postgres sin `connect_timeout` ni `statement_timeout`. CON-7 fuentes OSINT con timeout de 20 s y sin reintentos. CON-8 Datacrim sin caché de respaldo. CON-9 `create_all` en arranque y Alembic fuera del despliegue (confirma PW-I04). CON-10 `alembic.ini` con credenciales por defecto literales. CON-11 8 variables sin documentar (confirma PR-41 en parte). CON-12 subred no fijada (confirma PR-60). CON-13 SUTRAN por HTTP (riesgo aceptado). CON-14 Google News 429. CON-15 dos WebSockets y reconexión fija en el frontend. CON-16 el stack en ejecución es de desarrollo.
+- **Rendimiento:** PERF-1 `/health/live` sync y lento bajo carga. PERF-3 rate limit y token compartido bloquean la carga (confirma PR-54). PERF-4 Datacrim paga unos 5 s por ventana de 20 s (confirma PR-16). PERF-5 listados sin paginar (confirma PR-33; el backend ya acepta `limit` y el frontend no lo usa). PERF-6 `framer-motion` sin uso. PERF-7 sin ANALYZE ni índice compuesto en `cop_operational_tasks`. PERF-8 `/health` cae en el cupo anónimo de 60/min.
+- **Release:** REL-2 `REDIS_URL` de `backend/.env` sin contraseña. REL-4 backups sin permisos restrictivos ni cifrado. REL-5 gzip de nginx sin `gzip_proxied`. REL-6 frontend publicado en `0.0.0.0` (confirma PR-53). REL-7 sin límites de memoria ni `stop_grace_period`. REL-8 subred no fijada (confirma PR-60). REL-10 CI sin `permissions` y con `sleep 30`. REL-11 actions en majors antiguos (confirma PR-66). REL-12 sin escaneo de imágenes (confirma PR-66). REL-13 ruff y mypy sin versión. REL-14 Dependabot sin docker ni actions. REL-15 imágenes base flotantes. REL-16 la imagen del backend incluye `tests/`, `loadtest/` y scripts de seed.
+- **QA:** QA-1 mypy no arranca con la configuración por defecto y tiene 243 errores de tipado (con `--explicit-package-bases`). QA-2 `ruff check .` tiene 30 avisos fuera de `app/`. QA-3 Datacrim: 503 controlado, pero la primera llamada tarda unos 5 s. QA-4 13 avisos `exhaustive-deps` en el frontend.
+
+### 0.4 Lotes de corrección propuestos (requieren aprobación)
+
+| Lote | Contenido | Toca producción | Quién |
+|---|---|---|---|
+| **A. Despliegue (Bloqueante)** | PR-71 (`.env` raíz), REL-2, PR-72 (ENV fail-closed) | Sí | Usuario (`.env`) + `release-engineer` (compose) + `pipeline-engineer` (config) |
+| **B. Validación de producción** | SEC-1, SEC-2, SEC-3, REL-9 | Sí | `pipeline-engineer` |
+| **C. Restauración** | PR-73 (validar antes del DROP), REL-4, prueba real de backup→restore en base temporal | Sí | `release-engineer` |
+| **D. Rendimiento** | PR-74, PERF-1, PERF-3 (token por usuario de prueba), PERF-4 (negative TTL de Datacrim) | Sí | `pipeline-engineer` |
+| **E. Conexiones** | CON-3, CON-4 (Kafka en health), CON-5, CON-6, CON-7, CON-8, CON-9 | Sí | `pipeline-engineer` + `release-engineer` |
+| **F. Release** | REL-5 a REL-8, REL-10 a REL-16 | Sí | `release-engineer` (diffs) |
+| **G. Calidad de código y tests** | QA-1, QA-2, QA-4, PERF-6, PERF-7 | No (salvo QA-1 config y PERF-7 migración) | `test-writer`, `frontend-cop-specialist` |
+| **H. Decisiones de producto** | SEC-6 (adjuntos), CON-13 (SUTRAN HTTP), PERF-5 (paginación), CON-15 | No | Orquestador (usuario decide) |
+
+El orden recomendado: A → B → C → D → E → F → G → H. Los lotes A, C y D son los que cambian el veredicto.
+
+### 0.5 Lo que no se verificó en esta re-revisión
+
+- **PR-48, PR-49, PR-50, PR-29 y PR-52:** los revisores no los re-verificaron explícitamente. Se arrastran de la revisión del 2026-12-21 hasta que alguien los compruebe.
+- **Caída real de Kafka y de Redis:** no se pararon contenedores. El comportamiento de CON-4 se dedujo de los logs del worker.
+- **Perfil de producción en vivo:** el stack en ejecución es de desarrollo. La prueba de nginx de producción se hizo con un contenedor temporal, y el compose de prod no renderiza (PR-71).
+- **G6 (pantallas con sesión real):** no recorrido en navegador.
+- **Modelo de embeddings:** 12 tests opt-in fallan porque la descarga del modelo está incompleta (`HF_HUB_OFFLINE=1`). No se completó la descarga.
+
+---
+
+> Las secciones 1 a 7 son el informe del 2026-12-21 (`8168bf2`). Se conservan como historial; el estado vigente está en la sección 0.
 
 ## 1. Resumen ejecutivo
 

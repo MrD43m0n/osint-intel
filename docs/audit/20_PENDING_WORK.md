@@ -402,6 +402,10 @@ Origen: `/revision-produccion` sobre `8168bf2`, informe en `docs/audit/22_PRODUC
 | PW-D01 | Architecture Decision Records | Documentación | P2 | 1 sem | En progreso |
 | PW-D02 | Runbooks Operacionales | Documentación | P2 | 1–2 sem | Abierto |
 | PW-D03 | API Documentation | Documentación | P3 | 3–5 días | En progreso |
+| PW-R20 | Perfil de producción arranca (PR-71) | Release | P0 | 1 día | Abierto (re-revisión 2026-12-24, Bloqueante). Acción del usuario: `CORS_ORIGINS` en `.env` raíz y rotar `DB_PASSWORD` (24+ caracteres) con `ALTER USER` en `osint_db`. Luego `docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q` |
+| PW-R21 | ENV fail-closed (PR-72) | Seguridad | P1 | 1 día | En progreso (2026-12-24): default de `ENV` cambiado a `production` en `backend/app/core/config.py`. Verificado: suite completa 416 passed, 19 skipped; ruff app limpio; backend dev sigue healthy con ENV=development. Pendiente: `docker-compose.yml` no se ha tocado (requiere OK por archivo si se quiere fijar ENV en el base) |
+| PW-R22 | Restore validado antes del DROP (PR-73) | Operación | P1 | 2 días | Abierto (Alta). `gzip -t` antes de `DROP DATABASE` en `scripts/restore.sh` y prueba backup→restore en base temporal |
+| PW-R23 | Un solo proceso uvicorn (PR-74, confirma PR-32) | Rendimiento | P1 | 2–3 sem | Abierto (Alta). Separar pipeline y APScheduler de la API; luego varios workers. Techo medido de unas 24 req/s |
 
 ---
 

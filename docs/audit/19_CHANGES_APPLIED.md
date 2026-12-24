@@ -1939,3 +1939,21 @@ Estado de cada hallazgo y su verificaci√≥n: `22_PRODUCTION_READINESS.md`, secci√
 ## 107. Restaurado el rate limit en dev
 
 - Eliminada la linea RATE_LIMIT_ENABLED=false de backend/.env (no versionado); el valor por defecto True vuelve a aplicar. Backend recreado, healthy; settings.RATE_LIMIT_ENABLED = True.
+
+## 108. Re-revision de salida a produccion (2026-12-24, commit 22d0826)
+
+- Cinco revisores en paralelo (qa-funcional, security-auditor, connections-auditor, performance-auditor, release-engineer). Ninguno modifico el repositorio.
+- Veredicto: NO-GO, con 1 Bloqueante (PR-71) y 3 Altas (PR-72, PR-73, PR-74). Detalle en 22_PRODUCTION_READINESS.md seccion 0.
+- Registrados en 20_PENDING_WORK.md: PW-R20 a PW-R23.
+- No verificados: PR-48, PR-49, PR-50, PR-29, PR-52 (arrastrados); caida real de Kafka y Redis; perfil de produccion en vivo; G6 con sesion real.
+
+## 109. Lote A (parcial): ENV fail-closed (PR-72)
+
+- backend/app/core/config.py: ENV por defecto pasa de development a production. El backend de desarrollo sigue con ENV=development desde backend/.env; los tests fijan ENV=testing.
+- Verificado: suite completa del backend 416 passed, 19 skipped (contra osint_db_test); ruff app limpio; /health/live y /docs 200 en dev.
+- No tocados: docker-compose*.yml, backend/.env, .env raiz (requieren OK por archivo o accion del usuario).
+
+## 110. Lote A: REL-2 (REDIS_URL con contrasena en backend/.env)
+
+- backend/.env (no versionado): REDIS_URL ahora incluye la contrasena de REDIS_PASSWORD (valor no registrado). Verificado: ping autenticado a Redis = True. Contenedores no afectados: compose sobrescribe REDIS_URL.
+- Copia temporal de backend/.env eliminada tras la prueba.

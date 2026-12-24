@@ -9,7 +9,9 @@ logger = logging.getLogger(__name__)
 class Settings(BaseSettings):
     API_KEY: Optional[str] = None
 
-    ENV: str = "development"
+    # Fail-closed (PR-72): sin ENV explicito se valida como produccion.
+    # Desarrollo lo fija backend/.env (ENV=development) y los tests lo fijan a testing.
+    ENV: str = "production"
     DATABASE_URL: str
     KAFKA_BOOTSTRAP_SERVERS: str
     REDIS_URL: str
