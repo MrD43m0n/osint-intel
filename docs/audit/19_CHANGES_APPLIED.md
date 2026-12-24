@@ -1985,3 +1985,10 @@ Estado de cada hallazgo y su verificaci√≥n: `22_PRODUCTION_READINESS.md`, secci√
 - Fuentes OSINT (sismos, sutran, bomberos, militares, noticias): TIMEOUT de 20 a 15 s (CON-7).
 - Verificado: suite completa 416 passed, 19 skipped; ruff app limpio; engine carga; backend dev healthy.
 - Pendiente por decision del usuario: CON-4 (Kafka en /health/ready, PR-64) y CON-3 (topics y auto-create en docker-compose.yml, archivo de produccion). Pendiente de implementar: CON-8 (Datacrim con respaldo stale). CON-9 queda como decision de PW-I04.
+
+## 115. Lote F (parcial): release (REL-16)
+
+- backend/.dockerignore: excluidos loadtest/, tests/, requirements-dev.txt, pytest.ini, seed_*.py, add_100_events.py, update_coords.py, uploads/ (REL-16).
+- Verificado: ningun modulo de app/ importa esas rutas; imagen de backend construye; las rutas excluidas no estan en la imagen; migrations/, app/ y alembic.ini presentes; import de app.main OK con las variables de desarrollo. Imagen temporal eliminada.
+- Pendiente de OK por archivo de produccion: REL-5 (frontend/nginx.conf), REL-6, REL-7, REL-8 (docker-compose.yml, docker-compose.prod.yml, backend/Dockerfile), REL-15 (Dockerfiles y compose), REL-10, REL-11, REL-12 (.github/workflows/ci.yml), REL-14 (.github/dependabot.yml).
+- Pendiente de datos del usuario: REL-13 (versiones exactas de ruff y mypy; no se inventan).

@@ -11,3 +11,12 @@ build/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+# REL-16: herramientas de prueba y de carga y scripts de seed no van a la imagen de produccion.
+loadtest/
+tests/
+requirements-dev.txt
+pytest.ini
+seed_*.py
+add_100_events.py
+update_coords.py
+uploads/
