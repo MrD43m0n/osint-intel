@@ -1977,3 +1977,11 @@ Estado de cada hallazgo y su verificaci√≥n: `22_PRODUCTION_READINESS.md`, secci√
 - backend/app/services/datacrim_service.py: ARCGIS_BREAKER_SECONDS de 30 a 120 (PERF-4). El timeout (5,10) no cambia: el test de resiliencia lo fija.
 - Verificado: suite completa 416 passed, 19 skipped; ruff app limpio.
 - No tocado: PR-74 (separar pipeline de la API y varios workers, arquitectura, PW-R23). PERF-3 (tokens por usuario de prueba) requiere crear cuentas de prueba, que necesita aprobacion.
+
+## 114. Lote E (parcial): conexiones (CON-5, CON-6, CON-7)
+
+- backend/app/core/cached.py: cliente Redis de @cached con socket_connect_timeout=2 y socket_timeout=2 (CON-5).
+- backend/app/core/database.py: connect_timeout=5 y statement_timeout=30 s en el engine de Postgres (CON-6). Consultas de mas de 30 s fallaran; ninguna medida en vivo supera eso.
+- Fuentes OSINT (sismos, sutran, bomberos, militares, noticias): TIMEOUT de 20 a 15 s (CON-7).
+- Verificado: suite completa 416 passed, 19 skipped; ruff app limpio; engine carga; backend dev healthy.
+- Pendiente por decision del usuario: CON-4 (Kafka en /health/ready, PR-64) y CON-3 (topics y auto-create en docker-compose.yml, archivo de produccion). Pendiente de implementar: CON-8 (Datacrim con respaldo stale). CON-9 queda como decision de PW-I04.

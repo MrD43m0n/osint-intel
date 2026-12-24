@@ -7,7 +7,7 @@ from app.core.source_cache import TTL_FAST, source_cached
 BASE_URL = "https://sgonorte.bomberosperu.gob.pe"
 SCRAPE_URL = f"{BASE_URL}/24horas/"
 
-TIMEOUT = 20
+TIMEOUT = 15  # CON-7: antes 20 s; un endpoint colgado ya no acumula hilos tanto tiempo.
 
 COLOR_MAP = {
     "#1565C0": "Emergencia Médica",

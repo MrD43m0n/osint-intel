@@ -7,6 +7,8 @@ engine = create_engine(
     pool_size=settings.DB_POOL_SIZE,
     max_overflow=settings.DB_MAX_OVERFLOW,
     pool_pre_ping=True,
+    # CON-6: falla rapido si el host no responde y corta consultas colgadas (30 s).
+    connect_args={"connect_timeout": 5, "options": "-c statement_timeout=30000"},
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

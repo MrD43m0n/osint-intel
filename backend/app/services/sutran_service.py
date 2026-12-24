@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 # firewall (WatchGuard) y la verificación TLS falla. Los datos son públicos, pero por HTTP
 # no hay garantía de integridad en tránsito (PR-17).
 BASE = "http://gis.sutran.gob.pe/alerta_sutran"
-TIMEOUT = 20
+TIMEOUT = 15  # CON-7: antes 20 s; un endpoint colgado ya no acumula hilos tanto tiempo.
 
 MOTIVO_ICONS = {
     "HUMANO": "HUMANO",

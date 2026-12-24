@@ -3,7 +3,7 @@ import requests
 from app.core.source_cache import TTL_FAST, source_cached
 
 API_BASE = "https://ultimosismo.igp.gob.pe/api"
-TIMEOUT = 20
+TIMEOUT = 15  # CON-7: antes 20 s; un endpoint colgado ya no acumula hilos tanto tiempo.
 
 
 @source_cached("sismos.year", ttl=TTL_FAST)

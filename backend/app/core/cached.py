@@ -15,7 +15,12 @@ def _get_client():
     global REDIS_CLIENT
     if REDIS_CLIENT is None:
         import redis as _redis
-        REDIS_CLIENT = _redis.from_url(REDIS_URL, decode_responses=True)
+        REDIS_CLIENT = _redis.from_url(
+            REDIS_URL,
+            decode_responses=True,
+            socket_connect_timeout=2,
+            socket_timeout=2,
+        )
     return REDIS_CLIENT
 
 
