@@ -154,6 +154,32 @@ class Settings(BaseSettings):
                 "ADMIN_PASSWORD es un valor por defecto conocido. Usa una contraseña única."
             )
 
+        # SEC-1: API_KEY concede rol admin sin identidad de usuario (auth.py).
+        if self.API_KEY:
+            errors.append("API_KEY no está permitido en producción: concede rol admin sin identidad de usuario.")
+
+        # SEC-2: vida del refresh token y entropía mínima del secreto de firma.
+        if self.REFRESH_TOKEN_EXPIRATION_HOURS > 168:
+            errors.append("REFRESH_TOKEN_EXPIRATION_HOURS no puede superar 168 en producción (sin revocación de sesiones).")
+        if self.JWT_SECRET and len(set(self.JWT_SECRET)) < 8:
+            errors.append("JWT_SECRET tiene muy poca entropía (menos de 8 caracteres distintos).")
+
+        # SEC-3 y PR-55: misma política de contraseña que el registro de usuarios.
+        pw = self.ADMIN_PASSWORD or ""
+        if pw and (len(pw) < 10 or not any(c.isalpha() for c in pw) or not any(c.isdigit() for c in pw)):
+            errors.append("ADMIN_PASSWORD no cumple la política: mínimo 10 caracteres, con letra y dígito.")
+
+        # REL-9 y PR-51: registro público cerrado, nombre de admin no previsible y contraseña de BD con longitud mínima.
+        if self.PUBLIC_REGISTRATION_ENABLED:
+            errors.append("PUBLIC_REGISTRATION_ENABLED=true no está permitido en producción (PR-51).")
+        if (self.ADMIN_USERNAME or "").strip().lower() in ("admin", "administrator", "root"):
+            errors.append("ADMIN_USERNAME es un nombre previsible. Usa un nombre propio.")
+        if self.DATABASE_URL and "postgresql" in self.DATABASE_URL:
+            from urllib.parse import urlparse as _pg
+            db_pw = _pg(self.DATABASE_URL).password or ""
+            if db_pw and len(db_pw) < 16:
+                errors.append("La contraseña de la base de datos es demasiado corta (mínimo 16 caracteres).")
+
         if errors:
             raise RuntimeError(
                 "FATAL: Configuración de producción inválida:\n" +

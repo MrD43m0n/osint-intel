@@ -5,12 +5,12 @@ import pytest
 
 from app.core.config import Settings
 
-STRONG = "x" * 40
+STRONG = "Qz7pL2mK9vR4xN8bT1cW6yH3sF5dG0aJ"
 BASE = dict(
     ENV="production",
     JWT_SECRET=STRONG,
     CORS_ORIGINS="https://osint.example.gob.pe",
-    ADMIN_USERNAME="admin",
+    ADMIN_USERNAME="coordinador-cop",
     ADMIN_PASSWORD="Xq9!vlong-unique-7731",
     DATABASE_URL="postgresql+psycopg2://app:Xq9!vlong-unique-7731@db:5432/osint",
     REDIS_URL="redis://:Xq9-redis-unique-7731@redis:6379/0",

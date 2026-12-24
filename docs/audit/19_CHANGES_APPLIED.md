@@ -1957,3 +1957,9 @@ Estado de cada hallazgo y su verificaci√≥n: `22_PRODUCTION_READINESS.md`, secci√
 
 - backend/.env (no versionado): REDIS_URL ahora incluye la contrasena de REDIS_PASSWORD (valor no registrado). Verificado: ping autenticado a Redis = True. Contenedores no afectados: compose sobrescribe REDIS_URL.
 - Copia temporal de backend/.env eliminada tras la prueba.
+
+## 111. Lote B: validacion de produccion (SEC-1, SEC-2, SEC-3, REL-9)
+
+- backend/app/core/config.py, validate_production(): rechaza API_KEY (SEC-1); refresh mayor de 168 h y JWT_SECRET con menos de 8 caracteres distintos (SEC-2); ADMIN_PASSWORD que no cumple 10 caracteres con letra y digito (SEC-3); registro publico activo, ADMIN_USERNAME admin/administrator/root y contrasena de BD de menos de 16 caracteres (REL-9, PR-51).
+- tests/core/test_config_production.py: fixture con JWT_SECRET de entropia suficiente y ADMIN_USERNAME no previsible. Ambos eran valores que ahora se rechazan.
+- Verificado: cada regla se dispara con un valor malo; tests de configuracion 18 passed; suite completa 416 passed, 19 skipped; ruff app limpio; backend de desarrollo healthy y /docs 200.
