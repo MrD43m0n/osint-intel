@@ -7,7 +7,7 @@
 | **Commit evaluado** | `aff7cfb` (rama `main`, CI verde en los 9 jobs). Sección 0-bis: `22d0826`. Secciones 1 a 7: `8168bf2` |
 | **Orquestador** | skill `/revision-produccion` (Fases 0–2) |
 | **Agentes** | `qa-funcional`, `security-auditor`, `connections-auditor`, `performance-auditor`, `release-engineer` |
-| **Veredicto** | **NO-GO** hasta verificar G12 (rendimiento): 0 Bloqueantes y 0 Altas abiertas tras los lotes I, J, PR-79, PR-71, PR-73, PR-80 y PR-83 (sección 0) |
+| **Veredicto** | **GO con condiciones** (2026-12-26, decisión del responsable). Condiciones aceptadas: (1) G12 como excepción documentada: Datacrim sin snapshot mientras ArcGIS no responda, y el módulo oculto en la interfaz (`DATACRIM_ENABLED=false`); (2) G5: los 500 de `/c2/incidents/{id}/timeline` (PR-89) y de `/files` (PR-80) corregidos en código y desplegados, sin prueba con datos reales; (3) G4, G6, G10 y G11 parciales (ver sección 10); (4) Medias y Bajas abiertas, incluidos PR-91, PR-94 y PR-95, que requieren acción humana o decisión. Detalle en la sección 10 |
 
 Todo lo afirmado aquí sale de comandos ejecutados durante la revisión. La evidencia en bruto y los scripts quedaron en el scratchpad de la sesión (`revision/<agente>/`). Lo que no se pudo ejecutar figura en la sección 7 como "no verificado". En las Fases 0–2 no se modificó código ni configuración del repositorio.
 
@@ -400,7 +400,7 @@ Cada lote se ejecuta con `/revision-produccion corregir <lote>` tras su aprobaci
 - **Rendimiento con volumen de datos real** (`events` está vacía) y de los WebSockets.
 - **Tiempos orientativos:** los cinco agentes compartían el backend y el cupo de rate limit de 127.0.0.1.
 
-## 10. Lote K: cerrar G5 y los criterios parciales (código aplicado sin commit, 2026-12-26)
+## 10. Lote K: cerrar G5 y los criterios parciales (código y despliegue hechos, 2026-12-26)
 
 Preparado el 2026-12-26 a partir de la lectura del código y de una comprobación en vivo. **Aplicados en código:** PR-89 (esquema `IncidentTimelineEntry.id` como UUID, pruebas en `tests/routes/test_c2_timeline.py`) y PR-84 (`ENV=""` como producción, `JWT_ALGORITHM` HMAC y contraseña de Redis de 16 caracteres o más, pruebas en `tests/core/test_config_pr84.py`). Suite backend 470 passed, 19 skipped. **Pendiente:** desplegar (reconstruir la imagen), G6, G10, G11 y G4.
 
@@ -417,3 +417,13 @@ Preparado el 2026-12-26 a partir de la lectura del código y de una comprobació
 **Documentación a corregir en la misma pasada:** la tabla de cabecera (línea 10) y el resumen (línea 18) siguen diciendo NO-GO por G12, y el texto del lote J dice "sin commit" aunque está en `19961b9`. Hay que sincronizarlos con esta sección.
 
 **No incluido:** PR-94 (backups), PR-95 (CVE de imágenes de infraestructura) y PR-91 (`stamp head`) son decisiones o acciones humanas o de producción. Se reportan y no se corrigen sin tu OK.
+
+## 11. Veredicto registrado: GO con condiciones (2026-12-26)
+
+Decisión del responsable de la plataforma tras revisar las condiciones de la sección 10 y la cabecera. Condiciones abiertas que el veredicto acepta:
+
+- **G12:** excepción documentada. Datacrim no sirve datos si ArcGIS no responde y no hay snapshot. El módulo está oculto en la interfaz (`DATACRIM_ENABLED=false`) hasta restablecer la fuente. Pendiente: generar el snapshot y probarlo con la fuente caída.
+- **G5:** corregido en código y desplegado (commit `3a3518a`). Pendiente de prueba con datos reales en la pila de producción.
+- **G4, G6, G10, G11:** parciales. G10 requiere aprobación caso por caso porque toca `.github/workflows/ci.yml`.
+- **Medias y Bajas:** abiertas. PR-91 (`stamp head`), PR-94 (backups) y PR-95 (CVE de imágenes de infraestructura) requieren acción o decisión humana.
+
