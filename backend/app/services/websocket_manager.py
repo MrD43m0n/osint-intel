@@ -59,15 +59,19 @@ class WebSocketManager:
             self.disconnect(conn)
 
     def broadcast_sync(self, message: dict):
-        """Difunde desde código síncrono: el hilo del loop o cualquier otro hilo.
+        """Emite un evento desde código síncrono (hilos del threadpool, consumidores, loop).
 
-        Antes salía sin enviar si el hilo llamador no tenía loop en ejecución, que es el caso de
-        todos los llamadores reales, así que ningún evento llegaba a los clientes (PR-50).
+        Con relay (WS_RELAY_PUBLISH en el worker, WS_RELAY_SUBSCRIBE en la API) el evento va a Redis y
+        el suscriptor de cada proceso lo reparte a sus clientes: cada cliente lo recibe una sola vez
+        (PR-76). Si Redis no responde, se difunde solo a los clientes de este proceso para no perderlo.
         """
-        if settings.WS_RELAY_PUBLISH:
-            # Worker: no tiene clientes; el evento va a la API por Redis (PR-32).
-            _publish_to_relay(message)
+        if (settings.WS_RELAY_PUBLISH or settings.WS_RELAY_SUBSCRIBE) and _publish_to_relay(message):
             return
+        self.broadcast_local_sync(message)
+
+    def broadcast_local_sync(self, message: dict):
+        """Difunde solo a los clientes de este proceso. Lo usa el suscriptor del relay: volver a
+        publicar ahí crearía un bucle."""
         if not self._connections:
             return
         try:
@@ -89,8 +93,8 @@ _relay_client = None
 _relay_lock = threading.Lock()
 
 
-def _publish_to_relay(message: dict) -> None:
-    """Publica un evento en el canal de Redis. Nunca lanza: un fallo no debe parar el pipeline."""
+def _publish_to_relay(message: dict) -> bool:
+    """Publica un evento en el canal de Redis. Devuelve False si no pudo; nunca lanza."""
     global _relay_client
     try:
         import redis
@@ -99,10 +103,12 @@ def _publish_to_relay(message: dict) -> None:
                 _relay_client = redis.from_url(settings.REDIS_URL, socket_connect_timeout=2, socket_timeout=2)
             client = _relay_client
         client.publish(settings.WS_RELAY_CHANNEL, json.dumps(message, default=str))
+        return True
     except Exception as e:
         with _relay_lock:
             _relay_client = None
         logger.warning("No se pudo publicar evento WebSocket en Redis: %s", e)
+        return False
 
 
 def start_ws_relay_subscriber() -> threading.Thread:
@@ -117,7 +123,7 @@ def start_ws_relay_subscriber() -> threading.Thread:
                 pubsub.subscribe(settings.WS_RELAY_CHANNEL)
                 for msg in pubsub.listen():
                     if msg.get("type") == "message":
-                        ws_manager.broadcast_sync(json.loads(msg["data"]))
+                        ws_manager.broadcast_local_sync(json.loads(msg["data"]))
             except Exception as e:
                 logger.warning("Relay WebSocket desconectado, reintentando: %s", e)
                 time.sleep(2)

@@ -20,22 +20,21 @@ export function LiveAlertToast() {
     const lastEvent = state.lastEvent
     if (!lastEvent || lastEvent === prev.lastEvent) return
 
-    if (
-      lastEvent.type === "critical_alert.created" ||
-      lastEvent.type === "incident.created" ||
-      lastEvent.type === "incident.severity_changed"
-    ) {
-      const data = lastEvent.data
-      const newAlert: AlertToast = {
-        id: `alert-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        type: lastEvent.type,
-        title: (data?.title as string) || lastEvent.type.replace(/\./g, " "),
-        message: (data?.message as string) || (data?.risk_summary as string) || "",
-        severity: (data?.severity as string) || "info",
-        timestamp: Date.now(),
-      }
-      setAlerts((prev) => [newAlert, ...prev].slice(0, 5))
+    // Solo avisos que piden atención: alertas de riesgo alto o crítico y nuevos incidentes.
+    // new_alert trae sus campos en la raíz del mensaje (PR-77).
+    const isAlert = lastEvent.type === "new_alert" && (lastEvent.severity === "alto" || lastEvent.severity === "critico")
+    if (!isAlert && lastEvent.type !== "new_incident") return
+
+    const data: Record<string, unknown> = lastEvent.type === "new_alert" ? lastEvent : (lastEvent.data ?? {})
+    const newAlert: AlertToast = {
+      id: `alert-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      type: lastEvent.type,
+      title: (data.title as string) || lastEvent.type.replace(/_/g, " "),
+      message: (data.message as string) || "",
+      severity: (data.severity as string) || "info",
+      timestamp: Date.now(),
     }
+    setAlerts((prev) => [newAlert, ...prev].slice(0, 5))
   }), [])
 
   const dismissAlert = (id: string) => {

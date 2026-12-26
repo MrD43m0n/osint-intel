@@ -4,25 +4,29 @@ import { useCopStore } from "./useCopStore"
 import { useRiskStore } from "./useRiskStore"
 import { useResourceStore } from "./useResourceStore"
 
+// Nombres exactos que emite el backend (cop_service._broadcast_ws, c2_enhanced, risk_engine). Antes el
+// store esperaba nombres como "incident.created" que nadie emitía, así que casi ningún evento actualizaba
+// la pantalla (PR-77).
 type WsEventType =
   | "ping"
-  | "incident.created"
-  | "incident.updated"
-  | "incident.severity_changed"
-  | "incident.confirmed"
-  | "incident.closed"
-  | "risk.updated"
-  | "correlation.created"
-  | "source.added"
-  | "recommendation.created"
+  | "new_incident"
+  | "incident_updated"
+  | "incident_deleted"
+  | "resource_updated"
   | "resource.status_changed"
+  | "layer_update"
+  | "geofence_update"
+  | "decision.created"
   | "task.assigned"
-  | "critical_alert.created"
+  | "new_alert"
+  | "risk.updated"
 
 interface WsEvent {
   type: WsEventType
-  data: Record<string, unknown>
+  // COP: los campos van en `data`. new_alert: van en la raíz del mensaje.
+  data?: Record<string, unknown>
   timestamp?: string
+  [key: string]: unknown
 }
 
 interface WsState {
@@ -51,26 +55,28 @@ function handleWsMessage(event: MessageEvent) {
 
     // Dispatch to relevant stores based on event type
     switch (msg.type) {
-      case "incident.created":
-      case "incident.updated":
-      case "incident.confirmed":
-      case "incident.severity_changed":
+      case "new_incident":
+      case "incident_updated":
+      case "incident_deleted":
         useCopStore.getState().fetchIncidents()
         useCopStore.getState().fetchKpis()
         break
-      case "incident.closed":
-        useCopStore.getState().fetchIncidents()
-        useCopStore.getState().fetchKpis()
-        break
-      case "risk.updated":
-        useRiskStore.getState().fetchHotzones()
-        break
+      case "resource_updated":
       case "resource.status_changed":
         useCopStore.getState().fetchResources()
         useResourceStore.getState().fetchResources()
         break
-      case "critical_alert.created":
+      case "layer_update":
+        useCopStore.getState().fetchLayers()
+        break
+      case "geofence_update":
+        useCopStore.getState().fetchGeofences()
+        break
+      case "new_alert":
         useCopStore.getState().addNotification()
+        break
+      case "risk.updated":
+        useRiskStore.getState().fetchHotzones()
         break
     }
   } catch {

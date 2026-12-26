@@ -17,6 +17,7 @@ from app.models import raw_item, event, alert, user, audit_log, cop, sitrep  # n
 from app.routes import raw_items, health, nlp, events, alerts, kpis, activity, event_types, sources, entities, auth, users, audit, datacrim, bomberos, sutran, sismos, cnat, noticias, militares, dashboard, mapa, cop as cop_router, sitrep as sitrep_router, c2_enhanced, ml, files, admin, ai, metrics as metrics_router  # noqa: E402
 from app.services.websocket_manager import heartbeat, ws_manager  # noqa: E402
 from app.core.ws_auth import authenticate_ws  # noqa: E402
+from app.core.concurrency import ConcurrencyLimitMiddleware  # noqa: E402
 
 
 @asynccontextmanager
@@ -29,15 +30,17 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("OpenTelemetry tracing setup skipped: %s", e)
 
-    Base.metadata.create_all(bind=engine)
-
-    try:
-        from sqlalchemy import text
-        with engine.connect() as conn:
-            conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-            conn.commit()
-    except Exception:
-        pass
+    # PR-78: con varios workers cada uno ejecuta este arranque. El lock de sesión serializa la creación
+    # del esquema; sin él, dos procesos sobre una base vacía chocaban en pg_type y uno no arrancaba.
+    from sqlalchemy import text
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(724074)"))
+        try:
+            with conn.begin_nested():  # savepoint: si falta pgvector, no aborta la transacción
+                conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        except Exception as e:
+            logger.warning("Extensión pgvector no disponible: %s", e)
+        Base.metadata.create_all(bind=conn)
 
     from sqlalchemy.orm import Session
     from app.core.database import SessionLocal
@@ -104,6 +107,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+# PR-81: como mucho 25 peticiones HTTP activas por proceso, por debajo del pool de 30 conexiones.
+app.add_middleware(ConcurrencyLimitMiddleware, limit=25)
 
 from app.core.rate_limiter import rate_limit_middleware  # noqa: E402
 app.middleware("http")(rate_limit_middleware)
@@ -128,8 +133,8 @@ async def metrics_middleware(request: Request, call_next):
     start = time.time()
     response = await call_next(request)
     duration_ms = (time.time() - start) * 1000
-    from app.core.metrics import metrics
-    metrics.record_request(request.method, request.url.path, response.status_code, duration_ms)
+    from app.core.metrics import metrics, route_label
+    metrics.record_request(request.method, route_label(request.scope), response.status_code, duration_ms)
     return response
 
 

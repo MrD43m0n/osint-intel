@@ -2083,3 +2083,15 @@ Escenario: LectorOsint de PW-T03 (events 3, auth/me 2, health/live 1), think tim
 - **Verificado:** backend 442 passed, 19 skipped; ruff limpio; mypy 242 errores (antes 243). En contenedores temporales con Kafka, Postgres, Redis, worker y modelo de embeddings reales: 12 mensajes enviados, 12 en `nlp-results`, `event-results` y `risk-results`, 2 en `alerts`, sin errores en el log.
 - **No verificado:** ingesta real sostenida. `INGESTION_ENABLED` sigue en false.
 - **Hallazgo nuevo, sin corregir:** PR-99, el riesgo no tiene en cuenta fallecidos ni heridos.
+
+## 124. Lote J: varios workers y estabilidad (PR-76, PR-77, PR-78, PR-81, PR-82; PR-79 pendiente)
+
+- **PR-76** (`websocket_manager.py`): con relay configurado (`WS_RELAY_PUBLISH` en el worker o `WS_RELAY_SUBSCRIBE` en la API), `broadcast_sync` publica en Redis y el suscriptor reparte a los clientes de cada proceso. El suscriptor usa `broadcast_local_sync`, así que no hay bucle. Si Redis falla, se entrega localmente. Antes la API con suscriptor entregaba solo a los clientes de su propio proceso.
+- **PR-77** (`useWebSocketStore.ts`, `LiveAlertToast.tsx`): el store escuchaba nombres que el backend nunca emitía (`incident.created`…). Ahora escucha los reales: `new_incident`, `incident_updated`, `incident_deleted`, `resource_updated`, `layer_update`, `geofence_update`, `new_alert` (campos en la raíz), `decision.created`. El aviso flotante sale solo para `new_alert` con severidad alto o crítico y para `new_incident`. Nuevo `useWebSocketStore.test.ts` (contrato con el backend).
+- **PR-78** (`main.py`): el arranque toma `pg_advisory_xact_lock(724074)` y crea pgvector (dentro de un savepoint) y el esquema en la misma transacción. Verificado: 2 workers arrancan sobre base vacía, `/health/ready` 200, sin errores en log.
+- **PR-81** (`core/concurrency.py`, nuevo): semáforo de 25 peticiones activas por proceso; si no hay plaza en 10 s, 503 con `Retry-After: 5`. Exentos `/health/live` y WebSocket. Pruebas en `tests/core/test_concurrency_limit.py`.
+- **PR-82** (`core/metrics.py`, `main.py`): la etiqueta de métrica es la plantilla de ruta (`route_label`), o `unmatched` si no hay ruta.
+- **PR-79 (no aplicado):** `backend/Dockerfile` sigue con `CMD uvicorn` directo. Comprobado en local que `import app.core.config` sale con código 1 en producción con valores inválidos y con 0 en desarrollo. Propuesta: `CMD ["sh","-c","python -c 'import app.core.config' && exec uvicorn ..."]`. Pendiente de OK y de una prueba con la imagen.
+- **Verificado:** backend 448 passed, 19 skipped (antes 442); ruff limpio; mypy 242 errores (antes 243). Frontend: vitest 481 passed (44 archivos), `tsc -b` y `npm run lint` sin errores, `npm run build` correcto.
+- **No verificado:** que un evento emitido en un worker llegue a los clientes conectados al otro en una pila real con 2 workers (PR-76); ráfaga de PR-81 y carga de PR-82 contra la imagen nueva; reinicio en bucle con el CMD nuevo (PR-79).
+- **Sin commit.** Los archivos de lote I ya están en `a56d3dd`.

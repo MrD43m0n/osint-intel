@@ -47,3 +47,36 @@ def test_background_jobs_return_no_scheduler_when_everything_is_disabled(monkeyp
 
     assert scheduler is None
     start.assert_called_once()
+
+
+def test_api_with_subscriber_publishes_and_does_not_deliver_twice(monkeypatch):
+    """PR-76: la API publica en el relay y el suscriptor reparte; el envío local no se repite."""
+    monkeypatch.setattr(settings, "WS_RELAY_PUBLISH", False)
+    monkeypatch.setattr(settings, "WS_RELAY_SUBSCRIBE", True)
+    monkeypatch.setattr(wm, "_relay_client", None)
+    manager = wm.WebSocketManager()
+    client = MagicMock()
+    with patch("redis.from_url", return_value=client), patch.object(manager, "broadcast_local_sync") as local:
+        manager.broadcast_sync({"type": "new_incident", "data": {"id": "1"}})
+
+    client.publish.assert_called_once()
+    local.assert_not_called()
+
+
+def test_relay_failure_falls_back_to_local_delivery(relay_publish):
+    manager = wm.WebSocketManager()
+    with patch("redis.from_url", side_effect=ConnectionError("redis caído")), \
+            patch.object(manager, "broadcast_local_sync") as local:
+        manager.broadcast_sync({"type": "new_alert"})
+
+    local.assert_called_once_with({"type": "new_alert"})
+
+
+def test_subscriber_delivers_locally_without_republishing(monkeypatch):
+    monkeypatch.setattr(settings, "WS_RELAY_PUBLISH", True)
+    manager = wm.WebSocketManager()
+    with patch("redis.from_url") as from_url, patch.object(manager, "broadcast_local_sync") as local:
+        manager.broadcast_local_sync({"type": "x"})
+
+    from_url.assert_not_called()
+    local.assert_called_once()

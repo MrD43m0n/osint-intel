@@ -2,6 +2,7 @@ import logging
 import os
 import threading
 from collections import defaultdict
+from typing import Any, Mapping
 
 from prometheus_client import (
     CollectorRegistry,
@@ -76,6 +77,16 @@ NLP_CLASSIFIER_CONFIDENCE = Histogram(
     buckets=(0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
     registry=registry,
 )
+
+
+def route_label(scope: Mapping[str, Any]) -> str:
+    """Etiqueta de una petición: la plantilla de la ruta (`/events/{event_id}`), no la URL.
+
+    Con la URL literal cada id creaba series nuevas, sin límite, también con 404 y 429 (PR-82).
+    Las peticiones sin ruta coincidente van a "unmatched".
+    """
+    route = scope.get("route")
+    return getattr(route, "path", None) or "unmatched"
 
 
 class MetricsCollector:
