@@ -7,7 +7,7 @@
 | **Commit evaluado** | `aff7cfb` (rama `main`, CI verde en los 9 jobs). Sección 0-bis: `22d0826`. Secciones 1 a 7: `8168bf2` |
 | **Orquestador** | skill `/revision-produccion` (Fases 0–2) |
 | **Agentes** | `qa-funcional`, `security-auditor`, `connections-auditor`, `performance-auditor`, `release-engineer` |
-| **Veredicto** | **NO-GO**: 1 Bloqueante (PR-71) y 3 Altas abiertas tras los lotes I, J y PR-79 (sección 0) |
+| **Veredicto** | **NO-GO**: 0 Bloqueantes y 3 Altas abiertas tras los lotes I, J, PR-79 y PR-71 (sección 0) |
 
 Todo lo afirmado aquí sale de comandos ejecutados durante la revisión. La evidencia en bruto y los scripts quedaron en el scratchpad de la sesión (`revision/<agente>/`). Lo que no se pudo ejecutar figura en la sección 7 como "no verificado". En las Fases 0–2 no se modificó código ni configuración del repositorio.
 
@@ -29,7 +29,7 @@ PR-76, PR-78 y PR-79 los introdujo el paso 4 de PR-74 (`--workers 2`, commit `af
 
 | ID | Severidad | Hallazgo y evidencia | Origen | Prod. | Corrige |
 |---|---|---|---|---|---|
-| PR-71 | Bloqueante | **El `.env` raíz impide desplegar.** Falta `CORS_ORIGINS`; `DB_PASSWORD` es débil; `ADMIN_USERNAME` de `backend/.env` es un nombre previsible que `validate_production()` rechaza. La red viva sigue en 172.18.0.0/16: hace falta `down` (sin `-v`) y `up` | REL-1, CON-1 | sí | Usuario |
+| PR-71 | **Cerrado (2026-12-26, acción del usuario)**; era Bloqueante | Configuración de producción aplicada con la pila levantada desde cero: `CORS_ORIGINS` = IP de la máquina host (`http://192.168.101.81:3000`) en el `.env` raíz; contraseña de `osint` rotada con `ALTER USER` y guardada en ambos `.env` (32 caracteres, coincide); `ADMIN_USERNAME` cambiado en `backend/.env`; pila bajada sin `-v` y levantada con `docker-compose.yml` + `docker-compose.prod.yml`; red en 172.28.0.0/16. Comprobado: `ENV=production`, `validate_production()` pasa, `/health/ready` 200, frontend 200, sin errores en logs de backend ni worker. | REL-1, CON-1 | sí | Usuario |
 | PR-75 | **Cerrado (lote I)**; era Bloqueante | Verificado con Kafka, Postgres y worker reales en contenedores temporales: 12 de 12 mensajes llegan a `risk-results`, con evento y alerta (19 §123). Antes: **El pipeline no genera ningún evento ni alerta.** Tres contratos rotos en serie: `nlp_consumer.py:54` pasa `title` a `analyze()`, que no lo acepta (`nlp_service.py:168`); `analyze()` no devuelve `language` ni `event_type`; `risk_consumer.py:60` usa como número el dict de `calculate_risk()`. Reproducido con Kafka y worker reales: 3 mensajes en `raw-items`, 0 en `nlp-results`; 5 en `nlp-results`, 0 en `risk-results`. El worker sigue `healthy`. Existe desde el commit inicial. `test_nlp_consumer.py:65` simula `analyze` con otra firma. También rompe `POST /raw-items/ingest-demo` (`raw_items.py:73`) | QA-1, QA-5, REL-17 | no | `pipeline-engineer` + `test-writer` |
 | PR-76 | **Cerrado en código (lote J, sin commit): el relay Redis reparte cada evento una vez por proceso y, si Redis falla, cae a entrega local. Era** Alta | **Con 2 workers, los eventos emitidos por la API solo llegan a parte de los clientes.** `broadcast_sync` publica en Redis solo con `WS_RELAY_PUBLISH`, que solo activa el servicio `worker`. Medido: 100/100 entregas con 1 worker, 66/100 con 2. Activar la variable en la API no basta: el suscriptor llama a `broadcast_sync` y haría un bucle | CON-17, PERF-11 | no (en código) | `pipeline-engineer` + `test-writer` |
 | PR-77 | **Cerrado en código (lote J, sin commit): nombres de evento alineados con el backend; `new_alert` lee sus campos de la raíz. Era** Alta | **El COP ignora casi todos los eventos en vivo.** El backend emite `new_incident`, `incident_updated`, `new_alert`...; `useWebSocketStore.ts` espera `incident.created`, `critical_alert.created`... La pantalla dice "En vivo" y depende del sondeo de 30 s. Reabre PR-50 de extremo a extremo | CON-18 | no | `frontend-cop-specialist` |
@@ -74,7 +74,7 @@ PR-76, PR-78 y PR-79 los introdujo el paso 4 de PR-74 (`--workers 2`, commit `af
 
 | # | Criterio | Estado | Evidencia |
 |---|---|---|---|
-| G1 | 0 Bloqueantes; Altas cerradas o aceptadas | **NO** | 1 Bloqueante (PR-71) y 3 Altas |
+| G1 | 0 Bloqueantes; Altas cerradas o aceptadas | **NO** | 0 Bloqueantes; 3 Altas (PR-73, 80, 83) |
 | G2 | `pytest` completo en verde | **SÍ** | 442 passed, 19 skipped (12 con modelo HF, 7 E2E), 0 failed, tras el lote I |
 | G3 | `vitest`, `tsc`, `eslint`, `build` | **SÍ** | 473/473; 0 errores; build 1,81 s |
 | G4 | Playwright contra la app | **Parcial** | 15/15, pero simula toda la API |
