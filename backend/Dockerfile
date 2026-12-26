@@ -61,4 +61,7 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
 
 # REL-8: solo confiar en X-Forwarded-For de la red del compose; --timeout-graceful-shutdown da tiempo a cerrar al parar.
 # PR-74 paso 4: 2 workers (pool por proceso 10+20 => maximo ~60 conexiones de API + 30 del worker, bajo el limite de 100 de Postgres).
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--proxy-headers", "--forwarded-allow-ips", "172.28.0.0/16", "--timeout-graceful-shutdown", "25"]
+# PR-79: validar la configuracion antes de lanzar uvicorn. Sin esto, una configuracion invalida hacia que
+# uvicorn relanzara los workers en bucle (115 errores FATAL en ~1 min). `import app.core.config` ejecuta
+# validate_production() y sale con codigo 1; `exec` hace que uvicorn reciba las señales de parada.
+CMD ["sh", "-c", "python -c 'import app.core.config' && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips 172.28.0.0/16 --timeout-graceful-shutdown 25"]
