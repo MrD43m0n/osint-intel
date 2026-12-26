@@ -16,8 +16,7 @@ import { test, expect, type Page } from "@playwright/test"
  * `ws.onmessage`, hace `JSON.parse(event.data)` esperando un objeto
  * `{ type, data, timestamp? }`; ese objeto se guarda tal cual en
  * `lastEvent`. LiveAlertToast lee `lastEvent` y, si `lastEvent.type` es
- * "critical_alert.created", "incident.created" o
- * "incident.severity_changed", apila un toast nuevo (máx. 5) con
+ * "new_alert" (severidad alta o crítica) o "new_incident", apila un toast nuevo (máx. 5) con
  * `title`/`message`/`severity` tomados de `lastEvent.data` (severity usa
  * los valores en español "critico"/"alto", ver LiveAlertToast.tsx).
  *
@@ -90,13 +89,14 @@ async function mockCopData(page: Page) {
 async function routeCriticalAlertWs(page: Page) {
   await page.routeWebSocket("**/c2/ws**", (ws) => {
     ws.send(
+      // Mismo formato que emite risk_engine/engine.py: new_alert con los campos en la raíz (PR-77).
       JSON.stringify({
-        type: "critical_alert.created",
-        data: {
-          title: ALERT_TITLE,
-          message: ALERT_MESSAGE,
-          severity: "critico",
-        },
+        type: "new_alert",
+        event_id: 1,
+        title: ALERT_TITLE,
+        message: ALERT_MESSAGE,
+        severity: "critico",
+        score: 0.9,
       })
     )
   })
@@ -116,7 +116,7 @@ async function loginAndOpenCop(page: Page) {
 }
 
 test.describe("Alertas en tiempo real (COP)", () => {
-  test("al recibir critical_alert.created por WebSocket, el COP muestra un toast de alerta", async ({ page }) => {
+  test("al recibir new_alert crítico por WebSocket, el COP muestra un toast de alerta", async ({ page }) => {
     await mockApiCatchAll(page)
     await mockAuth(page)
     await mockCopData(page)
