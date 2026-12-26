@@ -19,6 +19,9 @@ def clock(monkeypatch):
     fake = FakeClock()
     source_cache._clear()
     monkeypatch.setattr(source_cache, "_now", fake)
+    # Solo memoria: Redis guarda con TTL real y no sigue el reloj simulado. En CI, con Redis activo,
+    # las lecturas de la prueba veian datos de ejecuciones anteriores.
+    monkeypatch.setattr(source_cache, "_redis", lambda: None)
     yield fake
     source_cache._clear()
 
