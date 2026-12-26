@@ -10,6 +10,10 @@ services:
     environment:
       ENV: production
       CORS_ORIGINS: ${CORS_ORIGINS:?Define CORS_ORIGINS en .env con origenes concretos}
+      # PR-74: metricas agregadas entre workers. El tmpfs empieza vacio en cada arranque.
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
+    tmpfs:
+      - /tmp/prometheus:mode=1777
     mem_limit: 3g
     cpus: 2.0
     stop_grace_period: 30s

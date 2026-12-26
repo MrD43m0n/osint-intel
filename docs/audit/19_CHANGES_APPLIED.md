@@ -2037,3 +2037,27 @@ Escenario: LectorOsint (events 3, auth/me 2, health/live 1), think time 1-3 s, 2
 - Metricas (app/core/metrics.py): con PROMETHEUS_MULTIPROC_DIR, /metrics agrega los valores de todos los procesos. Sin la variable, comportamiento anterior. Los gauges del pool usan livesum/max. Verificado con dos procesos escribiendo en el mismo directorio: 3 + 4 peticiones = 7.
 - Pendiente antes de usar varios workers: definir PROMETHEUS_MULTIPROC_DIR en compose de produccion, vaciar ese directorio al arrancar el contenedor, y el valor de --workers (paso 4, requiere OK). Las estadisticas de /admin/stats siguen siendo por proceso.
 - Verificado: backend 418 passed / 19 skipped (incluye 2 tests nuevos de estado compartido); ruff limpio.
+
+## 120. PR-74 paso 3: medicion con 1, 2 y 4 workers (entorno de desarrollo)
+
+Escenario: LectorOsint de PW-T03 (events 3, auth/me 2, health/live 1), think time 1-3 s, 100 usuarios, ramp 20/s, 2 min por corrida, Locust en la misma maquina que el stack. Backend en el mismo comando de produccion (uvicorn sin --reload, --workers N) mediante un override temporal fuera del repositorio; el contenedor se restauro al final con el compose de desarrollo. Cuentas loadtest001-100 creadas sin login HTTP (login limitado a 5/min) y eliminadas al terminar.
+
+| Workers | Peticiones | Fallos | req/s | p50 ms | p95 ms | p99 ms | Media ms |
+|---|---|---|---|---|---|---|---|
+| 1 | 5821 | 0 | 48.7 | 17 | 72 | 200 | 26.2 |
+| 2 | 5856 | 0 | 49.1 | 13 | 33 | 130 | 17.0 |
+| 4 | 5868 | 0 | 49.1 | 13 | 26 | 94 | 14.5 |
+
+- El req/s no cambia entre configuraciones porque lo fija el think time del cliente (100 usuarios x 1 peticion cada ~2 s); la mejora se ve en latencia. No es una prueba de saturacion: el techo real sigue sin medir (haria falta wait_time 0).
+- Memoria con 4 workers durante la carga (muestreo cada 10 s): proceso supervisor ~29 MB; cada worker entre 154 y 160 MB RSS; total aproximado 660 MB frente al limite mem_limit 3g del overlay de produccion. Con 2 workers, tras la carga, cada worker ~160 MB. No se muestreo memoria durante la corrida de 1 worker (154 MB al arrancar).
+- Los tres escenarios: 0 fallos, sin errores 5xx en los logs de la prueba.
+- Pendiente (paso 4, requiere OK explicito): --workers en backend/Dockerfile, PROMETHEUS_MULTIPROC_DIR y limpieza de ese directorio al arrancar en docker-compose.prod.yml.
+
+## 121. PR-74 paso 4: 2 workers en produccion
+
+- backend/Dockerfile: CMD de uvicorn con --workers 2 (aprobado por el usuario). Pool actual por proceso (DB_POOL_SIZE 10, DB_MAX_OVERFLOW 20): maximo ~60 conexiones de la API mas ~30 del worker, bajo el limite de 100 de Postgres.
+- docker-compose.prod.yml (aprobado por el usuario): PROMETHEUS_MULTIPROC_DIR=/tmp/prometheus en backend y tmpfs /tmp/prometheus con mode=1777. El tmpfs empieza vacio en cada arranque, asi que no hace falta script de limpieza.
+- Verificado: `docker compose -f docker-compose.yml -f docker-compose.prod.yml config` resuelve y muestra la variable y el tmpfs (con un CORS_ORIGINS de prueba solo en el comando).
+- Verificado en desarrollo (paso 3): uvicorn con --workers 2 sirve 100 usuarios con 0 fallos.
+- No verificado: la imagen backend no se ha reconstruido con el nuevo CMD ni se ha levantado el perfil de produccion. El arranque real queda pendiente.
+- Bloqueo previo sin cambiar: el perfil de produccion exige CORS_ORIGINS en .env raiz; hoy no esta definido (PR-71).

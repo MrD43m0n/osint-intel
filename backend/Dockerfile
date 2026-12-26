@@ -60,4 +60,5 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
   CMD curl -f http://localhost:8000/health/ready || exit 1
 
 # REL-8: solo confiar en X-Forwarded-For de la red del compose; --timeout-graceful-shutdown da tiempo a cerrar al parar.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "172.28.0.0/16", "--timeout-graceful-shutdown", "25"]
+# PR-74 paso 4: 2 workers (pool por proceso 10+20 => maximo ~60 conexiones de API + 30 del worker, bajo el limite de 100 de Postgres).
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--proxy-headers", "--forwarded-allow-ips", "172.28.0.0/16", "--timeout-graceful-shutdown", "25"]
