@@ -19,11 +19,12 @@ export function IncidentDetailDrawer() {
   const evaluateRisk = useRiskStore((s) => s.evaluateRisk)
   const currentRisk = useRiskStore((s) => s.currentRisk)
 
+  const incidentId = selectedIncident?.id
   useEffect(() => {
-    if (selectedIncident) {
-      fetchRecommendations(selectedIncident.id)
+    if (incidentId) {
+      fetchRecommendations(incidentId)
     }
-  }, [selectedIncident?.id])
+  }, [incidentId, fetchRecommendations])
 
   if (!selectedIncident) return null
 

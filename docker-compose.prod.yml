@@ -3,14 +3,54 @@
 # - Fija ENV=production en backend y worker: activa validate_production() y ambos se niegan a arrancar con valores por defecto.
 # - CORS_ORIGINS es obligatorio en .env (origenes concretos, nunca "*").
 # - Kafka no se publica al host; solo es accesible dentro de la red de Docker.
+# - CON-3: la creacion automatica de topics se desactiva y kafka-init crea los topics del sistema antes de backend y worker.
+# - REL-7: limites de memoria y CPU iniciales; recalibrar con `docker stats` durante la prueba de carga.
 services:
   backend:
     environment:
       ENV: production
       CORS_ORIGINS: ${CORS_ORIGINS:?Define CORS_ORIGINS en .env con origenes concretos}
+    mem_limit: 3g
+    cpus: 2.0
+    stop_grace_period: 30s
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
   worker:
     environment:
       ENV: production
       CORS_ORIGINS: ${CORS_ORIGINS:?Define CORS_ORIGINS en .env con origenes concretos}
+    mem_limit: 4g
+    cpus: 2.0
+    stop_grace_period: 30s
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+  db:
+    mem_limit: 2g
   kafka:
     ports: !reset []
+    environment:
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    mem_limit: 2g
+  zookeeper:
+    mem_limit: 512m
+  redis:
+    mem_limit: 384m
+  frontend:
+    mem_limit: 128m
+  kafka-init:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: osint_kafka_init
+    restart: "no"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        for t in raw-items nlp-results event-results alerts risk-results; do
+          kafka-topics --bootstrap-server kafka:9093 --create --if-not-exists --topic "$$t" --partitions 1 --replication-factor 1
+        done
+    networks:
+      - osint_network

@@ -2000,3 +2000,32 @@ Estado de cada hallazgo y su verificaci√≥n: `22_PRODUCTION_READINESS.md`, secci√
 - PERF-6: framer-motion desinstalado del frontend (no tenia uso en src/).
 - Verificado: backend 416 passed, 19 skipped; ruff limpio. Frontend: tsc OK, eslint 0 errores y 13 avisos, vitest 473/473, build OK.
 - Pendiente: QA-4 (13 avisos exhaustive-deps) requiere revisar cada efecto para no crear bucles; PERF-7 (indice compuesto en cop_operational_tasks) es una migracion de esquema y necesita aprobacion.
+
+## 117. Lote F (completo) y lote G (QA-4, PERF-7)
+
+- docker-compose.yml: FRONTEND_BIND para el puerto del frontend (REL-6, por defecto 0.0.0.0); subred fija 172.28.0.0/16 en osint_network (REL-8). Aplicar requiere docker compose down y up.
+- docker-compose.prod.yml: limites de memoria y CPU y stop_grace_period (REL-7); kafka-init crea los topics raw-items, nlp-results, event-results, alerts y risk-results; KAFKA_AUTO_CREATE_TOPICS_ENABLE=false en prod; backend y worker esperan a kafka-init (CON-3).
+- backend/Dockerfile: --forwarded-allow-ips 172.28.0.0/16 y --timeout-graceful-shutdown 25 (REL-8). Digest fijado de python:3.12-slim.
+- frontend/Dockerfile, Dockerfile.dev, nginx: node:22 en dev; digests fijados de node y nginx (REL-15); gzip_proxied any (REL-5).
+- docker-compose.yml: digests de pgvector/pgvector:pg15 y redis:7 (REL-15).
+- .github/workflows/ci.yml: permissions contents read (REL-10); --wait en vez de sleep 30; validacion del overlay de prod; job image-scan con Trivy v0.36.0 (REL-12); acciones a los majors actuales con commits verificados con git ls-remote (REL-11).
+- .github/dependabot.yml: ecosistemas docker y github-actions (REL-14).
+- Verificado: compose base y overlays validan; nginx -t OK; imagenes frontend y backend construyen; app.main importa.
+- Lote G: QA-4 (exhaustive-deps): dependencias anadidas donde son acciones de store; mount-only con comentario donde el estado no debe disparar recargas (DelitoUnificado, RiskAnalytics, UsersPage, LayerItemsManager); useMemo en listas de Militares y Noticias. ESLint 0 avisos, 0 errores.
+- Lote G: PERF-7: migracion c4f1a8e2d931 (ix_cop_operational_tasks_status_priority) y el modelo lo declara. Probada en base temporal (upgrade, check, downgrade, upgrade) y aplicada en osint_db tras backup.
+- Verificado: backend 416 passed, 19 skipped; ruff limpio; frontend tsc OK, vitest 473/473, build OK, Playwright 15/15.
+- Pendiente: REL-13 (versiones de ruff y mypy), PR-74 (plan entregado, sin implementar), PERF-3 (cuentas de prueba sin crear).
+
+## 118. Carga de lectura (PW-T03 / PERF-3)
+
+Escenario: LectorOsint (events 3, auth/me 2, health/live 1), think time 1-3 s, 2 min por corrida, Locust en la misma maquina que el stack de desarrollo, 100 cuentas viewer de prueba (creadas y eliminadas tras la medicion). Rate limit de middleware desactivado durante la prueba y restaurado despues.
+
+| Usuarios | Peticiones | Fallos | req/s | p50 ms | p95 ms |
+|---|---|---|---|---|---|
+| 10 | 594 | 0 | 5.0 | 11 | 16 |
+| 50 | 2915 | 0 | 24.4 | 12 | 49 |
+| 100 | 5694 | 0 | 47.8 | 18 | 87 |
+
+- El req/s esta acotado por el think time: con 1-3 s por usuario, 100 usuarios no son 100 req/s. Para medir el techo real hace falta subir la concurrencia sin pausas.
+- Corrida inicial invalida: los tokens se emitieron con login y caducaron antes de la prueba (401 en todas las rutas autenticadas); se regeneraron con create_access_token para las cuentas loadtest. No se usan esos numeros.
+- El login de 100 cuentas tardo unos 40 min por el limite de 5/min del endpoint de login (el interruptor RATE_LIMIT_ENABLED no lo cubre).

@@ -23,6 +23,8 @@ export function RiskAnalyticsPage() {
   useEffect(() => {
     fetchHotzones(minRisk)
     fetchCampaigns()
+    // Carga al montar; el umbral minRisk se aplica con el boton de refrescar, no en cada cambio.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const handleRefreshHotzones = useCallback(() => {

@@ -29,6 +29,8 @@ export function LayerItemsManager({ open, layer, onClose }: Props) {
       loadItems()
       resetForm()
     }
+    // Se recarga al abrir o cambiar de capa; loadItems depende solo de layer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, layer])
 
   async function loadItems() {

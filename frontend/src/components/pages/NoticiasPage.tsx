@@ -83,7 +83,7 @@ export function NoticiasPage() {
     ])
     return { noticias: resN.noticias, fuentes: resF.fuentes }
   }, [fuenteFilter, minValor, search, fechaDesde, fechaHasta])
-  const noticias: Noticia[] = loaded?.noticias ?? []
+  const noticias: Noticia[] = useMemo(() => loaded?.noticias ?? [], [loaded])
   const fuentes: string[] = loaded?.fuentes ?? []
   // El banner se puede descartar; un error nuevo vuelve a mostrarse.
   const [dismissedError, setDismissedError] = useState<unknown>(null)

@@ -22,7 +22,7 @@ export function ResourcesPage() {
 
   useEffect(() => {
     fetchResources()
-  }, [filters])
+  }, [filters, fetchResources])
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()

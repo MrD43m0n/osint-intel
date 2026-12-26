@@ -7,7 +7,7 @@ x-logging: &default-logging
 
 services:
   db:
-    image: pgvector/pgvector:pg15
+    image: pgvector/pgvector:pg15@sha256:a5d6858530e7969de86f546e075b1abb7fb875d002a7b3053154576ab7811a1a
     container_name: osint_db
     logging: *default-logging
     restart: always
@@ -28,7 +28,7 @@ services:
       retries: 5
 
   redis:
-    image: redis:7
+    image: redis:7@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669
     container_name: osint_redis
     logging: *default-logging
     restart: unless-stopped
@@ -171,7 +171,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "${FRONTEND_PORT:-3000}:3000"
+      - "${FRONTEND_BIND:-0.0.0.0}:${FRONTEND_PORT:-3000}:3000"
     networks:
       - osint_network
     healthcheck:
@@ -183,6 +183,10 @@ services:
 networks:
   osint_network:
     driver: bridge
+    # REL-8 (PR-60): subred fija. Cambiarla requiere `docker compose down` y `up` (se recrea la red).
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
 
 volumes:
   postgres_data:

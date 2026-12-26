@@ -35,6 +35,8 @@ export function DelitoUnificadoPage() {
   useEffect(() => {
     fetchPoints(selectedYear, selectedCrimeType)
     fetchProvinces()
+    // Carga inicial a proposito: los cambios de filtro los atiende el suscriptor de abajo; sin esto se duplicarian peticiones.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {

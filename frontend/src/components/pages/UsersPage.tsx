@@ -38,6 +38,8 @@ export function UsersPage() {
     }
   }
 
+  // Carga al montar; el token no cambia mientras se muestra la pantalla.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { fetchUsers() }, [])
 
   const createUser = async (e: React.FormEvent) => {

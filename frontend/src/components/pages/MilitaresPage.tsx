@@ -106,7 +106,7 @@ export function MilitaresPage() {
     },
     [ramaFilter, minValor, search, fechaDesde, fechaHasta, limite],
   )
-  const noticias = loaded?.noticias ?? []
+  const noticias = useMemo(() => loaded?.noticias ?? [], [loaded])
   const resumen = loaded?.resumen ?? {}
 
   const sorted = useMemo(() => {

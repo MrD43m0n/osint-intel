@@ -73,7 +73,7 @@ export function CopPage() {
       clearInterval(interval)
       wsDisconnect()
     }
-  }, [])
+  }, [fetchAll, fetchIncidents, wsConnect, wsDisconnect])
 
   const rightPanelContent = () => {
     if (!selectedIncident) {

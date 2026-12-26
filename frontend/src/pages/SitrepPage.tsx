@@ -17,7 +17,7 @@ export function SitrepPage() {
 
   useEffect(() => {
     fetchSitreps()
-  }, [])
+  }, [fetchSitreps])
 
   const handleGenerate = async () => {
     setGenerating(true)

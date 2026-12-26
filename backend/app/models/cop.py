@@ -173,6 +173,10 @@ class OwnUnit(Base):
 class OperationalTask(Base):
     __tablename__ = "cop_operational_tasks"
 
+    __table_args__ = (
+        Index("ix_cop_operational_tasks_status_priority", "status", "priority"),
+    )
+
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     incident_id = Column(String, index=True)
     unit_id = Column(UUID(as_uuid=True), ForeignKey("cop_own_units.id", ondelete="SET NULL"), nullable=True)
