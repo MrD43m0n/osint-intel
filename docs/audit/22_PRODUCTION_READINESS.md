@@ -85,7 +85,7 @@ PR-76, PR-78 y PR-79 los introdujo el paso 4 de PR-74 (`--workers 2`, commit `af
 | G9 | `alembic upgrade head` en base vacía | **SÍ** | 4 migraciones hasta `c4f1a8e2d931`; check, downgrade y upgrade limpios. Ver PR-91 |
 | G10 | CI sin `continue-on-error` en jobs críticos | **Parcial** | Quedan mypy y pip-audit; PR-93 |
 | G11 | Imágenes construyen y arrancan | **Parcial** | Construyen y llegan a healthy; el primer arranque falla (PR-78) |
-| G12 | p95 y carga | **NO** | Un cliente: < 300 ms en caliente salvo un pico aislado; Datacrim 5,1 s en frío. 100 usuarios con pausas: p95 207 ms. Ráfagas: PR-81 |
+| G12 | p95 y carga | **Parcial** | 2026-12-26, imagen reconstruida, 68 rutas GET, 1 cliente: p95 en caliente máx. 136 ms (criterio < 300). En frío, todo < 3 s salvo Datacrim: 5,0 s y 503 por timeout de su ArcGIS externo. Carga 20 usuarios 60 s: 1532 peticiones, 0 errores, p95 69 ms. Ráfaga 100 simultáneas a /events: 100 × 200, p95 1,19 s (PR-81). Medido en instancia aislada con copia de la base y 1000 eventos, con el limitador desactivado. Falta decidir el criterio de Datacrim
 
 ### 0.5 Verificado en esta re-revisión
 
