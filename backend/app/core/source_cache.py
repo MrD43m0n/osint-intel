@@ -42,6 +42,8 @@ STALE_FACTOR = 5
 MAX_MEM_KEYS = 500
 # Tras un fallo de Redis no se vuelve a intentar durante este tiempo.
 REDIS_RETRY_SECONDS = 30
+# Lock compartido de recarga: cubre el tiempo de un raspado; si el proceso muere, expira solo.
+REFRESH_LOCK_SECONDS = 180
 _PREFIX = "srccache"
 
 _MISS = object()
@@ -178,6 +180,7 @@ def _refresh_in_background(namespace: str, key: str, ttl: int, stale_factor: int
     finally:
         with _key_locks_guard:
             _refreshing.discard(key)
+        _release_shared_refresh(key)
     if _is_empty(value):
         logger.warning("Recarga en segundo plano de '%s' vacía; se conserva el dato viejo", namespace)
         return
@@ -185,11 +188,40 @@ def _refresh_in_background(namespace: str, key: str, ttl: int, stale_factor: int
     _write("stale", key, value, ttl * stale_factor)
 
 
+def _acquire_shared_refresh(key: str) -> bool:
+    """Lock de recarga compartido entre workers (PR-74): una sola recarga por clave a la vez.
+
+    Sin Redis devuelve True y queda solo el conjunto local `_refreshing`.
+    """
+    client = _redis()
+    if client is None:
+        return True
+    try:
+        return bool(client.set(f"{_PREFIX}:refreshlock:{key}", "1", nx=True, ex=REFRESH_LOCK_SECONDS))
+    except Exception:
+        _redis_failed()
+        return True
+
+
+def _release_shared_refresh(key: str) -> None:
+    client = _redis()
+    if client is None:
+        return
+    try:
+        client.delete(f"{_PREFIX}:refreshlock:{key}")
+    except Exception:
+        _redis_failed()
+
+
 def _start_background_refresh(namespace: str, key: str, ttl: int, stale_factor: int, loader: Callable[[], Any]) -> None:
     with _key_locks_guard:
         if key in _refreshing:
             return
         _refreshing.add(key)
+    if not _acquire_shared_refresh(key):
+        with _key_locks_guard:
+            _refreshing.discard(key)
+        return
     thread = threading.Thread(
         target=_refresh_in_background,
         args=(namespace, key, ttl, stale_factor, loader),

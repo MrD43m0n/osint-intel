@@ -117,16 +117,61 @@ ARCGIS_BREAKER_SECONDS = 120
 MAX_RECORDS_PER_QUERY = 1000
 REQUEST_DELAY = 0.3
 
+# PR-74: con varios workers cada proceso tiene su copia; el estado abierto se comparte en Redis.
+ARCGIS_BREAKER_KEY = "datacrim:arcgis_down"
+# Si Redis no responde no se reintenta en cada llamada: cada una pagaría el timeout del socket.
+_SHARED_RETRY_SECONDS = 30
+_shared_down_until = 0.0
 _arcgis_down_until = 0.0
 
 
+def _shared_client():
+    """Cliente Redis compartido entre workers, o None si no está disponible."""
+    global _shared_down_until
+    if time.monotonic() < _shared_down_until:
+        return None
+    try:
+        from app.core.cached import _get_client
+        return _get_client()
+    except Exception:
+        _shared_down_until = time.monotonic() + _SHARED_RETRY_SECONDS
+        return None
+
+
 def _arcgis_is_down() -> bool:
-    return time.monotonic() < _arcgis_down_until
+    if time.monotonic() < _arcgis_down_until:
+        return True
+    client = _shared_client()
+    if client is None:
+        return False
+    try:
+        return bool(client.exists(ARCGIS_BREAKER_KEY))
+    except Exception:
+        return False
 
 
 def _mark_arcgis_down() -> None:
     global _arcgis_down_until
     _arcgis_down_until = time.monotonic() + ARCGIS_BREAKER_SECONDS
+    client = _shared_client()
+    if client is not None:
+        try:
+            client.set(ARCGIS_BREAKER_KEY, "1", ex=ARCGIS_BREAKER_SECONDS)
+        except Exception:
+            pass
+
+
+def _clear_arcgis_breaker() -> None:
+    """Reinicia el cortacircuitos local y el compartido (tests y diagnóstico)."""
+    global _arcgis_down_until, _shared_down_until
+    _arcgis_down_until = 0.0
+    _shared_down_until = 0.0
+    client = _shared_client()
+    if client is not None:
+        try:
+            client.delete(ARCGIS_BREAKER_KEY)
+        except Exception:
+            pass
 
 
 def _require_arcgis() -> None:

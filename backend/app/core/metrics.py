@@ -1,4 +1,5 @@
 import logging
+import os
 import threading
 from collections import defaultdict
 
@@ -40,16 +41,16 @@ PIPELINE_ITEMS_TOTAL = Counter(
 )
 
 DB_POOL_SIZE = Gauge(
-    "db_pool_size", "Tamaño configurado del pool de conexiones a la base de datos", registry=registry
+    "db_pool_size", "Tamaño configurado del pool de conexiones a la base de datos", registry=registry, multiprocess_mode="max"
 )
 DB_POOL_CHECKED_IN = Gauge(
-    "db_pool_checked_in", "Conexiones del pool actualmente disponibles (no en uso)", registry=registry
+    "db_pool_checked_in", "Conexiones del pool actualmente disponibles (no en uso)", registry=registry, multiprocess_mode="livesum"
 )
 DB_POOL_CHECKED_OUT = Gauge(
-    "db_pool_checked_out", "Conexiones del pool actualmente en uso", registry=registry
+    "db_pool_checked_out", "Conexiones del pool actualmente en uso", registry=registry, multiprocess_mode="livesum"
 )
 DB_POOL_OVERFLOW = Gauge(
-    "db_pool_overflow", "Conexiones por encima de pool_size actualmente abiertas", registry=registry
+    "db_pool_overflow", "Conexiones por encima de pool_size actualmente abiertas", registry=registry, multiprocess_mode="livesum"
 )
 
 # ── RSK-007: señales base de calidad NLP (mitigación parcial) ──────────────
@@ -188,6 +189,16 @@ class MetricsCollector:
         except Exception as e:
             logger.debug("No se pudo leer el pool de conexiones DB para /metrics: %s", e)
 
+        # PR-74: con PROMETHEUS_MULTIPROC_DIR cada worker escribe sus valores en ese directorio y
+        # /metrics los agrega; sin la variable se sirve solo el registro del proceso (como antes).
+        multiproc_dir = os.environ.get("PROMETHEUS_MULTIPROC_DIR")
+        if multiproc_dir:
+            from prometheus_client import CollectorRegistry as _Registry
+            from prometheus_client.multiprocess import MultiProcessCollector
+
+            merged = _Registry()
+            MultiProcessCollector(merged, path=multiproc_dir)
+            return generate_latest(merged)
         return generate_latest(registry)
 
 

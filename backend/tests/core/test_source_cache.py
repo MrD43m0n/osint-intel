@@ -365,3 +365,25 @@ def test_decorated_functions_in_same_namespace_do_not_share_key():
     assert totals() == [{"year": 2024, "total": 5}]
     assert years() == [2023, 2024]
     assert totals() == [{"year": 2024, "total": 5}]
+
+
+def test_refresh_lock_is_shared_between_workers(monkeypatch):
+    """PR-74: dos workers no lanzan la misma recarga; el lock vive en Redis."""
+    store = {}
+
+    class FakeRedis:
+        def set(self, k, v, nx=False, ex=None):
+            if nx and k in store:
+                return None
+            store[k] = v
+            return True
+
+        def delete(self, k):
+            store.pop(k, None)
+
+    fake = FakeRedis()
+    monkeypatch.setattr(sc, "_redis", lambda: fake)
+    assert sc._acquire_shared_refresh("clave-x") is True
+    assert sc._acquire_shared_refresh("clave-x") is False
+    sc._release_shared_refresh("clave-x")
+    assert sc._acquire_shared_refresh("clave-x") is True

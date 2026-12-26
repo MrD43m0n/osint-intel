@@ -2029,3 +2029,11 @@ Escenario: LectorOsint (events 3, auth/me 2, health/live 1), think time 1-3 s, 2
 - El req/s esta acotado por el think time: con 1-3 s por usuario, 100 usuarios no son 100 req/s. Para medir el techo real hace falta subir la concurrencia sin pausas.
 - Corrida inicial invalida: los tokens se emitieron con login y caducaron antes de la prueba (401 en todas las rutas autenticadas); se regeneraron con create_access_token para las cuentas loadtest. No se usan esos numeros.
 - El login de 100 cuentas tardo unos 40 min por el limite de 5/min del endpoint de login (el interruptor RATE_LIMIT_ENABLED no lo cubre).
+
+## 119. PR-74 paso 2: estado compartido entre workers
+
+- Cortacircuitos de Datacrim (app/services/datacrim_service.py): el estado abierto se guarda en Redis (clave datacrim:arcgis_down, TTL 120 s) ademas de la copia local. Si Redis no responde, se reintenta cada 30 s en vez de en cada llamada.
+- Lock de recarga de source_cache (app/core/source_cache.py): SET NX en Redis (refreshlock, TTL 180 s) para que solo un worker recargue cada clave. Desviacion del plan aprobado: el plan decia desactivar el refresco fuera del proceso de jobs, pero entonces ninguna clave se recargaria en la API; el lock compartido evita la recarga multiple sin dejar la cache sin refrescar.
+- Metricas (app/core/metrics.py): con PROMETHEUS_MULTIPROC_DIR, /metrics agrega los valores de todos los procesos. Sin la variable, comportamiento anterior. Los gauges del pool usan livesum/max. Verificado con dos procesos escribiendo en el mismo directorio: 3 + 4 peticiones = 7.
+- Pendiente antes de usar varios workers: definir PROMETHEUS_MULTIPROC_DIR en compose de produccion, vaciar ese directorio al arrancar el contenedor, y el valor de --workers (paso 4, requiere OK). Las estadisticas de /admin/stats siguen siendo por proceso.
+- Verificado: backend 418 passed / 19 skipped (incluye 2 tests nuevos de estado compartido); ruff limpio.

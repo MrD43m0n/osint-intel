@@ -20,7 +20,8 @@ def _isolate():
     broken = MagicMock()
     broken.get.side_effect = Exception("redis down")
     broken.setex.side_effect = Exception("redis down")
-    with patch("app.core.source_cache._get_client", return_value=broken):
+    with patch("app.core.source_cache._get_client", return_value=broken), \
+         patch("app.services.datacrim_service._shared_client", return_value=None):
         yield
     sc._clear()
     dc._arcgis_down_until = 0.0
@@ -175,3 +176,26 @@ def test_update_info_degrades_instead_of_failing(auth_client):
     body = resp.json()
     assert body["arcgis"]["available"] is False
     assert body["sidpol"]["end"] == dc.SIDPOL_END
+
+
+def test_breaker_opened_by_one_worker_is_seen_by_another(monkeypatch):
+    """PR-74: el cortacircuitos abierto en un worker lo ve otro worker que no lo tiene en memoria."""
+    store = {}
+
+    class FakeRedis:
+        def set(self, k, v, ex=None):
+            store[k] = v
+
+        def exists(self, k):
+            return 1 if k in store else 0
+
+        def delete(self, k):
+            store.pop(k, None)
+
+    fake = FakeRedis()
+    monkeypatch.setattr(dc, "_shared_client", lambda: fake)
+    dc._mark_arcgis_down()
+    dc._arcgis_down_until = 0.0
+    assert dc._arcgis_is_down()
+    dc._clear_arcgis_breaker()
+    assert not dc._arcgis_is_down()
