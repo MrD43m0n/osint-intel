@@ -10,7 +10,7 @@ primer mensaje, sin depender de Kafka real ni de spaCy/sentence-transformers.
 """
 import pytest
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, create_autospec
 
 from app.services.streaming import nlp_consumer
 
@@ -62,7 +62,9 @@ def _run_one_message(monkeypatch, classify_mock):
     """Ejecuta run_nlp_consumer() con un único mensaje y devuelve el mock de
     `produce` para inspeccionar el payload publicado en `nlp_results`."""
     monkeypatch.setattr(
-        nlp_consumer, "analyze", lambda text, title=None: FAKE_NLP_RESULT
+        nlp_consumer, "analyze",
+        # autospec: falla si la llamada no encaja con la firma real (PR-75).
+        create_autospec(nlp_consumer.analyze, return_value=FAKE_NLP_RESULT),
     )
     monkeypatch.setattr(nlp_consumer, "classify", classify_mock)
     monkeypatch.setattr(

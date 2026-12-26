@@ -1,5 +1,7 @@
 from typing import Optional, Tuple
 
+from app.utils.text_cleaner import normalize_for_match
+
 LOCATION_COORDS: dict[str, tuple[float, float]] = {
     "Lima": (-12.0464, -77.0428),
     "Callao": (-12.0500, -77.1167),
@@ -48,6 +50,9 @@ LOCATION_COORDS: dict[str, tuple[float, float]] = {
     "La Victoria": (-12.0583, -77.0367),
 }
 
+# Las tablas de distritos no usan siempre las mismas tildes y mayúsculas que LOCATION_COORDS.
+_COORDS_BY_NAME = {normalize_for_match(name): coords for name, coords in LOCATION_COORDS.items()}
+
 
 def resolve_coords(
     region: Optional[str] = None,
@@ -55,7 +60,7 @@ def resolve_coords(
     location: Optional[str] = None,
 ) -> Tuple[Optional[float], Optional[float]]:
     for name in [district, region, location]:
-        if name and name in LOCATION_COORDS:
-            coords = LOCATION_COORDS[name]
-            return (coords[0], coords[1])
+        coords = _COORDS_BY_NAME.get(normalize_for_match(name)) if name else None
+        if coords:
+            return coords
     return (None, None)

@@ -1,7 +1,9 @@
+import re
 from typing import Optional
 import numpy as np
 from app.services.nlp_service import analyze
 from app.services.embedding_service import get_embedding, cosine_similarity
+from app.utils.text_cleaner import normalize_for_match
 
 EVENT_TYPE_KEYWORDS: dict[str, list[str]] = {
     "security": [
@@ -11,7 +13,7 @@ EVENT_TYPE_KEYWORDS: dict[str, list[str]] = {
     ],
     "natural_disaster": [
         "terremoto", "sismo", "temblor", "inundación", "lluvia", "tormenta",
-        "huayco", "deslizamiento", "incendio", "sequía", "emergencia", "desastre",
+        "huayco", "huaico", "deslizamiento", "incendio", "sequía", "emergencia", "desastre",
         "fenómeno", "catástrofe", "océano", "mar", "tsunami", "ventisca",
     ],
     "social_event": [
@@ -24,6 +26,13 @@ EVENT_TYPE_KEYWORDS: dict[str, list[str]] = {
         "banca", "inversión", "bolsa", "acciones", "quiebra", "fusion", "adquisición",
         "ejecutivo", "gerente", "directivo", "reunión", "conferencia",
     ],
+}
+
+# Palabra completa (con plural) y sin tildes: por subcadena, "mar" contaba en "marcha" y "paro"
+# en "disparo", y una protesta podía acabar como desastre natural.
+_EVENT_TYPE_PATTERNS = {
+    event_type: [re.compile(rf"\b{re.escape(normalize_for_match(kw))}(?:s|es)?\b") for kw in keywords]
+    for event_type, keywords in EVENT_TYPE_KEYWORDS.items()
 }
 
 CATEGORY_PROTOTYPES = {
@@ -39,13 +48,15 @@ def classify_event(text: str, nlp_result: Optional[dict] = None) -> str:
     if nlp_result is None:
         nlp_result = analyze(text)
 
-    text_lower = text.lower()
+    normalized = normalize_for_match(text)
 
     scores: dict[str, int] = {}
-    for event_type, keywords in EVENT_TYPE_KEYWORDS.items():
-        score = sum(1 for keyword in keywords if keyword in text_lower)
+    for event_type, patterns in _EVENT_TYPE_PATTERNS.items():
+        score = sum(1 for pattern in patterns if pattern.search(normalized))
         entities = nlp_result.get("entities", {})
-        if event_type == "security" and any(entities.get(e) for e in ("PER", "ORG")):
+        # Las entidades solo refuerzan: "PER" incluye distritos, así que por sí solas convertían
+        # en "security" cualquier noticia que nombrara un lugar.
+        if event_type == "security" and score and any(entities.get(e) for e in ("PER", "ORG")):
             score += 1
         scores[event_type] = score
 

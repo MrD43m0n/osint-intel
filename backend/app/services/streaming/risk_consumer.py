@@ -57,12 +57,16 @@ def run_risk_consumer():
                         nlp_data = event_payload.get("nlp_data", {})
                         sources = [event_payload.get("source", "unknown")]
 
-                        score = calculate_risk(db_event, nlp_data=nlp_data, sources=sources)
+                        score = calculate_risk(db_event, nlp_data=nlp_data, sources=sources)["score"]
+                        level = classify_risk(score)
 
+                        # process_event ya creó una alerta con el nivel anterior: solo se genera
+                        # otra si los datos de NLP y de la fuente cambian ese nivel.
+                        if level != db_event.risk_level:
+                            generate_alert_if_needed(db, db_event, nlp_data=nlp_data, sources=sources)
                         db_event.risk_score = score
-                        db_event.risk_level = classify_risk(score)
+                        db_event.risk_level = level
 
-                        generate_alert_if_needed(db, db_event)
                         db.commit()
 
                         if span is not None:

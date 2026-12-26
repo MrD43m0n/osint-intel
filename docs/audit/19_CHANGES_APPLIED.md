@@ -2061,3 +2061,25 @@ Escenario: LectorOsint de PW-T03 (events 3, auth/me 2, health/live 1), think tim
 - Verificado en desarrollo (paso 3): uvicorn con --workers 2 sirve 100 usuarios con 0 fallos.
 - No verificado: la imagen backend no se ha reconstruido con el nuevo CMD ni se ha levantado el perfil de produccion. El arranque real queda pendiente.
 - Bloqueo previo sin cambiar: el perfil de produccion exige CORS_ORIGINS en .env raiz; hoy no esta definido (PR-71).
+
+## 122. Re-revisión de salida a producción (2026-12-26, `aff7cfb`)
+
+- Fases 0 a 2 de `/revision-produccion`. Solo documentación; ningún cambio de código ni de configuración. Veredicto: NO-GO, con 2 Bloqueantes y 9 Altas (`22_PRODUCTION_READINESS.md`, sección 0).
+- Hallazgos nuevos PR-75 a PR-98, registrados como PW-R24 a PW-R29 y RSK-013 y RSK-014. PR-73 se reabre como Alta. PR-09 queda cerrado: la clave vigente no coincide con las del historial.
+- Corrección a la sección 119: el relay de Redis solo cubría los eventos del proceso `worker`, no los que emite la API (PR-76).
+- Corrección a la sección 120: esa carga no medía rutas pesadas ni saturación. Medido ahora: mezcla de 34,8 req/s con 1 worker y de 50 a 54 con 2.
+- Corrección a la sección 121: el paso 4 se subió sin arrancar la imagen e introdujo PR-76, PR-78 y PR-79. No desplegar `aff7cfb` en producción.
+- SEC-4 y SEC-5 siguen abiertos (PR-98 y PR-86).
+
+## 123. Lote I: el pipeline vuelve a generar eventos y alertas (PR-75, PW-R24, RSK-013)
+
+- **Contrato de `analyze`** (`nlp_service.py`): acepta `title` y devuelve también `language`, `event_type`, `location`, `region` y `district`. `language` es siempre "es": no hay detección de idioma.
+- **Ubicación** (`extract_location`, nueva): busca por palabra completa y sin tildes en el catálogo existente; el título tiene prioridad. Los distritos que son palabras comunes ("Independencia", "Santiago") exigen contexto. Si no reconoce el lugar, devuelve None (por ejemplo, La Oroya).
+- **Tipo de evento** (`event_classifier.py`): compara palabras completas y añade "huaico". Antes, por subcadena, "mar" contaba en "marcha", y nombrar un distrito bastaba para clasificar una noticia como `security`.
+- **Riesgo** (`risk_consumer.py`): usa `calculate_risk(...)["score"]`. Solo crea otra alerta si los datos de NLP y de la fuente cambian el nivel; antes habría duplicado la de `process_event`.
+- **Coordenadas** (`coords.py`): la búsqueda ignora tildes y mayúsculas.
+- **`POST /raw-items/ingest-demo`:** deja de dar 500; si un ítem no se puede procesar, lo omite.
+- **Tests:** `test_pipeline_chain.py` recorre la cadena sin simular `analyze`, `process_event` ni `calculate_risk` (falló antes del cambio con el error original). `test_nlp_consumer.py` usa `create_autospec`, que falla si la firma no coincide. Nuevos `test_nlp_contract.py` y `test_ingest_demo.py`.
+- **Verificado:** backend 442 passed, 19 skipped; ruff limpio; mypy 242 errores (antes 243). En contenedores temporales con Kafka, Postgres, Redis, worker y modelo de embeddings reales: 12 mensajes enviados, 12 en `nlp-results`, `event-results` y `risk-results`, 2 en `alerts`, sin errores en el log.
+- **No verificado:** ingesta real sostenida. `INGESTION_ENABLED` sigue en false.
+- **Hallazgo nuevo, sin corregir:** PR-99, el riesgo no tiene en cuenta fallecidos ni heridos.

@@ -6,6 +6,7 @@ from app.services.geo_service import (
     extract_peru_named_entities, extract_impact, detect_rumor,
     generate_summary, extract_keywords, operational_ranking,
 )
+from app.utils.text_cleaner import normalize_for_match
 
 logger = logging.getLogger(__name__)
 
@@ -165,9 +166,22 @@ def build_nlp_pipeline(text: str, sources: list[str] = None) -> dict:
 
 # ── Backward compatibility ──────────────────────────────────
 
-def analyze(text: str, sources: list[str] = None) -> dict:
-    """Wrapper backward-compatible con la función analyze original."""
-    return nlp_analyze(text, sources)
+def analyze(text: str, sources: list[str] = None, title: str = None) -> dict:
+    """Análisis que consumen el pipeline de streaming, `/raw-items/ingest-demo` y `/nlp/analyze`.
+
+    Añade a `nlp_analyze` el idioma, el tipo de evento y la ubicación. El lugar citado en `title`
+    tiene prioridad sobre los del resto del texto.
+    """
+    # Import diferido: event_classifier importa este módulo.
+    from app.services.event_classifier import classify_event
+
+    result = nlp_analyze(text, sources)
+    return {
+        **result,
+        "language": "es",  # todas las fuentes se consultan en español; no hay detección de idioma
+        "event_type": classify_event(text or "", result),
+        **extract_location(text, title),
+    }
 
 
 def resolve_coordinates(region: str = None, district: str = None, location: str = None) -> tuple[Optional[float], Optional[float]]:
@@ -188,3 +202,76 @@ LOCATION_HIERARCHY: dict[str, dict] = {
     "puno": {"region": "Puno", "districts": ["puno", "juliaca", "san román"]},
     "iquitos": {"region": "Loreto", "districts": ["iquitos", "belén", "punchana", "san juan bautista"]},
 }
+
+# Departamentos con coordenadas que no están en LOCATION_HIERARCHY.
+_OTHER_REGIONS = (
+    "Ayacucho", "Huánuco", "Tacna", "Moquegua", "Madre de Dios", "Ucayali", "Áncash", "Cajamarca",
+)
+
+# Distritos que también son palabras comunes o lugares de fuera: solo cuentan si el texto ya nombra
+# su región y van precedidos de "en" o "distrito de".
+_AMBIGUOUS_DISTRICTS = {
+    "ate", "barranco", "castilla", "chilca", "el porvenir", "el tambo", "independencia",
+    "la esperanza", "la victoria", "san bartolo", "san miguel", "santa rosa", "santiago",
+}
+
+
+def _build_place_patterns():
+    regions, districts = [], []
+    for city, data in LOCATION_HIERARCHY.items():
+        region = data["region"]
+        regions.append((re.compile(rf"\b{re.escape(normalize_for_match(city))}\b"), region, city.title()))
+        name = normalize_for_match(region)
+        if name != normalize_for_match(city):
+            # "la libertad" también es un sustantivo: se exige contexto de lugar.
+            prefix = r"\b(?:en|region|departamento de) " if name == "la libertad" else r"\b"
+            regions.append((re.compile(rf"{prefix}{re.escape(name)}\b"), region, region))
+        for district in data["districts"]:
+            key = normalize_for_match(district)
+            if key == normalize_for_match(city):
+                continue
+            ambiguous = key in _AMBIGUOUS_DISTRICTS
+            prefix = r"\b(?:en|distrito de) " if ambiguous else r"\b"
+            pattern = re.compile(rf"{prefix}{re.escape(key)}\b")
+            districts.append((pattern, region, district.title(), ambiguous))
+    for region in _OTHER_REGIONS:
+        regions.append((re.compile(rf"\b{re.escape(normalize_for_match(region))}\b"), region, region))
+    # Los nombres largos primero: "San Juan de Lurigancho" antes que "Lurigancho".
+    districts.sort(key=lambda d: len(d[2]), reverse=True)
+    return regions, districts
+
+
+_REGION_PATTERNS, _DISTRICT_PATTERNS = _build_place_patterns()
+
+
+def extract_location(text: str, title: str = None) -> dict:
+    """Primer lugar conocido que se menciona, con los nombres que usan los filtros de `/events`.
+
+    Devuelve `location`, `region` y `district`; los tres son None si no se reconoce ningún lugar.
+    """
+    region = location = None
+    sources = [normalize_for_match(part) for part in (title, text) if part]
+
+    for part in sources:
+        found = [
+            (match.start(), reg, place)
+            for pattern, reg, place in _REGION_PATTERNS
+            if (match := pattern.search(part))
+        ]
+        if found:
+            _, region, location = min(found)
+        for pattern, reg, district, ambiguous in _DISTRICT_PATTERNS:
+            if ambiguous and region is None:
+                continue
+            if region in (None, reg) and pattern.search(part):
+                return {"location": location or reg, "region": reg, "district": district}
+        if region:
+            break
+
+    if region and len(sources) > 1:
+        # El título dio la región; el distrito puede venir en el cuerpo.
+        for pattern, reg, district, _ in _DISTRICT_PATTERNS:
+            if reg == region and pattern.search(sources[1]):
+                return {"location": location, "region": region, "district": district}
+
+    return {"location": location, "region": region, "district": None}

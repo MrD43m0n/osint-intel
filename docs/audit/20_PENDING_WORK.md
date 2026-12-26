@@ -5,7 +5,7 @@
 | **Proyecto** | OSINT Intel |
 | **Fecha** | Julio 2026 |
 | **Estado** | Piloto avanzado / Preproducción |
-| **Total ítems pendientes** | 21 (incluye PW-R05..R08 de la re-revisión de salida a producción del 2026-12-21; PW-R01..R04 cerrados) |
+| **Total ítems pendientes** | 26 (21 anteriores más PW-R25..R29 de la re-revisión del 2026-12-26; incluye PW-R05..R08 de la re-revisión de salida a producción del 2026-12-21; PW-R01..R04 cerrados) |
 
 ---
 
@@ -402,10 +402,16 @@ Origen: `/revision-produccion` sobre `8168bf2`, informe en `docs/audit/22_PRODUC
 | PW-D01 | Architecture Decision Records | Documentación | P2 | 1 sem | En progreso |
 | PW-D02 | Runbooks Operacionales | Documentación | P2 | 1–2 sem | Abierto |
 | PW-D03 | API Documentation | Documentación | P3 | 3–5 días | En progreso |
-| PW-R20 | Perfil de producción arranca (PR-71) | Release | P0 | 1 día | Abierto (re-revisión 2026-12-24, Bloqueante). Acción del usuario: `CORS_ORIGINS` en `.env` raíz y rotar `DB_PASSWORD` (24+ caracteres) con `ALTER USER` en `osint_db`. Luego `docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q` |
-| PW-R21 | ENV fail-closed (PR-72) | Seguridad | P1 | 1 día | En progreso (2026-12-24): default de `ENV` cambiado a `production` en `backend/app/core/config.py`. Verificado: suite completa 416 passed, 19 skipped; ruff app limpio; backend dev sigue healthy con ENV=development. Pendiente: `docker-compose.yml` no se ha tocado (requiere OK por archivo si se quiere fijar ENV en el base) |
-| PW-R22 | Restore validado antes del DROP (PR-73) | Operación | P1 | 2 días | En progreso (2026-12-24): `gzip -t` antes de cualquier acción en `scripts/restore.sh` (sale con código 3 sin tocar la base). Prueba en base temporal: backup corrupto rc 3 y base intacta; backup válido restaura. Pendiente: permisos de REL-4 solo verificables en Linux |
-| PW-R23 | Un solo proceso uvicorn (PR-74, confirma PR-32) | Rendimiento | P1 | 2–3 sem | Abierto (Alta). Separar pipeline y APScheduler de la API; luego varios workers. Techo medido de unas 24 req/s |
+| PW-R20 | Perfil de producción arranca (PR-71) | Release | P0 | 1 día | Abierto (re-revisión 2026-12-24, Bloqueante). Acción del usuario: `CORS_ORIGINS` en `.env` raíz y rotar `DB_PASSWORD` (24+ caracteres) con `ALTER USER` en `osint_db`. Luego `docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q`. Re-verificado 2026-12-26: sigue abierto; además `ADMIN_USERNAME` de `backend/.env` es un nombre que producción rechaza |
+| PW-R21 | ENV fail-closed (PR-72) | Seguridad | P1 | 1 día | En progreso (2026-12-24): default de `ENV` cambiado a `production` en `backend/app/core/config.py`. Verificado: suite completa 416 passed, 19 skipped; ruff app limpio; backend dev sigue healthy con ENV=development. Pendiente: `docker-compose.yml` no se ha tocado (requiere OK por archivo si se quiere fijar ENV en el base). 2026-12-26: `ENV` vacío todavía equivale a desarrollo (PR-84, PW-R28) |
+| PW-R22 | Restore validado antes del DROP (PR-73) | Operación | P1 | 2 días | En progreso (2026-12-24): `gzip -t` antes de cualquier acción en `scripts/restore.sh` (sale con código 3 sin tocar la base). Prueba en base temporal: backup corrupto rc 3 y base intacta; backup válido restaura. Pendiente: permisos de REL-4 solo verificables en Linux. 2026-12-26: permisos 700/600 confirmados en Linux; reabierto como Alta, porque un gzip válido con SQL roto o vacío deja la base sin tablas (diff probado, sin aplicar) |
+| PW-R23 | Un solo proceso uvicorn (PR-74, confirma PR-32) | Rendimiento | P1 | 2–3 sem | Abierto (Alta). Separar pipeline y APScheduler de la API; luego varios workers. Techo medido de unas 24 req/s. 2026-12-26: 2 workers en `aff7cfb`, techo de 34,8 a 50-54 req/s; no cerrar hasta PR-76, PR-78, PR-79 y PR-81 (PW-R25) |
+| PW-R24 | Pipeline sin eventos ni alertas (PR-75) | Funcional | P0 | 2–3 días | Cerrado en código (2026-12-26, lote I, sin commit): 12 de 12 mensajes con Kafka y worker reales en entorno temporal; ver 19 §123 |
+| PW-R25 | Varios workers y estabilidad (PR-76, PR-77, PR-78, PR-79, PR-81, PR-82) | Funcional/Rendimiento | P1 | 3–5 días | Abierto (6 Altas). Lote J; PR-79 toca `backend/Dockerfile` |
+| PW-R26 | Funcionalidad: adjuntos, IA, timeline, Datacrim (PR-80, PR-83, PR-89, PR-90, PR-99) | Funcional | P1 | 2–3 días | Abierto (2 Altas, 3 Medias). Lote K; PR-99 (calibración del riesgo) requiere decisión |
+| PW-R27 | Operación: migraciones, README, CI, backups, imágenes (PR-91 a PR-95) | Release | P2 | 3–5 días | Abierto (Medias). Lote L, junto con PR-73 (PW-R22) |
+| PW-R28 | Seguridad (PR-84 a PR-88) | Seguridad | P2 | 2–4 días | Abierto (Medias). Lote M |
+| PW-R29 | Rendimiento y Bajas (PR-96, PR-97, PR-98) | Rendimiento/Deuda | P3 | 1–2 sem | Abierto. Lote N |
 
 ---
 

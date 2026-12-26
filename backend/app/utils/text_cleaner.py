@@ -1,4 +1,12 @@
 import re
+import unicodedata
+
+
+def normalize_for_match(text: str) -> str:
+    """Minúsculas y sin tildes, para comparar palabras ("Rímac" y "rimac" son iguales)."""
+    decomposed = unicodedata.normalize("NFKD", text or "")
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
+
 
 def clean_text(text: str) -> str:
     """Limpia texto removiendo caracteres especiales y espacios extras."""

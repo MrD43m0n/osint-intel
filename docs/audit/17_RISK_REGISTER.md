@@ -290,6 +290,40 @@ Baja:      4–7     → Monitorear
 | **Decisión 2026-12-23** | Aceptados: tokens en `localStorage` con CSP como mitigación (PR-67); TLS diferido mientras la red sea interna (PR-53); `DB_PASSWORD=osint` solo en desarrollo. PR-09, PR-51 y PR-27 siguen en PW-R06. |
 | **Propietario** | Equipo de seguridad |
 
+### RSK-013: Pérdida silenciosa de eventos y alertas
+
+| Campo | Valor |
+|-------|-------|
+| **ID** | RSK-013 |
+| **Título** | Pérdida silenciosa de eventos y alertas |
+| **Descripción** | El pipeline descarta todos los mensajes sin dejar de aparecer como sano (PR-75), y los avisos en vivo no llegan a todos los analistas (PR-76, PR-77). |
+| **Componente** | Consumidores de `services/streaming/`, `websocket_manager.py`, `useWebSocketStore.ts` |
+| **Impacto** | La sala situacional no recibe eventos ni alertas y nada lo indica |
+| **Severidad** | 5 (Crítica) |
+| **Probabilidad** | 3 (Media) |
+| **Prioridad** | 15 — Alta (25 antes del lote I) |
+| **Esfuerzo de mitigación** | Medio |
+| **Estado** | Abierto (identificado 2026-12-26) |
+| **Mitigación actual** | PR-75 corregido el 2026-12-26 con test de la cadena completa; sondeo de incidentes cada 30 s. Siguen abiertos PR-76 y PR-77, y el worker aparece sano aunque fallen todos los mensajes |
+| **Mitigación propuesta** | PW-R25 |
+
+### RSK-014: Caída de la API por ráfagas o por crecimiento de métricas
+
+| Campo | Valor |
+|-------|-------|
+| **ID** | RSK-014 |
+| **Título** | Caída de la API por ráfagas o por crecimiento de métricas |
+| **Descripción** | Una ráfaga agota el pool y bloquea la API unos 32 s (PR-81). Las URL distintas crean series de métricas permanentes, sin autenticación (PR-82). |
+| **Componente** | `backend/app/main.py`, `core/database.py`, `core/metrics.py` |
+| **Impacto** | Indisponibilidad temporal o agotamiento de memoria del contenedor |
+| **Severidad** | 4 (Alta) |
+| **Probabilidad** | 4 (Media-Alta) |
+| **Prioridad** | 16 — Alta |
+| **Esfuerzo de mitigación** | Bajo-medio |
+| **Estado** | Abierto (identificado 2026-12-26) |
+| **Mitigación actual** | Rate limiting (no evita ninguno de los dos casos); límite de memoria del contenedor |
+| **Mitigación propuesta** | PW-R25 |
+
 ---
 
 ## 3. Resumen de Prioridades
@@ -372,5 +406,6 @@ Probabilidad
 | Mensual | Revisar registro y actualizar calificaciones | Líder técnico |
 | Post-incidente | Actualizar riesgos relevantes | Equipo de operaciones |
 | 2026-12-23 | Decisiones aceptadas en RSK-004, RSK-005, RSK-008 y RSK-012; PW-R07 y PW-R08 en progreso | Líder técnico |
+| 2026-12-26 | Añadidos RSK-013 y RSK-014 tras la re-revisión sobre `aff7cfb`; ver `22_PRODUCTION_READINESS.md` sección 0 | Orquestador de `/revision-produccion` |
 | Trimestral | Revisar mitigaciones y cerrar riesgos mitigados | Equipo completo |
 | Anual | Revisión completa + auditoría externa | Dirección + externos |

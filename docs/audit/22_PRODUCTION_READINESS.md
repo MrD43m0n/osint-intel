@@ -3,21 +3,130 @@
 | Campo | Valor |
 |-------|-------|
 | **Proyecto** | OSINT Intel |
-| **Fecha de revisión** | 2026-12-24 (re-revisión sobre `22d0826`; anterior 2026-12-21 sobre `8168bf2`, secciones 1 a 7 de abajo) |
-| **Commit evaluado** | `22d0826` (rama `main`, CI verde en los 8 jobs). Secciones 1 a 7: `8168bf2` |
+| **Fecha de revisión** | 2026-12-26 (re-revisión sobre `aff7cfb`; anteriores: 2026-12-24 sobre `22d0826` y 2026-12-21 sobre `8168bf2`) |
+| **Commit evaluado** | `aff7cfb` (rama `main`, CI verde en los 9 jobs). Sección 0-bis: `22d0826`. Secciones 1 a 7: `8168bf2` |
 | **Orquestador** | skill `/revision-produccion` (Fases 0–2) |
 | **Agentes** | `qa-funcional`, `security-auditor`, `connections-auditor`, `performance-auditor`, `release-engineer` |
-| **Veredicto** | **NO-GO**: 1 Bloqueante y 3 Altas abiertas (sección 0) |
+| **Veredicto** | **NO-GO**: 1 Bloqueante (PR-71) y 9 Altas abiertas tras el lote I (sección 0) |
 
 Todo lo afirmado aquí sale de comandos ejecutados durante la revisión. La evidencia en bruto y los scripts quedaron en el scratchpad de la sesión (`revision/<agente>/`). Lo que no se pudo ejecutar figura en la sección 7 como "no verificado". En las Fases 0–2 no se modificó código ni configuración del repositorio.
 
 ---
 
-## 0. Re-revisión 2026-12-24 (commit `22d0826`, CI verde en los 8 jobs)
+## 0. Re-revisión 2026-12-26 (commit `aff7cfb`, CI verde en los 9 jobs)
+
+**Veredicto: NO-GO.** La revisión encontró 2 Bloqueantes y 9 Altas. Tras el lote I (PR-75) quedan 1 Bloqueante y 9 Altas. Revisaron `qa-funcional`, `security-auditor`, `connections-auditor`, `performance-auditor` y `release-engineer`, sin modificar el repositorio. Evidencias en `revision/rev4/<agente>/` del scratchpad de la sesión.
+
+Tres causas explican que estos fallos no se vieran antes, aun con el CI en verde:
+
+- La base de desarrollo casi no tiene datos y `INGESTION_ENABLED=false`: varias rutas y todo el pipeline no se habían ejercitado.
+- Algunos tests sustituyen la función real por una con otra firma, y los E2E simulan toda la API.
+- El CI valida el perfil de producción con `config -q`, pero nunca lo arranca.
+
+PR-76, PR-78 y PR-79 los introdujo el paso 4 de PR-74 (`--workers 2`, commit `aff7cfb`), subido sin haber arrancado la imagen con el nuevo CMD. No afectan al entorno de desarrollo, que usa un solo proceso.
+
+### 0.1 Bloqueantes y Altas
+
+| ID | Severidad | Hallazgo y evidencia | Origen | Prod. | Corrige |
+|---|---|---|---|---|---|
+| PR-71 | Bloqueante | **El `.env` raíz impide desplegar.** Falta `CORS_ORIGINS`; `DB_PASSWORD` es débil; `ADMIN_USERNAME` de `backend/.env` es un nombre previsible que `validate_production()` rechaza. La red viva sigue en 172.18.0.0/16: hace falta `down` (sin `-v`) y `up` | REL-1, CON-1 | sí | Usuario |
+| PR-75 | **Cerrado (lote I)**; era Bloqueante | Verificado con Kafka, Postgres y worker reales en contenedores temporales: 12 de 12 mensajes llegan a `risk-results`, con evento y alerta (19 §123). Antes: **El pipeline no genera ningún evento ni alerta.** Tres contratos rotos en serie: `nlp_consumer.py:54` pasa `title` a `analyze()`, que no lo acepta (`nlp_service.py:168`); `analyze()` no devuelve `language` ni `event_type`; `risk_consumer.py:60` usa como número el dict de `calculate_risk()`. Reproducido con Kafka y worker reales: 3 mensajes en `raw-items`, 0 en `nlp-results`; 5 en `nlp-results`, 0 en `risk-results`. El worker sigue `healthy`. Existe desde el commit inicial. `test_nlp_consumer.py:65` simula `analyze` con otra firma. También rompe `POST /raw-items/ingest-demo` (`raw_items.py:73`) | QA-1, QA-5, REL-17 | no | `pipeline-engineer` + `test-writer` |
+| PR-76 | Alta | **Con 2 workers, los eventos emitidos por la API solo llegan a parte de los clientes.** `broadcast_sync` publica en Redis solo con `WS_RELAY_PUBLISH`, que solo activa el servicio `worker`. Medido: 100/100 entregas con 1 worker, 66/100 con 2. Activar la variable en la API no basta: el suscriptor llama a `broadcast_sync` y haría un bucle | CON-17, PERF-11 | no (en código) | `pipeline-engineer` + `test-writer` |
+| PR-77 | Alta | **El COP ignora casi todos los eventos en vivo.** El backend emite `new_incident`, `incident_updated`, `new_alert`...; `useWebSocketStore.ts` espera `incident.created`, `critical_alert.created`... La pantalla dice "En vivo" y depende del sondeo de 30 s. Reabre PR-50 de extremo a extremo | CON-18 | no | `frontend-cop-specialist` |
+| PR-78 | Alta | **El primer arranque sobre base vacía falla** porque los 2 workers ejecutan `create_all` a la vez (`main.py:32`). 6 de 6 en release, 5 de 5 en conexiones. `restart: unless-stopped` lo recupera con un reinicio. Corrección con advisory lock probada 5 de 5 | CON-19, SEC-11, REL-18 | no | `pipeline-engineer` |
+| PR-79 | Alta | **Con configuración inválida, el backend entra en bucle en vez de salir.** uvicorn relanza los workers: 115 errores FATAL y 6.958 líneas de log en cerca de 1 min. Corrección probada: validar antes de lanzar uvicorn en el CMD (exit 1) | REL-19 | sí (`backend/Dockerfile`) | `release-engineer` (diff) |
+| PR-80 | Alta | **Subir y listar adjuntos da 500.** `schemas/file.py:13` exige `download_url` y nadie lo calcula. El archivo sí se guarda, así que reintentar duplica. La interfaz no muestra el error | SEC-8, QA-2, REL-20 | no | orquestador + `frontend-cop-specialist` + `test-writer` |
+| PR-81 | Alta | **Una ráfaga bloquea la API unos 32 s.** Con el limitador activo y 1 worker, un solo viewer con 100 GET `/events` a la vez: 39 × 500, p50 32 s. Pool de 30 conexiones frente a 40 hilos, sin `pool_timeout` (mecanismo inferido del código). Con 2 workers el umbral sube, pero el fallo sigue. Prototipo con semáforo de 25 por proceso: 300 × 200, máx. 4,2 s | PERF-9, CON-20 | no | orquestador + `test-writer` |
+| PR-82 | Alta | **Las métricas consumen memoria sin límite, sin autenticación.** `main.py:131` etiqueta con la URL literal y cuenta también los 404 y 429. 30.000 GET anónimos en 94 s: contenedor de 254 a 789 MiB y `/metrics` de 43 MB. Corrección: etiquetar con la plantilla de ruta | PERF-10 | no | orquestador |
+| PR-83 | Alta | **`/ai/query` niega que haya eventos críticos y cuenta mal.** `rag_service.py:287` busca `[CRITO]` y el contexto escribe `[CRITICO]` | QA-4 | no | `pipeline-engineer` + `test-writer` |
+| PR-73 | Alta (reabierto) | **`restore.sh` aún puede dejar la base vacía.** `gzip -t` detecta el truncado, pero un gzip válido con SQL roto (rc 3) o vacío (rc 0) deja 0 tablas. Corrección probada: restaurar en base temporal e intercambiar | REL-21 | sí (`scripts/`) | `release-engineer` (diff) |
+
+**PR-74** sigue abierto. 2 workers suben el techo de la mezcla de 34,8 a 50-54 req/s (el límite es `cpus: 2.0`), pero no se cierra hasta resolver PR-76, PR-78, PR-79 y PR-81.
+
+### 0.2 Medias
+
+| ID | Hallazgo | Origen | Prod. |
+|---|---|---|---|
+| PR-84 | `validate_production()` incompleta: `ENV=""` equivale a desarrollo (`config.py:98`, resto de PR-72) y acepta contraseñas de admin comunes, clave de Redis `x`, `DATABASE_URL` sin contraseña y `JWT_ALGORITHM=none` | SEC-9, SEC-12 | no |
+| PR-85 | Un `X-Request-ID` de unos 2.800 caracteres o más hace fallar la auditoría: `POST /users` da 500, pero el usuario queda creado y sin registro | SEC-10 | no |
+| PR-86 | WebSocket sin límite de handshake ni de conexiones por usuario; sigue abierto tras desactivar al usuario; el store del COP reabre el socket después de `disconnect()` y se acumulan | SEC-13, CON-21 (confirma SEC-5, CON-15) | no |
+| PR-87 | La contraseña del admin vuelve a la de `.env` en cada arranque, sin auditoría (`main.py:61-66`) | SEC-16 | no |
+| PR-88 | Detrás de un terminador TLS todos comparten IP: 5 logins/min para toda la institución (inferido en parte). Ligado a PR-53 | SEC-15 | sí |
+| PR-89 | `GET /c2/incidents/{id}/timeline` da 500 con cualquier incidente (`c2_enhanced.py:167`, `id: str` frente a UUID). Ninguna pantalla la usa hoy | QA-3 | no |
+| PR-90 | Datacrim: una respuesta no JSON de ArcGIS da 500 o ceros falsos con 200. Resto de PR-16; sin copia de respaldo (CON-8) y unos 5 s en frío (PERF-15) | QA-6, PERF-15 | no |
+| PR-91 | Una base creada por el arranque no tiene `alembic_version`: `alembic upgrade head` da `DuplicateTable`. Falta el paso `stamp head` (no probado en esta ronda) o un servicio de migración | REL-22, CON-19 | sí |
+| PR-92 | `README.md:63` y `docker-compose.dev.yml` dicen que el compose base es producción; no nombran `docker-compose.prod.yml` | REL-23 | sí |
+| PR-93 | CI: publica `:latest` sin esperar a Trivy; `Ingest demo data` recibe 401 y queda verde; el perfil de producción no se arranca; pip-audit y mypy no bloquean (243 errores; `call-arg` habría detectado PR-75); ruff y mypy sin versión (REL-13) | REL-24, QA-9 | sí |
+| PR-94 | Backups sin programar, sin los adjuntos (`uploads_data`) y sin cifrar | REL-25 | sí |
+| PR-95 | Imágenes de infraestructura con CVE: `cp-kafka:7.5.0` 265 HIGH y 7 CRITICAL; `pgvector:pg15` 37 HIGH y 1 CRITICAL. Kafka no se publica al host en producción | REL-26 | sí |
+| PR-96 | Listas completas: 20-31 req/s con 2 workers y caché caliente en sismos, militares y mapa. Confirma PR-33 (sismos y mapa aceptados) | PERF-12 | no |
+| PR-97 | Búsqueda semántica sin índice: 792 ms con 5.000 eventos (`embedding` es `Text`). Además, un fallo de pgvector da 500 (QA-7) | PERF-14, QA-7 | esquema |
+
+| PR-99 | **El riesgo no refleja la gravedad.** Detectado al verificar PR-75: un terremoto de magnitud 7.2 con 12 fallecidos obtiene 0,503 (medio), menos que una marcha pacífica en Lima (0,573). `extract_impact` calcula fallecidos y heridos, pero el motor de riesgo no los usa. Requiere decidir la calibración | Lote I | no |
+
+### 0.3 Bajas (PR-98)
+
+- **API y datos:** carga concurrente inicial de `/c2/layers` da 500 (CON-22); mensaje Kafka nulo no tolerado (CON-24); `seed-risk-demo` da 500 sin incidentes (QA-8); `GET /raw-items/alerts/realtime` borra lo que lee (PERF-17); `/audit` sin índice en `created_at` (PERF-16).
+- **Seguridad:** `/health` muestra excepciones a anónimos (SEC-14, confirma SEC-4); validación incompleta de usuarios (SEC-17); el tiempo de login revela si el usuario existe (SEC-18); fórmulas en la exportación CSV (SEC-19).
+- **Operación:** el modelo de `/ml/train` solo se actualiza en un proceso (CON-23); 8 variables sin documentar (CON-25); gauges de workers muertos, `kafka-init` sin `set -e` y logs de uvicorn en texto plano (REL-27); coste de los middlewares (PERF-13); `/health` dentro del límite de peticiones (PERF-8).
+
+### 0.4 Checklist GO / NO-GO
+
+| # | Criterio | Estado | Evidencia |
+|---|---|---|---|
+| G1 | 0 Bloqueantes; Altas cerradas o aceptadas | **NO** | 1 Bloqueante (PR-71) y 9 Altas |
+| G2 | `pytest` completo en verde | **SÍ** | 442 passed, 19 skipped (12 con modelo HF, 7 E2E), 0 failed, tras el lote I |
+| G3 | `vitest`, `tsc`, `eslint`, `build` | **SÍ** | 473/473; 0 errores; build 1,81 s |
+| G4 | Playwright contra la app | **Parcial** | 15/15, pero simula toda la API |
+| G5 | Ninguna ruta con 5xx | **NO** | En vivo solo 503 controlados de Datacrim. Con datos: 500 en `/files` y `/c2/incidents/{id}/timeline` |
+| G6 | Pantallas sin errores de consola | **Parcial** | 15/15 cargan con sesión real en Chromium. `/mapadelito` registra los 503 del INEI. Fue un recorrido de carga, no de uso |
+| G7 | Sin vulnerabilidades altas o críticas en dependencias | **SÍ** | `pip-audit`: 1 moderada en Pillow, sin parche ni uso de la función afectada; `npm audit --omit=dev`: 0. No cubre imágenes de infraestructura (PR-95) |
+| G8 | Sin credenciales por defecto; `validate_production()` | **Parcial** | Funciona en el perfil de producción; faltan PR-84 y PR-71 |
+| G9 | `alembic upgrade head` en base vacía | **SÍ** | 4 migraciones hasta `c4f1a8e2d931`; check, downgrade y upgrade limpios. Ver PR-91 |
+| G10 | CI sin `continue-on-error` en jobs críticos | **Parcial** | Quedan mypy y pip-audit; PR-93 |
+| G11 | Imágenes construyen y arrancan | **Parcial** | Construyen y llegan a healthy; el primer arranque falla (PR-78) |
+| G12 | p95 y carga | **NO** | Un cliente: < 300 ms en caliente salvo un pico aislado; Datacrim 5,1 s en frío. 100 usuarios con pausas: p95 207 ms. Ráfagas: PR-81 |
+
+### 0.5 Verificado en esta re-revisión
+
+- **Perfil de producción aislado, por primera vez:** todos los servicios healthy en 1 min 52 s, con 1 reinicio del backend (PR-78); 2 workers sin root; `/metrics` agrega ambos (61 de 61); `kafka-init` crea los 5 topics; nginx, WebSocket y CORS correctos; parada del backend en 1,7 s.
+- **Conexiones Postgres:** 60 medidas con 2 workers de API; máximo teórico total de 91 a 93 de 100. Un tercer worker no cabe con el pool actual.
+- **Memoria:** unos 153 MB por worker de API y unos 640 MB con el modelo cargado; contenedor en 1,07 GiB de 3 GB.
+- **Acceso:** sin token solo responden `/health*` y `/metrics` (este último, bloqueado por nginx); 54 escrituras dan 401. El bloqueo de login se comparte entre workers.
+- **Cerrados:** PR-10, PR-27, PR-29 (el 500 original), PR-48, PR-49, PR-51, PR-52, PR-56, PR-57, PR-58, PR-59, PR-61, PR-63, PR-68, PR-70. PR-09 queda cerrado: la clave vigente no coincide con ninguna del historial.
+
+### 0.6 Lotes propuestos (requieren aprobación)
+
+| Lote | Contenido | Toca producción |
+|---|---|---|
+| **A. Usuario** | PR-71 | sí (`.env`) |
+| **I. Pipeline (aplicado)** | PR-75, con test de la cadena sin simular `analyze` ni `calculate_risk` | no |
+| **J. Varios workers y estabilidad** | PR-76, PR-77, PR-78, PR-79, PR-81, PR-82 | solo PR-79 (`backend/Dockerfile`) |
+| **K. Funcionalidad** | PR-80, PR-83, PR-89, PR-90, PR-99 (con decisión de calibración) | no |
+| **L. Operación** | PR-73, PR-91, PR-92, PR-93, PR-94, PR-95 | sí, diff por archivo |
+| **M. Seguridad** | PR-84, PR-85, PR-86, PR-87, PR-88 | solo PR-88 |
+| **N. Rendimiento y Bajas** | PR-96, PR-97, PR-98 | parcial |
+
+Orden recomendado: J, K, L, M, N. El veredicto cambia con A, J, K y PR-73 del lote L. PR-79 conviene aplicarlo antes de que el usuario complete PR-71.
+
+### 0.7 No verificado
+
+- Datacrim con datos reales (el INEI no respondía), ingesta real sostenida, y caída real de Postgres, Redis o Kafka del stack.
+- Los 12 tests con el modelo de HuggingFace (faltan los pesos en el host).
+- Build sin caché, `alembic stamp head` en una instalación nueva, `cp-zookeeper` con Trivy, carga a través de nginx.
+- IP real del cliente en un host Linux o tras un terminador TLS.
+
+### 0.8 Datos y recursos de la revisión
+
+Contenedores, redes, imágenes y bases `rev4_*` borrados. `osint_db` sin filas nuevas en lo comprobado. `osint_db_test` truncada tras sembrar datos de prueba. Pueden quedar 2 volúmenes anónimos de Docker creados el 2026-12-26 a las 16:15 UTC, sin borrar. Se llamó 5 veces a `GET /raw-items/alerts/realtime`, que vacía su cola; ya estaba vacía. Una instancia temporal lanzó una ronda de scraping a medios públicos, guardada solo en su base temporal.
+
+---
+
+## 0-bis. Re-revisión 2026-12-24 (historial) (commit `22d0826`, CI verde en los 8 jobs)
 
 **Veredicto: NO-GO.** Hay 1 Bloqueante y 3 Altas abiertas. Las Medias y Bajas quedan como lotes de corrección (sección 0.4). Esta re-revisión la ejecutaron cinco revisores en paralelo (`qa-funcional`, `security-auditor`, `connections-auditor`, `performance-auditor`, `release-engineer`). Ninguno modificó el repositorio. Sus evidencias están en `revision/<agente>/` del scratchpad.
 
-### 0.1 Bloqueantes y Altas
+### 0-bis.1 Bloqueantes y Altas
 
 | ID (PR) | Agente | Severidad | Hallazgo | Corrige |
 |---|---|---|---|---|
@@ -28,7 +137,7 @@ Todo lo afirmado aquí sale de comandos ejecutados durante la revisión. La evid
 
 PR-09 sigue abierto como proceso, no como código: el valor de `ADMIN_PASSWORD` en el historial (`c0a47c1`) requiere rotación si llegó a usarse. Es una acción humana.
 
-### 0.2 Verificados en esta re-revisión
+### 0-bis.2 Verificados en esta re-revisión
 
 - **Acceso:** todas las rutas protegidas responden 401 sin token. Escrituras solo con rol (`require_write_role`), y los dos endpoints de archivos tienen control adicional. CORS no refleja orígenes ajenos.
 - **Registro público:** cerrado por defecto (`PUBLIC_REGISTRATION_ENABLED=False`, 403 verificado). Queda como lote de validación (REL-9).
@@ -38,7 +147,7 @@ PR-09 sigue abierto como proceso, no como código: el valor de `ADMIN_PASSWORD` 
 - **Conexiones:** Postgres, Redis, Kafka (grupos en Stable), WebSockets y relay Redis→API→WS funcionan en vivo. El proxy nginx de producción pasó las pruebas. `alembic upgrade head` y `alembic check` están limpios.
 - **Imágenes:** backend (2.72 GB, uid 10001, torch CPU) y frontend (94 MB, uid 101, `nginx -t` OK) construyen y tienen healthcheck.
 
-### 0.3 Medias y Bajas por agente (acciones)
+### 0-bis.3 Medias y Bajas por agente (acciones)
 
 Los IDs son los de cada agente. Los que tengan impacto de producción necesitan un OK por archivo antes de aplicarse.
 
@@ -48,7 +157,7 @@ Los IDs son los de cada agente. Los que tengan impacto de producción necesitan 
 - **Release:** REL-2 `REDIS_URL` de `backend/.env` sin contraseña. REL-4 backups sin permisos restrictivos ni cifrado. REL-5 gzip de nginx sin `gzip_proxied`. REL-6 frontend publicado en `0.0.0.0` (confirma PR-53). REL-7 sin límites de memoria ni `stop_grace_period`. REL-8 subred no fijada (confirma PR-60). REL-10 CI sin `permissions` y con `sleep 30`. REL-11 actions en majors antiguos (confirma PR-66). REL-12 sin escaneo de imágenes (confirma PR-66). REL-13 ruff y mypy sin versión. REL-14 Dependabot sin docker ni actions. REL-15 imágenes base flotantes. REL-16 la imagen del backend incluye `tests/`, `loadtest/` y scripts de seed.
 - **QA:** QA-1 mypy no arranca con la configuración por defecto y tiene 243 errores de tipado (con `--explicit-package-bases`). QA-2 `ruff check .` tiene 30 avisos fuera de `app/`. QA-3 Datacrim: 503 controlado, pero la primera llamada tarda unos 5 s. QA-4 13 avisos `exhaustive-deps` en el frontend.
 
-### 0.4 Lotes de corrección propuestos (requieren aprobación)
+### 0-bis.4 Lotes de corrección propuestos (requieren aprobación)
 
 | Lote | Contenido | Toca producción | Quién |
 |---|---|---|---|
@@ -63,7 +172,7 @@ Los IDs son los de cada agente. Los que tengan impacto de producción necesitan 
 
 El orden recomendado: A → B → C → D → E → F → G → H. Los lotes A, C y D son los que cambian el veredicto.
 
-### 0.5 Lo que no se verificó en esta re-revisión
+### 0-bis.5 Lo que no se verificó en esta re-revisión
 
 - **PR-48, PR-49, PR-50, PR-29 y PR-52:** los revisores no los re-verificaron explícitamente. Se arrastran de la revisión del 2026-12-21 hasta que alguien los compruebe.
 - **Caída real de Kafka y de Redis:** no se pararon contenedores. El comportamiento de CON-4 se dedujo de los logs del worker.

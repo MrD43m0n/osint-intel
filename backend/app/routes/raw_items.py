@@ -84,6 +84,8 @@ def ingest_demo(db: Session = Depends(get_db)):
             district=nlp_result.get("district"),
             pipeline_trace_id=item.pipeline_trace_id,
         )
+        if event is None:  # process_event ya registró el error
+            continue
 
         events_created.append({
             "event_id": event.id,
