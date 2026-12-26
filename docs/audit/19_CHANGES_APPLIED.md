@@ -2104,3 +2104,12 @@ Escenario: LectorOsint de PW-T03 (events 3, auth/me 2, health/live 1), think tim
 - **Verificado:** backend 451 passed, 19 skipped; ruff limpio; mypy 242 (sin cambios).
 - **Nota operativa:** al cambiar la contraseña de `osint` en el servidor, las pruebas que la tienen fija (`osint`) fallan. Las ejecuté con la contraseña de `backend/.env` y la base `osint_db_test`. Conviene que el test lea la contraseña del entorno.
 - **Sin commit.**
+
+## 126. Datacrim: último dato bueno durante 24 h (G12)
+
+- **Qué había:** Datacrim ya tenía caché con copia de último recurso (`source_cache`), pero solo durante 25 min (TTL 300 s × factor 5). Con ArcGIS caído más de 25 min, respondía 503 tras un timeout de unos 5 s.
+- **Cambio:** `source_cached` acepta `stale_factor`. Datacrim usa `DATACRIM_STALE_FACTOR = 288`, es decir 24 h. Los 7 decoradores de `datacrim_service.py` lo usan.
+- **Límite:** cubre solo después de un primer dato correcto (la caché vive en memoria y en Redis). Un arranque sin datos previos sigue en 503.
+- **Verificado:** 3 pruebas nuevas con reloj simulado (`test_datacrim_stale_window.py`); el comportamiento por defecto no cambia. Backend 454 passed, 19 skipped; ruff limpio; mypy 242 (sin cambios).
+- **No verificado:** en la pila real, porque ArcGIS sigue caído y no hay primer dato bueno que servir. No desplegado: falta reconstruir la imagen del backend.
+- **Sin commit.**

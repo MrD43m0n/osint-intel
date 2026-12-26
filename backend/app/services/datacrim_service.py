@@ -108,6 +108,10 @@ DEPARTMENT_GROUPS = {
     "Lima (todo)": ["Lima Metropolitana", "Lima Provincias"],
 }
 
+# Último dato bueno de Datacrim: 24 h. Con ArcGIS caído se sirve esa copia en vez de 503. Solo cubre
+# después de un primer dato correcto; en un arranque sin datos previos sigue siendo 503.
+DATACRIM_STALE_FACTOR = 288  # 288 * TTL_SLOW (300 s) = 24 h
+
 # (conexión, lectura) en segundos. Antes 30 s: con el ArcGIS del INEI caído cada capa tardaba 21-30 s.
 TIMEOUT = (5, 10)
 # Cortacircuitos: tras un timeout o error de conexión no se vuelve a consultar ArcGIS durante este
@@ -299,7 +303,7 @@ def _extract_point(feature):
     }
 
 
-@source_cached("datacrim", TTL_SLOW)
+@source_cached("datacrim", TTL_SLOW, stale_factor=DATACRIM_STALE_FACTOR)
 def fetch_crime_data(
     year: int,
     crime_type: str,
@@ -356,7 +360,7 @@ def fetch_crime_data(
     }
 
 
-@source_cached("datacrim", TTL_SLOW)
+@source_cached("datacrim", TTL_SLOW, stale_factor=DATACRIM_STALE_FACTOR)
 def fetch_aggregated_by_dept(
     year: int,
     crime_type: str,
@@ -402,7 +406,7 @@ def fetch_aggregated_by_dept(
     }
 
 
-@source_cached("datacrim", TTL_SLOW)
+@source_cached("datacrim", TTL_SLOW, stale_factor=DATACRIM_STALE_FACTOR)
 def fetch_provinces(department: str | None, year: int = 2024, crime_type: str = "robo_agravado") -> list[str]:
     """Fetch unique provinces for a given department."""
     crime_index = CRIME_TYPE_INDEX.get(crime_type)
@@ -421,7 +425,7 @@ def fetch_provinces(department: str | None, year: int = 2024, crime_type: str = 
     return _fetch_unique_values(layer_id, "NOMBPROV", where)
 
 
-@source_cached("datacrim", TTL_SLOW)
+@source_cached("datacrim", TTL_SLOW, stale_factor=DATACRIM_STALE_FACTOR)
 def fetch_districts(department: str | None, province: str | None, year: int = 2024, crime_type: str = "robo_agravado") -> list[str]:
     """Fetch unique districts for a given department and province."""
     crime_index = CRIME_TYPE_INDEX.get(crime_type)
@@ -444,7 +448,7 @@ def fetch_districts(department: str | None, province: str | None, year: int = 20
     return _fetch_unique_values(layer_id, "NOMBDIST", where)
 
 
-@source_cached("datacrim", TTL_SLOW)
+@source_cached("datacrim", TTL_SLOW, stale_factor=DATACRIM_STALE_FACTOR)
 def get_available_years() -> list[int]:
     """Dynamically detect which years have data by probing layer counts."""
     available = []
@@ -506,7 +510,7 @@ def fetch_crime_types_info() -> list:
     return result
 
 
-@source_cached("datacrim", TTL_SLOW)
+@source_cached("datacrim", TTL_SLOW, stale_factor=DATACRIM_STALE_FACTOR)
 def fetch_year_totals(year: int) -> dict:
     result = {}
     for ct in CRIME_TYPES:
@@ -517,7 +521,7 @@ def fetch_year_totals(year: int) -> dict:
     return result
 
 
-@source_cached("datacrim", TTL_SLOW)
+@source_cached("datacrim", TTL_SLOW, stale_factor=DATACRIM_STALE_FACTOR)
 def fetch_multi_year_totals(years: Optional[list] = None) -> list:
     if years is None:
         years = YEARS

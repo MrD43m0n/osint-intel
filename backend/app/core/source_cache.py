@@ -298,8 +298,12 @@ def get_or_fetch(
         return value, True
 
 
-def source_cached(namespace: str, ttl: int = TTL_SLOW) -> Callable:
-    """Decorador para funciones ``fetch_*`` de los servicios (sin sesión de BD en los args)."""
+def source_cached(namespace: str, ttl: int = TTL_SLOW, stale_factor: int = STALE_FACTOR) -> Callable:
+    """Decorador para funciones ``fetch_*`` de los servicios (sin sesión de BD en los args).
+
+    ``stale_factor`` alarga la copia de último recurso: con ``ttl * stale_factor`` segundos, si la
+    fuente cae se sigue sirviendo el último dato bueno (ver ``get_or_fetch``).
+    """
 
     def decorator(func: Callable) -> Callable:
         # La clave incluye la función: dos fetch_* sin argumentos en el mismo namespace
@@ -313,6 +317,7 @@ def source_cached(namespace: str, ttl: int = TTL_SLOW) -> Callable:
                 [func_id, list(args), sorted(kwargs.items())],
                 ttl,
                 lambda: func(*args, **kwargs),
+                stale_factor=stale_factor,
             )
             return value
 
