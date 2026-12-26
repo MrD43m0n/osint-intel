@@ -92,7 +92,9 @@ async function loginAndOpenSitrep(page: Page) {
   await expect(page).not.toHaveURL(/\/login/)
   await expect(page.getByLabel("Navegación principal")).toBeVisible()
 
-  await page.getByRole("button", { name: "SITREP" }).click()
+  // Carga directa: navegar desde COP (ruta por defecto) con el mock catch-all
+  // dejaba estado de la SPA que rompía el listado (diagnóstico en CI, d0533cd).
+  await page.goto("/sitrep")
   await expect(page).toHaveURL(/\/sitrep/)
 }
 

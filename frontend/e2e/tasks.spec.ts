@@ -78,7 +78,8 @@ async function loginAndOpenTasks(page: Page) {
   await expect(page).not.toHaveURL(/\/login/)
   await expect(page.getByLabel("Navegación principal")).toBeVisible()
 
-  await page.getByRole("button", { name: "Tareas" }).click()
+  // Carga directa (ver sitrep.spec.ts): evita el estado que deja la ruta por defecto COP.
+  await page.goto("/tasks")
   await expect(page).toHaveURL(/\/tasks/)
 }
 
