@@ -164,7 +164,7 @@ class HotzoneOut(BaseModel):
 
 
 class IncidentTimelineEntry(BaseModel):
-    id: str
+    id: UUID  # el modelo guarda UUID; con str la respuesta daba 500 (PR-89)
     action: str
     description: Optional[str] = None
     operator: Optional[str] = None

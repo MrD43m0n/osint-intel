@@ -2130,3 +2130,11 @@ Escenario: LectorOsint de PW-T03 (events 3, auth/me 2, health/live 1), think tim
 - **Reversión:** poner `DATACRIM_ENABLED = true` cuando la fuente vuelva a responder, junto con el snapshot (ver sección 127).
 - **Verificado:** `tsc -b` sin errores, `npm run lint` sin errores, Vitest 481/481, `npm run build` correcto.
 - **Sin commit.**
+
+## 129. Lote K (código): PR-89 y PR-84
+
+- **PR-89 (timeline 500):** `IncidentTimelineEntry.id` pasa de `str` a `UUID`. Con `str`, cualquier actualización del incidente daba 500 (`ValidationError` por UUID). Pruebas: `tests/routes/test_c2_timeline.py` (2).
+- **PR-84 (`validate_production`):** `ENV=""` ya cuenta como producción (antes era desarrollo); `JWT_ALGORITHM` debe ser HS256/384/512; la contraseña de Redis debe tener al menos 16 caracteres. Pruebas: `tests/core/test_config_pr84.py` (10).
+- **Verificado:** suite backend 470 passed, 19 skipped (`osint_db_test`); ruff limpio; mypy 242 (sin cambios).
+- **Pendiente:** reconstruir la imagen del backend y recrear la pila para desplegarlo. No se ha hecho commit.
+

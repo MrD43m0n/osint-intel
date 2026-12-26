@@ -95,7 +95,8 @@ class Settings(BaseSettings):
         normalized = str(value or "").strip().lower()
         if normalized in ("prod", "production"):
             return "production"
-        return normalized or "development"
+        # PR-84: "" cuenta como producción (fail closed), igual que una variable ausente.
+        return normalized or "production"
 
     def validate_production(self) -> None:
         # Solo los entornos de desarrollo y pruebas se saltan; cualquier otro valor se valida (fail closed).
@@ -140,11 +141,18 @@ class Settings(BaseSettings):
             )
 
         from urllib.parse import urlparse as _urlparse
-        if not _urlparse(self.REDIS_URL or "").password:
+        redis_pw = _urlparse(self.REDIS_URL or "").password or ""
+        if not redis_pw:
             errors.append("REDIS_URL no tiene contraseña: Redis debe exigir autenticación en producción.")
+        elif len(redis_pw) < 16:
+            errors.append("La contraseña de Redis es demasiado corta (mínimo 16 caracteres).")
 
         if not self.RATE_LIMIT_ENABLED:
             errors.append("RATE_LIMIT_ENABLED=false no está permitido en producción (PR-69).")
+
+        # PR-84: "none" desactiva la firma de los tokens.
+        if self.JWT_ALGORITHM not in ("HS256", "HS384", "HS512"):
+            errors.append("JWT_ALGORITHM debe ser HS256, HS384 o HS512 en producción.")
 
         if self.JWT_EXPIRATION_HOURS > 24:
             errors.append("JWT_EXPIRATION_HOURS no puede superar 24 en producción (sin revocación de tokens).")

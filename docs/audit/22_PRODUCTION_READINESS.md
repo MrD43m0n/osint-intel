@@ -399,3 +399,21 @@ Cada lote se ejecuta con `/revision-produccion corregir <lote>` tras su aprobaci
 - **Arranque en frío real del backend:** no se permitía reiniciar contenedores.
 - **Rendimiento con volumen de datos real** (`events` está vacía) y de los WebSockets.
 - **Tiempos orientativos:** los cinco agentes compartían el backend y el cupo de rate limit de 127.0.0.1.
+
+## 10. Lote K: cerrar G5 y los criterios parciales (código aplicado sin commit, 2026-12-26)
+
+Preparado el 2026-12-26 a partir de la lectura del código y de una comprobación en vivo. **Aplicados en código:** PR-89 (esquema `IncidentTimelineEntry.id` como UUID, pruebas en `tests/routes/test_c2_timeline.py`) y PR-84 (`ENV=""` como producción, `JWT_ALGORITHM` HMAC y contraseña de Redis de 16 caracteres o más, pruebas en `tests/core/test_config_pr84.py`). Suite backend 470 passed, 19 skipped. **Pendiente:** desplegar (reconstruir la imagen), G6, G10, G11 y G4.
+
+| Criterio | Qué falta | Propuesta | Toca producción | Verificación |
+|---|---|---|---|---|
+| G5 (500) | `GET /c2/incidents/{id}/timeline`: el esquema `IncidentTimelineEntry.id` es `str` y el modelo guarda UUID. Con cualquier actualización da 500 (PR-89). Confirmado con Pydantic: `ValidationError` por `UUID` frente a `str` | Cambiar `id` a `uuid.UUID` en `app/schemas/c2_enhanced.py` y añadir prueba con una actualización real | no | Prueba de ruta con incidente y actualización en `osint_db_test` |
+| G5 (500) | `GET /files` y subida: PR-80 ya está en código (`download_url` en el modelo y en `FileOut`) desde `e8675d5` | Nada que cambiar. Falta prueba con datos | no | Prueba de listado con un archivo subido |
+| G8 | `validate_production()` (PR-84): `ENV=""` cuenta como desarrollo, acepta contraseñas de admin comunes, clave de Redis `x`, `DATABASE_URL` sin contraseña y `JWT_ALGORITHM=none` | Endurecer `app/core/config.py` y probar cada caso | no | Tests de configuración en el perfil de producción |
+| G6 | Pantallas sin errores de consola: solo hay recorrido de carga (15 pruebas E2E con API simulada) | Recorrido manual de cada pantalla en el stack de producción, con sesión real | no | Registro de consola por pantalla |
+| G10 | `mypy` y `pip-audit` con `continue-on-error`; PR-93 | Cambiar `.github/workflows/ci.yml`. Requiere tu OK por cambio | **sí** | Ejecución del workflow |
+| G11 | Primer arranque sobre base vacía con 2 workers: corregido en código (PR-78) pero sin verificación en pila limpia | Prueba en instancia aislada, sin tocar `osint_db` | no | `docker compose up` sobre volumen vacío |
+| G4 | Playwright simula toda la API (`page.route`), no es prueba de integración | Aceptar como limitación o añadir una prueba con backend real | no | Decisión tuya |
+
+**Documentación a corregir en la misma pasada:** la tabla de cabecera (línea 10) y el resumen (línea 18) siguen diciendo NO-GO por G12, y el texto del lote J dice "sin commit" aunque está en `19961b9`. Hay que sincronizarlos con esta sección.
+
+**No incluido:** PR-94 (backups), PR-95 (CVE de imágenes de infraestructura) y PR-91 (`stamp head`) son decisiones o acciones humanas o de producción. Se reportan y no se corrigen sin tu OK.
