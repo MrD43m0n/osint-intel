@@ -2113,3 +2113,12 @@ Escenario: LectorOsint de PW-T03 (events 3, auth/me 2, health/live 1), think tim
 - **Verificado:** 3 pruebas nuevas con reloj simulado (`test_datacrim_stale_window.py`); el comportamiento por defecto no cambia. Backend 454 passed, 19 skipped; ruff limpio; mypy 242 (sin cambios).
 - **No verificado:** en la pila real, porque ArcGIS sigue caído y no hay primer dato bueno que servir. No desplegado: falta reconstruir la imagen del backend.
 - **Sin commit.**
+
+## 127. Datacrim: snapshot de respaldo (cierre de G12)
+
+- **Decisión:** el último dato bueno se guarda en el repositorio (`backend/app/data/datacrim_snapshot.json`) y se sirve cuando ArcGIS no responde y no hay caché. G12 queda como excepción documentada.
+- **Código:** `app/services/datacrim_snapshot.py` (carga, clave normalizada por firma, envoltorio `with_snapshot`). Los 7 `fetch_*` de `datacrim_service.py` usan `_datacrim_source` (caché de 24 h + snapshot).
+- **Generador:** `backend/build_datacrim_snapshot.py`. Llama a la fuente en vivo; si no responde, falla sin escribir. Cubre: años disponibles, totales por año y multianual, agregado por departamento para cada año, detalle de 2024 (`robo_agravado`), provincias y distritos por defecto.
+- **Verificado:** pruebas nuevas de clave y de envoltorio (`test_datacrim_snapshot.py`); backend 458 passed, 19 skipped; ruff limpio; mypy 242. El generador, ejecutado ahora, falla con `ConnectTimeout` y no escribe nada.
+- **Pendiente:** generar el snapshot cuando ArcGIS responda, confirmar que el JSON se incluye en el repositorio y que la imagen lo contiene, y probar con la fuente caída. Otras combinaciones de filtros siguen en 503 si la fuente cae.
+- **Sin commit.**
