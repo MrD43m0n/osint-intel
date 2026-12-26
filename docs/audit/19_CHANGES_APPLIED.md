@@ -2136,5 +2136,5 @@ Escenario: LectorOsint de PW-T03 (events 3, auth/me 2, health/live 1), think tim
 - **PR-89 (timeline 500):** `IncidentTimelineEntry.id` pasa de `str` a `UUID`. Con `str`, cualquier actualización del incidente daba 500 (`ValidationError` por UUID). Pruebas: `tests/routes/test_c2_timeline.py` (2).
 - **PR-84 (`validate_production`):** `ENV=""` ya cuenta como producción (antes era desarrollo); `JWT_ALGORITHM` debe ser HS256/384/512; la contraseña de Redis debe tener al menos 16 caracteres. Pruebas: `tests/core/test_config_pr84.py` (10).
 - **Verificado:** suite backend 470 passed, 19 skipped (`osint_db_test`); ruff limpio; mypy 242 (sin cambios).
-- **Pendiente:** reconstruir la imagen del backend y recrear la pila para desplegarlo. No se ha hecho commit.
-
+- **Commit:** `3a3518a` (push a main). CI verde.
+- **Despliegue (2026-12-26):** imagen del backend reconstruida desde `3a3518a` y `backend`/`worker` recreados con `--force-recreate`, sin tocar volúmenes. Verificado: `/health/ready` 200, `/docs` 404, contenedores healthy, `ENV=production`, `JWT_ALGORITHM=HS256`, contraseña de Redis de 48 caracteres, sin traceback en los últimos 3 minutos de backend ni worker.
