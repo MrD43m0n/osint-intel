@@ -4,6 +4,7 @@ import { Sidebar } from "./components/sidebar/Sidebar"
 import { Header } from "./components/header/Header"
 import { ProtectedRoute } from "./components/ProtectedRoute"
 import { ErrorBoundary } from "./components/ui/ErrorBoundary"
+import { DATACRIM_ENABLED, DEFAULT_PAGE } from "./config/features"
 import { LoadingSpinner } from "./components/ui/LoadingSpinner"
 
 const CopPage = lazy(() => import("./components/pages/CopPage").then((m) => ({ default: m.CopPage })))
@@ -37,13 +38,13 @@ export default function App() {
             <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>
                 <Routes>
-                  <Route path="/" element={<Navigate to="/mapadelito" replace />} />
+                  <Route path="/" element={<Navigate to={`/${DEFAULT_PAGE}`} replace />} />
                   <Route path="/cop" element={<CopPage />} />
                   <Route path="/risk" element={<RiskAnalyticsPage />} />
                   <Route path="/sitrep" element={<SitrepPage />} />
                   <Route path="/resources" element={<ResourcesPage />} />
                   <Route path="/tasks" element={<TasksPage />} />
-                  <Route path="/mapadelito" element={<DelitoUnificadoPage />} />
+                  {DATACRIM_ENABLED && <Route path="/mapadelito" element={<DelitoUnificadoPage />} />}
                   <Route path="/bomberos" element={<BomberosPage />} />
                   <Route path="/sutran" element={<SutranPage />} />
                   <Route path="/sismos" element={<SismosCnatUnificadoPage />} />
@@ -53,7 +54,7 @@ export default function App() {
                   <Route path="/users" element={<UsersPage />} />
                   <Route path="/audit" element={<AuditPage />} />
                   <Route path="/profile" element={<ProfilePage />} />
-                  <Route path="*" element={<Navigate to="/mapadelito" replace />} />
+                  <Route path="*" element={<Navigate to={`/${DEFAULT_PAGE}`} replace />} />
                 </Routes>
               </Suspense>
             </ErrorBoundary>

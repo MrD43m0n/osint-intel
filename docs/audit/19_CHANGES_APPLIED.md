@@ -2122,3 +2122,11 @@ Escenario: LectorOsint de PW-T03 (events 3, auth/me 2, health/live 1), think tim
 - **Verificado:** pruebas nuevas de clave y de envoltorio (`test_datacrim_snapshot.py`); backend 458 passed, 19 skipped; ruff limpio; mypy 242. El generador, ejecutado ahora, falla con `ConnectTimeout` y no escribe nada.
 - **Pendiente:** generar el snapshot cuando ArcGIS responda, confirmar que el JSON se incluye en el repositorio y que la imagen lo contiene, y probar con la fuente caída. Otras combinaciones de filtros siguen en 503 si la fuente cae.
 - **Sin commit.**
+
+## 128. Datacrim oculto en la interfaz hasta restablecer la fuente
+
+- **Decisión:** el "Mapa del Delito" (Datacrim) no se muestra en el menú ni en la ruta `/mapadelito` mientras ArcGIS del INEI no responda. La página por defecto pasa a COP.
+- **Código:** `frontend/src/config/features.ts` con `DATACRIM_ENABLED = false` y `DEFAULT_PAGE`. Filtro del menú en `components/sidebar/Sidebar.tsx`; ruta condicional y redirecciones en `App.tsx`.
+- **Reversión:** poner `DATACRIM_ENABLED = true` cuando la fuente vuelva a responder, junto con el snapshot (ver sección 127).
+- **Verificado:** `tsc -b` sin errores, `npm run lint` sin errores, Vitest 481/481, `npm run build` correcto.
+- **Sin commit.**

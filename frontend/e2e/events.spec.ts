@@ -80,7 +80,9 @@ async function login(page: Page) {
   await expect(page.getByLabel("Navegación principal")).toBeVisible()
 }
 
-test.describe("Eventos (Mapa del Delito)", () => {
+// Omitido mientras DATACRIM_ENABLED = false (src/config/features.ts): Datacrim no responde
+// (ArcGIS INEI, G12) y la ruta /mapadelito está oculta. Quitar ".skip" al reactivarlo.
+test.describe.skip("Eventos (Mapa del Delito)", () => {
   test("tras login, la app aterriza en /mapadelito y renderiza los eventos", async ({ page }) => {
     await mockApiCatchAll(page)
     await mockAuth(page)

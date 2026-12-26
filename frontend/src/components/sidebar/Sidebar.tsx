@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from "react-router-dom"
 import { useAuthStore } from "../../store/useAuthStore"
+import { DATACRIM_ENABLED, DEFAULT_PAGE } from "../../config/features"
 import { cn } from "../../utils/cn"
 import {
   Settings, Shield, ClipboardList, LogOut, UserCircle,
@@ -30,7 +31,7 @@ export function Sidebar() {
   const { user, logout } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
-  const activePage = location.pathname.replace("/", "") || "mapadelito"
+  const activePage = location.pathname.replace("/", "") || DEFAULT_PAGE
   const isAdmin = user?.role === "admin"
 
   const handleNav = (id: string) => navigate(`/${id}`)
@@ -53,7 +54,7 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto" aria-label="Secciones">
-        {navItems.map((item) => (
+        {navItems.filter((item) => DATACRIM_ENABLED || item.id !== "mapadelito").map((item) => (
           <button
             key={item.id}
             onClick={() => handleNav(item.id)}
