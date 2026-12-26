@@ -7,7 +7,7 @@
 | **Commit evaluado** | `aff7cfb` (rama `main`, CI verde en los 9 jobs). Sección 0-bis: `22d0826`. Secciones 1 a 7: `8168bf2` |
 | **Orquestador** | skill `/revision-produccion` (Fases 0–2) |
 | **Agentes** | `qa-funcional`, `security-auditor`, `connections-auditor`, `performance-auditor`, `release-engineer` |
-| **Veredicto** | **NO-GO**: 0 Bloqueantes y 3 Altas abiertas tras los lotes I, J, PR-79 y PR-71 (sección 0) |
+| **Veredicto** | **NO-GO** hasta verificar G12 (rendimiento): 0 Bloqueantes y 0 Altas abiertas tras los lotes I, J, PR-79, PR-71, PR-73, PR-80 y PR-83 (sección 0) |
 
 Todo lo afirmado aquí sale de comandos ejecutados durante la revisión. La evidencia en bruto y los scripts quedaron en el scratchpad de la sesión (`revision/<agente>/`). Lo que no se pudo ejecutar figura en la sección 7 como "no verificado". En las Fases 0–2 no se modificó código ni configuración del repositorio.
 
@@ -35,11 +35,11 @@ PR-76, PR-78 y PR-79 los introdujo el paso 4 de PR-74 (`--workers 2`, commit `af
 | PR-77 | **Cerrado en código (lote J, sin commit): nombres de evento alineados con el backend; `new_alert` lee sus campos de la raíz. Era** Alta | **El COP ignora casi todos los eventos en vivo.** El backend emite `new_incident`, `incident_updated`, `new_alert`...; `useWebSocketStore.ts` espera `incident.created`, `critical_alert.created`... La pantalla dice "En vivo" y depende del sondeo de 30 s. Reabre PR-50 de extremo a extremo | CON-18 | no | `frontend-cop-specialist` |
 | PR-78 | **Cerrado en código (lote J, sin commit): el arranque toma un lock de sesión en Postgres y crea pgvector y el esquema dentro de él. Verificado: 2 workers arrancan sobre base vacía, `/health/ready` 200, sin errores en log. Era** Alta | **El primer arranque sobre base vacía falla** porque los 2 workers ejecutan `create_all` a la vez (`main.py:32`). 6 de 6 en release, 5 de 5 en conexiones. `restart: unless-stopped` lo recupera con un reinicio. Corrección con advisory lock probada 5 de 5 | CON-19, SEC-11, REL-18 | no | `pipeline-engineer` |
 | PR-79 | **Cerrado en código (2026-12-26, aplicado con OK del usuario): el CMD valida la configuración antes de uvicorn. Probado con la imagen: configuración inválida sale con código 1 sin reiniciar; configuración válida arranca uvicorn. Era** Alta | **Con configuración inválida, el backend entra en bucle en vez de salir.** uvicorn relanza los workers: 115 errores FATAL y 6.958 líneas de log en cerca de 1 min. Corrección probada: validar antes de lanzar uvicorn en el CMD (exit 1) | REL-19 | sí (`backend/Dockerfile`) | `release-engineer` (diff) |
-| PR-80 | Alta | **Subir y listar adjuntos da 500.** `schemas/file.py:13` exige `download_url` y nadie lo calcula. El archivo sí se guarda, así que reintentar duplica. La interfaz no muestra el error | SEC-8, QA-2, REL-20 | no | orquestador + `frontend-cop-specialist` + `test-writer` |
+| PR-80 | **Cerrado (2026-12-26, lote K/L; código y prueba)**; era Alta | **Subir y listar adjuntos da 500.** `schemas/file.py:13` exige `download_url` y nadie lo calcula. El archivo sí se guarda, así que reintentar duplica. La interfaz no muestra el error | SEC-8, QA-2, REL-20 | no | orquestador + `frontend-cop-specialist` + `test-writer` |
 | PR-81 | **Cerrado en código (lote J, sin commit): límite de 25 peticiones activas por proceso, con 503 y `Retry-After` si no hay plaza en 10 s; liveness y WebSocket exentos. Medición de la ráfaga pendiente. Era** Alta | **Una ráfaga bloquea la API unos 32 s.** Con el limitador activo y 1 worker, un solo viewer con 100 GET `/events` a la vez: 39 × 500, p50 32 s. Pool de 30 conexiones frente a 40 hilos, sin `pool_timeout` (mecanismo inferido del código). Con 2 workers el umbral sube, pero el fallo sigue. Prototipo con semáforo de 25 por proceso: 300 × 200, máx. 4,2 s | PERF-9, CON-20 | no | orquestador + `test-writer` |
 | PR-82 | **Cerrado en código (lote J, sin commit): las métricas usan la plantilla de ruta (`/events/{event_id}`) o `unmatched`. Era** Alta | **Las métricas consumen memoria sin límite, sin autenticación.** `main.py:131` etiqueta con la URL literal y cuenta también los 404 y 429. 30.000 GET anónimos en 94 s: contenedor de 254 a 789 MiB y `/metrics` de 43 MB. Corrección: etiquetar con la plantilla de ruta | PERF-10 | no | orquestador |
-| PR-83 | Alta | **`/ai/query` niega que haya eventos críticos y cuenta mal.** `rag_service.py:287` busca `[CRITO]` y el contexto escribe `[CRITICO]` | QA-4 | no | `pipeline-engineer` + `test-writer` |
-| PR-73 | Alta (reabierto) | **`restore.sh` aún puede dejar la base vacía.** `gzip -t` detecta el truncado, pero un gzip válido con SQL roto (rc 3) o vacío (rc 0) deja 0 tablas. Corrección probada: restaurar en base temporal e intercambiar | REL-21 | sí (`scripts/`) | `release-engineer` (diff) |
+| PR-83 | **Cerrado (2026-12-26, lote K/L; código y prueba)**; era Alta | **`/ai/query` niega que haya eventos críticos y cuenta mal.** `rag_service.py:287` busca `[CRITO]` y el contexto escribe `[CRITICO]` | QA-4 | no | `pipeline-engineer` + `test-writer` |
+| PR-73 | **Cerrado (2026-12-26, lote K/L; PR-73 con el diff probado)**; era Alta | **`restore.sh` aún puede dejar la base vacía.** `gzip -t` detecta el truncado, pero un gzip válido con SQL roto (rc 3) o vacío (rc 0) deja 0 tablas. Corrección probada: restaurar en base temporal e intercambiar | REL-21 | sí (`scripts/`) | `release-engineer` (diff) |
 
 **PR-74** sigue abierto. 2 workers suben el techo de la mezcla de 34,8 a 50-54 req/s (el límite es `cpus: 2.0`), pero no se cierra hasta resolver PR-76, PR-78, PR-79 y PR-81.
 
@@ -74,7 +74,7 @@ PR-76, PR-78 y PR-79 los introdujo el paso 4 de PR-74 (`--workers 2`, commit `af
 
 | # | Criterio | Estado | Evidencia |
 |---|---|---|---|
-| G1 | 0 Bloqueantes; Altas cerradas o aceptadas | **NO** | 0 Bloqueantes; 3 Altas (PR-73, 80, 83) |
+| G1 | 0 Bloqueantes; Altas cerradas o aceptadas | **Cumple** | 0 Bloqueantes y 0 Altas abiertas |
 | G2 | `pytest` completo en verde | **SÍ** | 442 passed, 19 skipped (12 con modelo HF, 7 E2E), 0 failed, tras el lote I |
 | G3 | `vitest`, `tsc`, `eslint`, `build` | **SÍ** | 473/473; 0 errores; build 1,81 s |
 | G4 | Playwright contra la app | **Parcial** | 15/15, pero simula toda la API |

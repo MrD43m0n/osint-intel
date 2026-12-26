@@ -64,13 +64,26 @@ run_psql() {
 
 echo "[$(date)] Restoring from ${BACKUP_FILE}..."
 
-# Drop and recreate database
-run_psql -d postgres -c \
-    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${DB_NAME}' AND pid != pg_backend_pid();" >/dev/null 2>&1 || true
-run_psql -d postgres -c "DROP DATABASE IF EXISTS ${DB_NAME};"
-run_psql -d postgres -c "CREATE DATABASE ${DB_NAME};"
+# Se restaura en una base temporal y solo se intercambia si todo sale bien (PR-73).
+TMP_DB="${DB_NAME}_restore_$$"
+OLD_DB="${DB_NAME}_old_$(date +%Y%m%d_%H%M%S)"
+trap 'run_psql -d postgres -q -c "DROP DATABASE IF EXISTS \"${TMP_DB}\";" >/dev/null 2>&1 || true' EXIT
 
-# Restore from backup: cualquier error SQL aborta y revierte todo (no deja una base a medias con exit 0).
-gunzip -c "${BACKUP_FILE}" | run_psql -d "${DB_NAME}" --quiet -v ON_ERROR_STOP=1 --single-transaction
+run_psql -d postgres -q -c "CREATE DATABASE \"${TMP_DB}\";"
+gunzip -c "${BACKUP_FILE}" | run_psql -d "${TMP_DB}" --quiet -v ON_ERROR_STOP=1 --single-transaction
+
+TABLES=$(run_psql -d "${TMP_DB}" -tAc "SELECT count(*) FROM pg_tables WHERE schemaname='public';" | tr -d '[:space:]')
+if [ "${TABLES:-0}" -eq 0 ]; then
+    echo "ERROR: el backup no contiene tablas. La base '${DB_NAME}' no se ha modificado." >&2
+    exit 4
+fi
+
+run_psql -d postgres -c \
+    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('${DB_NAME}', '${TMP_DB}') AND pid != pg_backend_pid();" >/dev/null
+if [ "$(run_psql -d postgres -tAc "SELECT count(*) FROM pg_database WHERE datname='${DB_NAME}';" | tr -d '[:space:]')" = "1" ]; then
+    run_psql -d postgres -q -c "ALTER DATABASE \"${DB_NAME}\" RENAME TO \"${OLD_DB}\";"
+    echo "[$(date)] La base anterior se conserva como ${OLD_DB}. Borrala cuando verifiques la restauracion."
+fi
+run_psql -d postgres -q -c "ALTER DATABASE \"${TMP_DB}\" RENAME TO \"${DB_NAME}\";"
 
 echo "[$(date)] Restore complete. Run 'docker compose restart backend' to apply."

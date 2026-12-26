@@ -2095,3 +2095,12 @@ Escenario: LectorOsint de PW-T03 (events 3, auth/me 2, health/live 1), think tim
 - **Verificado:** backend 448 passed, 19 skipped (antes 442); ruff limpio; mypy 242 errores (antes 243). Frontend: vitest 481 passed (44 archivos), `tsc -b` y `npm run lint` sin errores, `npm run build` correcto.
 - **No verificado:** que un evento emitido en un worker llegue a los clientes conectados al otro en una pila real con 2 workers (PR-76); ráfaga de PR-81 y carga de PR-82 contra la imagen nueva.
 - **Commits:** lote I en `a56d3dd`; lote J en `19961b9` (sin PR-79); PR-79 y el arreglo del E2E pendientes de commit.
+
+## 125. Altas PR-73, PR-80 y PR-83
+
+- **PR-83** (`rag_service.py:287`): la lectura buscaba `[CRITO]`, pero el contexto escribe `risk_level.upper()`, es decir `[CRITICO]`. Ahora busca `[CRITICO]`. Pruebas en `tests/services/test_rag_label.py`.
+- **PR-80** (`models/file.py`): `download_url` es una propiedad del modelo que devuelve `/files/{id}/download`, la ruta autenticada que ya existe. `FileOut` la exige y antes ningún código la calculaba, así que subir y listar daban 500. El frontend no usa ese campo. Pruebas en `tests/services/test_file_download_url.py`.
+- **PR-73** (`scripts/restore.sh`, diff probado): el backup se restaura en una base temporal, se comprueba que tiene tablas y solo entonces se renombra la base actual, que se conserva como `<db>_old_<fecha>`. Probado en un contenedor temporal: backup bueno restaura (rc 0); backup vacío sale con rc 4 sin tocar la base; SQL roto y gzip corrupto salen con rc 3 sin tocar la base. Las copias `_old_` ocupan disco: hay que borrarlas tras verificar.
+- **Verificado:** backend 451 passed, 19 skipped; ruff limpio; mypy 242 (sin cambios).
+- **Nota operativa:** al cambiar la contraseña de `osint` en el servidor, las pruebas que la tienen fija (`osint`) fallan. Las ejecuté con la contraseña de `backend/.env` y la base `osint_db_test`. Conviene que el test lea la contraseña del entorno.
+- **Sin commit.**

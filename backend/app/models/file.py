@@ -20,3 +20,8 @@ class UploadedFile(Base):
     event_id = Column(Integer, ForeignKey("events.id", ondelete="SET NULL"), nullable=True, index=True)
     description = Column(String(1024), nullable=True)
     created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    @property
+    def download_url(self) -> str:
+        # Ruta autenticada de descarga (GET /files/{id}/download). El esquema FileOut la exige.
+        return f"/files/{self.id}/download"

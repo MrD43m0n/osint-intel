@@ -284,7 +284,7 @@ def generate_answer_from_context(query: str, context_str: str) -> str:
     high_risk_events = []
 
     for line in lines:
-        if "[CRITO]" in line or "[ALTO]" in line:
+        if "[CRITICO]" in line or "[ALTO]" in line:
             high_risk_events.append(line.strip())
         if line.startswith("=== EVENTOS"):
             event_count = sum(1 for l in lines[lines.index(line)+1:] if l.startswith("===") is False and l.strip().startswith(("1.", "2.", "3.", "4.", "5.")))
