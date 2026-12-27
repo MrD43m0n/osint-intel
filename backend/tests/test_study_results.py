@@ -12,7 +12,7 @@ from app.models.study_results import StudyResult
 from app.schemas.study_sessions import ParticipantIn, SessionIn
 from app.services.study_catalog import freeze_template, load_directory
 from app.services.study_results import (
-    calcular_ejercicio, csv_ancho, csv_largo, csv_tareas, progreso, recalcular_y_auditar, resumen_global,
+    calcular_ejercicio, csv_ancho, csv_largo, csv_tareas, progreso, recalcular_todo, recalcular_y_auditar, resumen_global,
 )
 from app.services.study_sessions import (
     close_session, create_participant, create_session, finish_task, load_session, override_tarea,
@@ -172,3 +172,14 @@ def test_exportaciones_csv_tienen_cabecera_y_filas(estudio, reloj):
     assert len([x for x in largo if x.startswith("E01,postest,")]) == 4
     tareas = csv_tareas(estudio).lstrip("\ufeff").splitlines()
     assert len(tareas) == 1 + 6  # cabecera + 6 tareas de la sesión cerrada
+
+
+def test_recalcular_todo_rellena_sesiones_cerradas_sin_resultado(estudio, reloj):
+    # Simula una sesión cerrada antes de existir el cálculo: cerrada, sin fila en study_results.
+    s = _sesion(estudio, "P02")
+    _cerrar(estudio, reloj, s, _todas_a_un_minuto())
+    estudio.query(StudyResult).delete()
+    estudio.commit()
+    assert _resultado(estudio) is None
+    assert recalcular_todo(estudio) == 1
+    assert _resultado(estudio).n_sesiones == 1

@@ -74,4 +74,12 @@ describe("StudyIndicatorsPage", () => {
     await screen.findByText("25.17 min")
     expect(screen.queryByText("DEMO")).toBeNull()
   })
+
+  it("no muestra el mensaje de vacío mientras carga los valores", async () => {
+    mocked.resultsExercises.mockReturnValue(new Promise(() => {}))
+    render(<StudyIndicatorsPage />)
+    await screen.findByText("25.17 min")
+    expect(screen.getByText("Cargando…")).toBeInTheDocument()
+    expect(screen.queryByText(/Todavía no hay sesiones cerradas/)).toBeNull()
+  })
 })

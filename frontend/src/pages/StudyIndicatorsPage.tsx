@@ -88,7 +88,9 @@ export function StudyIndicatorsPage() {
 
       <section aria-label="Valores por ejercicio" className="space-y-2">
         <h2 className="text-lg font-medium">Valores por ejercicio</h2>
-        {porEjercicio.size === 0 ? (
+        {!ejercicios.data ? (
+          <p className="text-text-secondary text-sm">Cargando…</p>
+        ) : porEjercicio.size === 0 ? (
           <p className="text-text-secondary text-sm">Todavía no hay sesiones cerradas.</p>
         ) : (
           <div className="overflow-x-auto">

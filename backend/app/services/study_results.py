@@ -78,6 +78,16 @@ def calcular_ejercicio(db: Session, template_id: int, version: int, fase: str) -
     return fila
 
 
+def recalcular_todo(db: Session, user=None) -> int:
+    """Recalcula todos los ejercicios con sesiones cerradas. Sirve para sesiones cerradas antes de existir el cálculo."""
+    claves = (db.query(StudySession.template_id, StudySession.version, StudySession.fase)
+              .filter(StudySession.estado == "cerrada").distinct().all())
+    for template_id, version, fase in claves:
+        calcular_ejercicio(db, template_id, version, fase)
+    log_audit(db, user, "study.calculo", "study/results", f"recálculo masivo de {len(claves)} ejercicios y fases")
+    return len(claves)
+
+
 def indicadores_sesion(db: Session, sesion: StudySession) -> dict:
     """Los cuatro indicadores de una sola sesión (informativo; no se guarda)."""
     datos = _sesiones(db, StudySession.id == sesion.id)
