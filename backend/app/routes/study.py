@@ -30,4 +30,7 @@ def register_study_routes(app: FastAPI, enabled: bool) -> None:
     if not enabled:
         return
 
-    # Etapas siguientes: incluir aquí los routers de plantillas, sesiones y resultados.
+    from app.routes.study_catalog import router as catalog_router
+
+    app.include_router(catalog_router)
+    # Etapas siguientes: sesiones y resultados.

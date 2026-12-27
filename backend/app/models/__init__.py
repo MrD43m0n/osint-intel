@@ -17,3 +17,6 @@ from .c2_graph import (  # noqa: F401
     Entity, EntityMention, RelationshipEdge, CorrelationGroup,
     CampaignDetectionResult, DecisionLog,
 )
+from .study_catalog import (  # noqa: F401
+    StudyTemplate, StudyTemplateTask, StudyTemplateSeed, StudyTemplateRecord, StudyTemplateInfo,
+)

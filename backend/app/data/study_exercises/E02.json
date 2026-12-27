@@ -1,0 +1,71 @@
+{
+  "codigo": "E02",
+  "version": 1,
+  "titulo": "Incendio forestal y puente cerrado en el Cerro Ficticio",
+  "escenario": "Una columna de humo aparece en la ladera norte del Cerro Ficticio y se cierra el puente del río Ficticio por daños estructurales. Todos los datos son ficticios. El operador registra los cuatro incidentes y actualiza la severidad del puente; el oficial identifica los incidentes críticos sin responsable.",
+  "estado": "borrador",
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente de tipo incendio_forestal en la región Región Simulada Sur, con severidad media, por la columna de humo de la ladera norte.",
+      "clave_respuesta": {"tipo_incidente": "incendio_forestal", "region": "Región Simulada Sur", "severidad": "medio"}
+    },
+    {
+      "orden": 2,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente de tipo puente_cerrado en la región Región Simulada Sur, con severidad alta, por el cierre del puente del río Ficticio.",
+      "clave_respuesta": {"tipo_incidente": "puente_cerrado", "region": "Región Simulada Sur", "severidad": "alto"}
+    },
+    {
+      "orden": 3,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente de tipo evacuacion en la región Región Simulada Sur, con severidad media, por la evacuación preventiva del sector bajo.",
+      "clave_respuesta": {"tipo_incidente": "evacuacion", "region": "Región Simulada Sur", "severidad": "medio"}
+    },
+    {
+      "orden": 4,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente de tipo accidente_vehicular en la región Región Simulada Sur, con severidad alta, por la colisión de la carretera del valle.",
+      "clave_respuesta": {"tipo_incidente": "accidente_vehicular", "region": "Región Simulada Sur", "severidad": "alto"}
+    },
+    {
+      "orden": 5,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Actualiza la severidad del incidente del puente a crítica, porque es la única ruta de acceso al sector.",
+      "clave_respuesta": {"severidad": "critico"}
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "oficial",
+      "instruccion": "Consulta el tablero e identifica el incendio crítico que todavía no tiene responsable asignado.",
+      "clave_respuesta": {"claves": ["E02-S05"]}
+    }
+  ],
+  "semillas": [
+    {"clave": "E02-S01", "fuente": "Vigilancia simulada", "tipo": "reporte", "contenido": "Columna de humo en la ladera norte del Cerro Ficticio, con viento hacia el poblado."},
+    {"clave": "E02-S02", "fuente": "Nota de prensa simulada", "tipo": "nota", "contenido": "Nota sobre la temporada seca, sin datos operativos."},
+    {"clave": "E02-S03", "fuente": "Municipalidad simulada", "tipo": "reporte", "contenido": "Aviso de evacuación preventiva de 40 familias del sector bajo."},
+    {"clave": "E02-S04", "fuente": "Aviso de tránsito simulado", "tipo": "dato_abierto", "contenido": "Puente del río Ficticio cerrado al tránsito por daños estructurales."},
+    {"clave": "E02-S05", "fuente": "Reporte simulado de bomberos", "tipo": "reporte", "contenido": "Incendio en el sector bajo del Cerro Ficticio, sin responsable asignado y con avance rápido."},
+    {"clave": "E02-S06", "fuente": "Patrulla simulada 02", "tipo": "reporte", "contenido": "Colisión entre dos vehículos en la carretera del valle; un herido leve."}
+  ],
+  "registros_requeridos": [
+    {"clave": "E02-R01", "descripcion": "Incidente de incendio forestal en la ladera norte del Cerro Ficticio", "fuente_origen": "E02-S01", "criterio": {"tipo_incidente": "incendio_forestal", "region": "Región Simulada Sur", "severidad": "medio"}},
+    {"clave": "E02-R02", "descripcion": "Incidente de puente cerrado del río Ficticio, con severidad crítica al final", "fuente_origen": "E02-S04", "criterio": {"tipo_incidente": "puente_cerrado", "region": "Región Simulada Sur", "severidad": "critico"}},
+    {"clave": "E02-R03", "descripcion": "Incidente de evacuación del sector bajo", "fuente_origen": "E02-S03", "criterio": {"tipo_incidente": "evacuacion", "region": "Región Simulada Sur", "severidad": "medio"}},
+    {"clave": "E02-R04", "descripcion": "Incidente de accidente vehicular en la carretera del valle", "fuente_origen": "E02-S06", "criterio": {"tipo_incidente": "accidente_vehicular", "region": "Región Simulada Sur", "severidad": "alto"}}
+  ],
+  "informaciones_requeridas": [
+    {"clave": "E02-I01", "descripcion": "Ubicación del frente de fuego en la ladera norte", "plazo_min": 10},
+    {"clave": "E02-I02", "descripcion": "Ruta de evacuación alterna para el sector bajo", "plazo_min": 12},
+    {"clave": "E02-I03", "descripcion": "Disponibilidad de brigada aérea o helicóptero", "plazo_min": 20},
+    {"clave": "E02-I04", "descripcion": "Número de familias evacuadas confirmado", "plazo_min": 15}
+  ]
+}

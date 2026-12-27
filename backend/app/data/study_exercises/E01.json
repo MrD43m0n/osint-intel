@@ -1,0 +1,70 @@
+{
+  "codigo": "E01",
+  "version": 1,
+  "titulo": "Corte de vía y falla de energía en el Sector Río Azul",
+  "escenario": "Tras una tormenta, el puesto de comando recibe reportes de un deslizamiento que cerró la vía del Sector Río Azul, una falla de energía en el Caserío Los Álamos y un incendio sin responsable. Todos los datos son ficticios. El operador registra los cuatro incidentes, corrige la severidad de la falla de energía y busca los reportes de vías cerradas.",
+  "estado": "borrador",
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente de tipo deslizamiento en la región Región Simulada Norte, con severidad media, por el deslizamiento sobre la vía del Sector Río Azul.",
+      "clave_respuesta": {"tipo_incidente": "deslizamiento", "region": "Región Simulada Norte", "severidad": "medio"}
+    },
+    {
+      "orden": 2,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente de tipo corte_energia en la región Región Simulada Norte, con severidad media, por la falla de energía del Caserío Los Álamos.",
+      "clave_respuesta": {"tipo_incidente": "corte_energia", "region": "Región Simulada Norte", "severidad": "medio"}
+    },
+    {
+      "orden": 3,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente de tipo via_cerrada en la región Región Simulada Norte, con severidad media, por el cierre de la vía del Sector Río Azul.",
+      "clave_respuesta": {"tipo_incidente": "via_cerrada", "region": "Región Simulada Norte", "severidad": "medio"}
+    },
+    {
+      "orden": 4,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente de tipo incendio en la región Región Simulada Norte, con severidad crítica, por el incendio sin responsable del Caserío Los Álamos.",
+      "clave_respuesta": {"tipo_incidente": "incendio", "region": "Región Simulada Norte", "severidad": "critico"}
+    },
+    {
+      "orden": 5,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Actualiza la severidad del incidente de corte de energía a alta, porque la posta de salud depende de esa energía.",
+      "clave_respuesta": {"severidad": "alto"}
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "Busca los reportes de vías cerradas en la región y selecciona los que correspondan al Sector Río Azul.",
+      "clave_respuesta": {"claves": ["E01-S02", "E01-S04"]}
+    }
+  ],
+  "semillas": [
+    {"clave": "E01-S01", "fuente": "Central de llamadas simulada", "tipo": "nota", "contenido": "Se recibieron llamadas por lluvia intensa en el valle; no hay daños confirmados."},
+    {"clave": "E01-S02", "fuente": "Patrulla simulada 01", "tipo": "reporte", "contenido": "Deslizamiento sobre la calzada del Sector Río Azul; la vía permanece cerrada al tránsito."},
+    {"clave": "E01-S03", "fuente": "Posta simulada del Caserío Los Álamos", "tipo": "nota", "contenido": "Falla de energía desde las 14:00; la posta usa generador de respaldo por dos horas."},
+    {"clave": "E01-S04", "fuente": "Aviso de tránsito simulado", "tipo": "dato_abierto", "contenido": "Tramo del Sector Río Azul cerrado al tránsito vehicular por deslizamiento."},
+    {"clave": "E01-S05", "fuente": "Reporte simulado de bomberos", "tipo": "reporte", "contenido": "Incendio en el Caserío Los Álamos sin responsable asignado y con riesgo para viviendas."},
+    {"clave": "E01-S06", "fuente": "Nota de prensa simulada", "tipo": "nota", "contenido": "Nota sobre el pronóstico de la semana, sin datos operativos."}
+  ],
+  "registros_requeridos": [
+    {"clave": "E01-R01", "descripcion": "Incidente de deslizamiento sobre la vía del Sector Río Azul", "fuente_origen": "E01-S02", "criterio": {"tipo_incidente": "deslizamiento", "region": "Región Simulada Norte", "severidad": "medio"}},
+    {"clave": "E01-R02", "descripcion": "Incidente de corte de energía del Caserío Los Álamos, con severidad alta al final", "fuente_origen": "E01-S03", "criterio": {"tipo_incidente": "corte_energia", "region": "Región Simulada Norte", "severidad": "alto"}},
+    {"clave": "E01-R03", "descripcion": "Incidente de vía cerrada en el Sector Río Azul", "fuente_origen": "E01-S04", "criterio": {"tipo_incidente": "via_cerrada", "region": "Región Simulada Norte", "severidad": "medio"}},
+    {"clave": "E01-R04", "descripcion": "Incidente de incendio del Caserío Los Álamos", "fuente_origen": "E01-S05", "criterio": {"tipo_incidente": "incendio", "region": "Región Simulada Norte", "severidad": "critico"}}
+  ],
+  "informaciones_requeridas": [
+    {"clave": "E01-I01", "descripcion": "Ubicación exacta del deslizamiento en el Sector Río Azul", "plazo_min": 10},
+    {"clave": "E01-I02", "descripcion": "Estado de la posta de salud del Caserío Los Álamos", "plazo_min": 15},
+    {"clave": "E01-I03", "descripcion": "Disponibilidad de la unidad de rescate de la región", "plazo_min": 20}
+  ]
+}
