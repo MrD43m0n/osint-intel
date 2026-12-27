@@ -36,8 +36,14 @@ def _sesiones_demo(db: Session) -> list[StudySession]:
 
 
 def sembrar_demo(db: Session) -> str:
-    plantilla = db.query(StudyTemplate).filter_by(codigo="E01", version=1).one_or_none()
-    if plantilla is None or plantilla.estado != "congelado":
+    # Usa la última versión congelada de E01 (la versión 2 tiene lugares reales y datos ficticios).
+    plantilla = (
+        db.query(StudyTemplate)
+        .filter_by(codigo="E01", estado="congelado")
+        .order_by(StudyTemplate.version.desc())
+        .first()
+    )
+    if plantilla is None:
         raise DemoError("E01 debe estar cargado y congelado: ejecuta load_study_exercises y congela la plantilla.")
     existente = next((s for s in _sesiones_demo(db) if s.estado != "anulada"), None)
     if existente is not None:

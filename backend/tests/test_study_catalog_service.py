@@ -18,7 +18,7 @@ CATALOG = Path(__file__).resolve().parents[1] / "app" / "data" / "study_exercise
 def catalogo(db_session):
     report = load_directory(db_session, CATALOG)
     assert report.errors == []
-    assert len(report.lines) == 20
+    assert len(report.lines) == 22
     return db_session
 
 
@@ -26,8 +26,17 @@ def _plantilla(db, codigo: str, version: int = 1) -> StudyTemplate:
     return db.query(StudyTemplate).filter_by(codigo=codigo, version=version).one()
 
 
-def test_primera_carga_crea_veinte_plantillas(catalogo):
-    assert catalogo.query(StudyTemplate).count() == 20
+def _congelar_e01(db):
+    # Sin versiones abiertas no se crea una nueva: se congelan v1 y v2 de E01 y se devuelve v2.
+    for version in (1, 2):
+        plantilla = _plantilla(db, "E01", version)
+        if plantilla.estado != "congelado":
+            freeze_template(db, plantilla, "observador")
+    return _plantilla(db, "E01", 2)
+
+
+def test_primera_carga_crea_veintidos_plantillas(catalogo):
+    assert catalogo.query(StudyTemplate).count() == 22
     e01 = _plantilla(catalogo, "E01")
     assert e01.estado == "borrador"
     assert len(e01.tareas) == 6 and len(e01.registros) == 4 and len(e01.informaciones) == 3
@@ -87,9 +96,10 @@ def test_congelar_guarda_quien_y_cuando(catalogo):
 
 
 def test_nueva_version_copia_el_contenido_en_borrador(catalogo):
-    origen = freeze_template(catalogo, _plantilla(catalogo, "E01"), "observador")
+    # E01 v2 ya viene en el catálogo; la nueva versión que sale de ella es la 3.
+    origen = _congelar_e01(catalogo)
     nueva = new_version(catalogo, origen)
-    assert nueva.version == 2
+    assert nueva.version == 3
     assert nueva.estado == "borrador"
     assert nueva.revisado_por is None
     assert len(nueva.tareas) == len(origen.tareas)
@@ -98,7 +108,7 @@ def test_nueva_version_copia_el_contenido_en_borrador(catalogo):
 
 
 def test_no_se_puede_abrir_dos_versiones_a_la_vez(catalogo):
-    origen = freeze_template(catalogo, _plantilla(catalogo, "E01"), "observador")
+    origen = _congelar_e01(catalogo)
     new_version(catalogo, origen)
     with pytest.raises(CatalogError, match="ya tiene una versión"):
         new_version(catalogo, origen)

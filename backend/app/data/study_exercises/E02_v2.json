@@ -1,0 +1,71 @@
+{
+  "codigo": "E02",
+  "version": 2,
+  "titulo": "Incendio forestal, puente cerrado y accidente en Cieneguilla (datos ficticios)",
+  "escenario": "Una columna de humo aparece en la ladera norte de los cerros de Cieneguilla, se cierra el puente sobre el río Lurín por daños estructurales y ocurre una colisión en la carretera de acceso al distrito. Los lugares son reales; los incidentes, las fuentes y los reportes son ficticios. El operador registra los cuatro incidentes y actualiza la severidad del puente; el oficial identifica el incendio crítico sin responsable.",
+  "estado": "borrador",
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente de tipo incendio_forestal en la región Lima, con severidad media, por la columna de humo de la ladera norte de Cieneguilla.",
+      "clave_respuesta": {"tipo_incidente": "incendio_forestal", "region": "Lima", "severidad": "medio"}
+    },
+    {
+      "orden": 2,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente de tipo puente_cerrado en la región Lima, con severidad alta, por el cierre del puente sobre el río Lurín en Cieneguilla.",
+      "clave_respuesta": {"tipo_incidente": "puente_cerrado", "region": "Lima", "severidad": "alto"}
+    },
+    {
+      "orden": 3,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente de tipo evacuacion en la región Lima, con severidad media, por la evacuación preventiva del sector bajo de Cieneguilla.",
+      "clave_respuesta": {"tipo_incidente": "evacuacion", "region": "Lima", "severidad": "medio"}
+    },
+    {
+      "orden": 4,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente de tipo accidente_vehicular en la región Lima, con severidad alta, por la colisión en la carretera de acceso a Cieneguilla.",
+      "clave_respuesta": {"tipo_incidente": "accidente_vehicular", "region": "Lima", "severidad": "alto"}
+    },
+    {
+      "orden": 5,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Actualiza la severidad del incidente del puente a crítica, porque es la única ruta de acceso al sector.",
+      "clave_respuesta": {"severidad": "critico"}
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "oficial",
+      "instruccion": "Consulta el tablero e identifica el incendio crítico que todavía no tiene responsable asignado.",
+      "clave_respuesta": {"claves": ["E02-S05"]}
+    }
+  ],
+  "semillas": [
+    {"clave": "E02-S01", "fuente": "Vigilancia simulada", "tipo": "reporte", "contenido": "Columna de humo en la ladera norte de los cerros de Cieneguilla, con viento hacia el poblado."},
+    {"clave": "E02-S02", "fuente": "Nota de prensa simulada", "tipo": "nota", "contenido": "Nota sobre la temporada seca, sin datos operativos."},
+    {"clave": "E02-S03", "fuente": "Municipalidad simulada", "tipo": "reporte", "contenido": "Aviso de evacuación preventiva de 40 familias del sector bajo de Cieneguilla."},
+    {"clave": "E02-S04", "fuente": "Aviso de tránsito simulado", "tipo": "dato_abierto", "contenido": "Puente sobre el río Lurín en Cieneguilla cerrado al tránsito por daños estructurales."},
+    {"clave": "E02-S05", "fuente": "Reporte simulado de bomberos", "tipo": "reporte", "contenido": "Incendio en el sector bajo de los cerros de Cieneguilla, sin responsable asignado y con avance rápido."},
+    {"clave": "E02-S06", "fuente": "Patrulla simulada 02", "tipo": "reporte", "contenido": "Colisión entre dos vehículos en la carretera de acceso a Cieneguilla; un herido leve."}
+  ],
+  "registros_requeridos": [
+    {"clave": "E02-R01", "descripcion": "Incidente de incendio forestal en la ladera norte de Cieneguilla", "fuente_origen": "E02-S01", "criterio": {"tipo_incidente": "incendio_forestal", "region": "Lima", "severidad": "medio"}},
+    {"clave": "E02-R02", "descripcion": "Incidente de puente cerrado sobre el río Lurín, con severidad crítica al final", "fuente_origen": "E02-S04", "criterio": {"tipo_incidente": "puente_cerrado", "region": "Lima", "severidad": "critico"}},
+    {"clave": "E02-R03", "descripcion": "Incidente de evacuación del sector bajo de Cieneguilla", "fuente_origen": "E02-S03", "criterio": {"tipo_incidente": "evacuacion", "region": "Lima", "severidad": "medio"}},
+    {"clave": "E02-R04", "descripcion": "Incidente de accidente vehicular en la carretera de acceso a Cieneguilla", "fuente_origen": "E02-S06", "criterio": {"tipo_incidente": "accidente_vehicular", "region": "Lima", "severidad": "alto"}}
+  ],
+  "informaciones_requeridas": [
+    {"clave": "E02-I01", "descripcion": "Ubicación del frente de fuego en la ladera norte de Cieneguilla", "plazo_min": 10},
+    {"clave": "E02-I02", "descripcion": "Ruta de evacuación alterna para el sector bajo", "plazo_min": 12},
+    {"clave": "E02-I03", "descripcion": "Disponibilidad de brigada aérea o helicóptero", "plazo_min": 20},
+    {"clave": "E02-I04", "descripcion": "Número de familias evacuadas confirmado", "plazo_min": 15}
+  ]
+}

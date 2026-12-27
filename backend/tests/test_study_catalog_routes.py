@@ -30,15 +30,15 @@ def _cliente(app, rol: str) -> TestClient:
     return TestClient(app)
 
 
-def _id(db, codigo: str) -> int:
-    return db.query(StudyTemplate.id).filter_by(codigo=codigo, version=1).scalar()
+def _id(db, codigo: str, version: int = 1) -> int:
+    return db.query(StudyTemplate.id).filter_by(codigo=codigo, version=version).scalar()
 
 
 def test_lectura_para_cualquier_rol(app_con_datos):
     app, _ = app_con_datos
     res = _cliente(app, "viewer").get("/study/templates")
     assert res.status_code == 200
-    assert len(res.json()) == 20
+    assert len(res.json()) == 22
     assert res.json()[0]["codigo"] == "E01"
 
 
@@ -83,14 +83,16 @@ def test_admin_congela_y_luego_crea_version(app_con_datos):
     app, db = app_con_datos
     cliente = _cliente(app, "admin")
 
-    congelada = cliente.post(f"/study/templates/{_id(db, 'E01')}/freeze")
+    # Sin versiones abiertas: se congela v1 y luego v2 de E01; de v2 sale la versión 3.
+    assert cliente.post(f"/study/templates/{_id(db, 'E01', 1)}/freeze").status_code == 200
+    congelada = cliente.post(f"/study/templates/{_id(db, 'E01', 2)}/freeze")
     assert congelada.status_code == 200
     assert congelada.json()["estado"] == "congelado"
     assert congelada.json()["revisado_por"] == "usuario_admin"
 
-    nueva = cliente.post(f"/study/templates/{_id(db, 'E01')}/new-version")
+    nueva = cliente.post(f"/study/templates/{_id(db, 'E01', 2)}/new-version")
     assert nueva.status_code == 201
-    assert nueva.json()["version"] == 2
+    assert nueva.json()["version"] == 3
     assert nueva.json()["estado"] == "borrador"
 
 

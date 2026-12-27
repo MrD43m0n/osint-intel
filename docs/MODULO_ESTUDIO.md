@@ -104,6 +104,15 @@ python -m app.scripts.recalcular_study_results
 - `recalcular_study_results` sirve para sesiones cerradas antes de existir el cálculo. Se ejecuta una vez tras desplegar la etapa 6.
 - En la consola de Windows los acentos pueden verse mal. Ejecuta `$env:PYTHONUTF8 = "1"` antes del comando si ocurre.
 
+### Incidentes del ejercicio y datos del escenario
+
+- **Escenarios con lugares reales y datos ficticios.** E01 y E02 en su **versión 2** (`E01_v2.json`, `E02_v2.json`) usan lugares reales de Lima (Chosica, Chaclacayo, Cieneguilla, río Lurín). Los incidentes, las fuentes y los reportes son ficticios y así se indica en el título y el escenario. Las versiones 1 (`E01.json`, `E02.json`) quedan como historial; E01 v1 se congeló antes de este cambio y no se usa para nuevas sesiones.
+- **Creación de incidentes en el COP.** El botón «Nuevo incidente» del Puesto de Comando crea el incidente con el mismo endpoint del resto del COP (`POST /c2/incidents`). Visible para analistas y administradores.
+- **Declaración como artefacto.** En «Ejecutar ejercicio», mientras una tarea está en curso, el panel «Incidentes creados en esta tarea» lista los incidentes que el usuario creó desde el inicio de esa tarea. «Usar ID en la tarea» añade el ID al campo «IDs de artefactos». Los incidentes creados antes de iniciar la tarea no aparecen.
+- **Carga de versiones nuevas.** El cargador acepta `E<código>.json` o `E<código>_v<versión>.json`, según la versión que contiene el archivo.
+
+**Advertencia para pruebas:** `backend/tests/conftest.py` ejecuta `drop_all` sobre `DATABASE_URL`. Las pruebas deben apuntar siempre a una base `*_test` (p. ej. `osint_estudio_test`). Ejecutarlas con la URL de la base de desarrollo borra sus tablas. Ocurrió una vez durante esta etapa y la base se reconstruyó con las migraciones.
+
 ## 7. Pruebas
 
 Último resultado verificado en esta etapa:

@@ -3,8 +3,13 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { StudyExecutionPage } from "./StudyExecutionPage"
 import { studyService } from "../services/study.service"
+import { c2Service } from "../services/c2.service"
 import type { StudySessionView } from "../services/study.service"
 import { useAuthStore } from "../store/useAuthStore"
+
+vi.mock("../services/c2.service", () => ({
+  c2Service: { listIncidents: vi.fn() },
+}))
 
 vi.mock("../services/study.service", () => ({
   studyService: {
@@ -23,7 +28,6 @@ vi.mock("../services/study.service", () => ({
     participantSummary: vi.fn(),
     overrideTarea: vi.fn(),
     overrideRegistro: vi.fn(),
-    createIncident: vi.fn(),
   },
 }))
 
@@ -61,6 +65,7 @@ beforeEach(() => {
   mocked.status.mockResolvedValue({ enabled: true, version: "1.0.0" })
   mocked.listSessions.mockResolvedValue([sesion({ tareas: [], registros: [], infos: [] })])
   mocked.templates.mockResolvedValue([])
+  vi.mocked(c2Service.listIncidents).mockResolvedValue({ incidents: [], total: 0, page: 1, page_size: 200 } as never)
   mocked.participants.mockResolvedValue([])
   mocked.participantSummary.mockResolvedValue({
     participante_codigo: "P02", fase: "postest", ejercicios_cerrados: 0, ejercicios_total: 20, tareas_finalizadas: 0,
@@ -191,32 +196,39 @@ describe("StudyExecutionPage", () => {
     expect(screen.queryByRole("button", { name: "Guardar corrección" })).toBeNull()
   })
 
-  it("crea un incidente del ejercicio y su ID se añade a los artefactos de la tarea en curso", async () => {
+  it("lista los incidentes creados por el usuario en la tarea y declara su ID como artefacto", async () => {
     comoRol("analyst")
+    const inicioTarea = new Date().toISOString().slice(0, 23)
     mocked.getSession.mockResolvedValue(sesion({
       tareas: [
         { id: 11, orden: 1, tipo: "registro", perfil: "operador", instruccion: "Registrar", estado: "en_curso",
-          inicio: new Date().toISOString().slice(0, 23), fin: null, duracion_seg: null, correcta_final: null },
+          inicio: inicioTarea, fin: null, duracion_seg: null, correcta_final: null },
         { id: 12, orden: 2, tipo: "consulta", perfil: "operador", instruccion: "Consultar", estado: "pendiente",
           inicio: null, fin: null, duracion_seg: null, correcta_final: null },
       ],
     }))
-    mocked.createIncident.mockResolvedValue({
-      id: "11111111-2222-3333-4444-555555555555", title: "Deslizamiento Río Azul",
-      incident_type: "deslizamiento", severity: "medio", region: "Región Simulada Norte",
-    })
+    const ahora = new Date().toISOString().slice(0, 23)
+    vi.mocked(c2Service.listIncidents).mockResolvedValue({
+      total: 3, page: 1, page_size: 200,
+      incidents: [
+        { id: "11111111-2222-3333-4444-555555555555", title: "Deslizamiento Carretera Central", incident_type: "deslizamiento",
+          severity: "medio", region: "Lima", created_by: "obs", created_at: ahora },
+        { id: "99999999-0000-0000-0000-000000000000", title: "Incidente de otro usuario", incident_type: "incendio",
+          severity: "critico", region: "Lima", created_by: "otro", created_at: ahora },
+        { id: "88888888-0000-0000-0000-000000000000", title: "Incidente anterior a la tarea", incident_type: "via_cerrada",
+          severity: "medio", region: "Lima", created_by: "obs", created_at: "2020-01-01T00:00:00" },
+      ],
+    } as never)
     render(<StudyExecutionPage />)
     const user = userEvent.setup()
     await user.click(await screen.findByRole("button", { name: "Abrir" }))
     await screen.findByText(/Tarea 1 de 2/)
 
-    await user.type(screen.getByRole("textbox", { name: "Título del incidente" }), "Deslizamiento Río Azul")
-    await user.click(screen.getByRole("button", { name: "Crear incidente" }))
+    expect(await screen.findByText("Deslizamiento Carretera Central")).toBeInTheDocument()
+    expect(screen.queryByText("Incidente de otro usuario")).toBeNull()
+    expect(screen.queryByText("Incidente anterior a la tarea")).toBeNull()
 
-    await waitFor(() => expect(mocked.createIncident).toHaveBeenCalledWith(expect.objectContaining({
-      incident_type: "deslizamiento", severity: "medio", region: "Región Simulada Norte", title: "Deslizamiento Río Azul",
-    })))
-    await user.click(await screen.findByRole("button", { name: "Usar ID en la tarea" }))
+    await user.click(screen.getByRole("button", { name: "Usar ID en la tarea" }))
     expect(screen.getByRole("textbox", { name: "IDs de artefactos" })).toHaveValue("11111111-2222-3333-4444-555555555555")
   })
 })

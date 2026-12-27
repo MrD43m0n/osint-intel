@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import type React from "react"
 import { useLoad } from "../hooks/useLoad"
 import { useAuthStore } from "../store/useAuthStore"
+import { c2Service } from "../services/c2.service"
 import { studyService } from "../services/study.service"
 import type {
   StudyParticipant, StudySessionRecordView, StudySessionTaskView, StudySessionView, StudyTemplateSummary,
@@ -209,6 +210,7 @@ export function StudyExecutionPage() {
   // ── Ejercicio abierto ──
   const c = activa.contadores
   const tareas = [...(activa.tareas ?? [])].sort((a, b) => a.orden - b.orden)
+  const tareaActiva = tareas.find((t) => t.estado === "en_curso") ?? null
   const registros = activa.registros ?? []
   const infos = activa.infos ?? []
   const enCurso = c?.en_curso ?? false
@@ -456,9 +458,9 @@ export function StudyExecutionPage() {
         </aside>
       </div>
 
-      {puedeEjecutar && (
-        <CrearIncidente
-          tareaEnCurso={tareas.some((t) => t.estado === "en_curso")}
+      {puedeEjecutar && tareaActiva && (
+        <IncidentesDeLaTarea
+          inicio={tareaActiva.inicio}
           onUsarId={(id) => setFinTarea((f) => ({ ...f, artefactos: f.artefactos ? `${f.artefactos}, ${id}` : id }))}
         />
       )}
@@ -466,97 +468,46 @@ export function StudyExecutionPage() {
   )
 }
 
-const TIPOS_INCIDENTE = [
-  "accidente_vehicular", "corte_energia", "deslizamiento", "evacuacion",
-  "incendio", "incendio_forestal", "puente_cerrado", "via_cerrada",
-]
-const SEVERIDADES: [string, string][] = [
-  ["critico", "Crítico"], ["alto", "Alto"], ["medio", "Medio"], ["bajo", "Bajo"], ["informativo", "Informativo"],
-]
-const REGION_ESCENARIO = "Región Simulada Norte"
-
 /**
- * Crea un incidente del COP desde el ejercicio para que el participante lo declare como artefacto.
- * Pensado para el módulo del estudio: no cambia la pantalla COP.
+ * Incidentes que el participante creó en el COP durante la tarea en curso. Los incidentes se crean en el COP
+ * («Nuevo incidente»); aquí solo se declaran como artefactos de la tarea.
  */
-function CrearIncidente({ tareaEnCurso, onUsarId }: { tareaEnCurso: boolean; onUsarId: (id: string) => void }) {
-  const [form, setForm] = useState({ tipo: "deslizamiento", severidad: "medio", titulo: "", region: REGION_ESCENARIO, descripcion: "" })
-  const [creado, setCreado] = useState<{ id: string; titulo: string } | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [enviando, setEnviando] = useState(false)
-
-  const crear = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setEnviando(true)
-    setError(null)
-    try {
-      const r = await studyService.createIncident({
-        incident_type: form.tipo,
-        title: form.titulo.trim(),
-        severity: form.severidad,
-        region: form.region.trim() || null,
-        description: form.descripcion.trim() || null,
-      })
-      setCreado({ id: r.id, titulo: r.title })
-      setForm((f) => ({ ...f, titulo: "", descripcion: "" }))
-    } catch (err) {
-      setError(mensajeError(err, "No se pudo crear el incidente."))
-    } finally {
-      setEnviando(false)
-    }
-  }
-
+function IncidentesDeLaTarea({ inicio, onUsarId }: { inicio: string | null; onUsarId: (id: string) => void }) {
+  const usuario = useAuthStore((s) => s.user?.username)
+  const { data, loading, reload } = useLoad(
+    () => c2Service.listIncidents({ limit: 200 }), [inicio], Boolean(inicio),
+  )
+  const desde = inicio ? new Date(inicio).getTime() : 0
+  const propios = (data?.incidents ?? []).filter(
+    (i) => i.created_by === usuario && new Date(i.created_at).getTime() >= desde,
+  )
   return (
-    <section aria-label="Crear incidente" className="border border-border-primary rounded p-3 space-y-2 text-sm">
-      <h2 className="font-medium">Crear incidente del ejercicio</h2>
-      <p className="text-text-secondary">
-        Crea el incidente dentro de la ventana de la tarea. Luego usa su ID en «IDs de artefactos».
-        {!tareaEnCurso && " Inicia primero la tarea que lo necesita."}
-      </p>
-      <form onSubmit={crear} className="flex flex-wrap gap-2 items-end">
-        <label className="flex flex-col gap-0.5">
-          <span>Tipo</span>
-          <select aria-label="Tipo de incidente" value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value })}
-            className="bg-card-primary border border-border-primary rounded px-2 py-1">
-            {TIPOS_INCIDENTE.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-        </label>
-        <label className="flex flex-col gap-0.5">
-          <span>Severidad</span>
-          <select aria-label="Severidad del incidente" value={form.severidad} onChange={(e) => setForm({ ...form, severidad: e.target.value })}
-            className="bg-card-primary border border-border-primary rounded px-2 py-1">
-            {SEVERIDADES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        </label>
-        <label className="flex flex-col gap-0.5">
-          <span>Región</span>
-          <input aria-label="Región del incidente" value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })}
-            className="bg-card-primary border border-border-primary rounded px-2 py-1 w-56" />
-        </label>
-        <label className="flex flex-col gap-0.5">
-          <span>Título</span>
-          <input aria-label="Título del incidente" value={form.titulo} onChange={(e) => setForm({ ...form, titulo: e.target.value })}
-            className="bg-card-primary border border-border-primary rounded px-2 py-1 w-64" />
-        </label>
-        <label className="flex flex-col gap-0.5">
-          <span>Descripción (opcional)</span>
-          <input aria-label="Descripción del incidente" value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
-            className="bg-card-primary border border-border-primary rounded px-2 py-1 w-64" />
-        </label>
-        <button type="submit" disabled={enviando || form.titulo.trim() === ""}
-          className="px-3 py-1 rounded bg-purple-600 text-white disabled:opacity-50">
-          Crear incidente
+    <section aria-label="Incidentes creados en la tarea" className="border border-border-primary rounded p-3 space-y-2 text-sm">
+      <div className="flex flex-wrap justify-between items-center gap-2">
+        <h2 className="font-medium">Incidentes creados en esta tarea</h2>
+        <button type="button" onClick={reload} disabled={loading}
+          className="px-2 py-0.5 rounded border border-border-primary disabled:opacity-40">
+          Actualizar
         </button>
-      </form>
-      {error && <div role="alert" className="text-red-400">{error}</div>}
-      {creado && (
-        <div role="status" className="flex flex-wrap gap-2 items-center">
-          <span>Incidente creado: {creado.titulo}. ID: <code className="font-mono">{creado.id}</code></span>
-          <button type="button" disabled={!tareaEnCurso} onClick={() => onUsarId(creado.id)}
-            className="px-2 py-0.5 rounded border border-border-primary disabled:opacity-40">
-            Usar ID en la tarea
-          </button>
-        </div>
+      </div>
+      <p className="text-text-secondary">
+        Crea el incidente en el COP con el botón «Nuevo incidente» (Puesto de Comando). Aparecerá aquí y podrás declararlo como artefacto de la tarea.
+      </p>
+      {propios.length === 0 ? (
+        <p className="text-text-secondary">Todavía no hay incidentes tuyos creados durante esta tarea.</p>
+      ) : (
+        <ul className="space-y-1">
+          {propios.map((i) => (
+            <li key={i.id} className="flex flex-wrap gap-2 items-center">
+              <span>{i.title}</span>
+              <span className="text-text-secondary">({i.incident_type} · {i.severity} · {i.region ?? "sin región"})</span>
+              <button type="button" onClick={() => onUsarId(i.id)}
+                className="px-2 py-0.5 rounded border border-border-primary">
+                Usar ID en la tarea
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )

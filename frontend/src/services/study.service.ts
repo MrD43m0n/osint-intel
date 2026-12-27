@@ -135,26 +135,7 @@ export interface ManualCapturePayload {
   informaciones: { clave: string; minuto_disponible: number | null }[]
 }
 
-/** Incidente creado desde el módulo del estudio. Se guarda en el COP y su ID se declara como artefacto. */
-export interface StudyIncidentPayload {
-  incident_type: string
-  title: string
-  severity: string
-  region: string | null
-  description: string | null
-}
-
-export interface StudyIncidentCreado {
-  id: string
-  title: string
-  incident_type: string
-  severity: string
-  region: string | null
-}
-
 export const studyService = {
-  createIncident: (data: StudyIncidentPayload) => api.post<StudyIncidentCreado>("/c2/incidents", data),
-
   resultsExercises: () => api.get<{ items: StudyResultadoEjercicio[] }>("/study/results/exercises"),
 
   resultsSummary: () => api.get<StudyResumen>("/study/results/summary"),

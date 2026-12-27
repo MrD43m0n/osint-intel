@@ -102,8 +102,10 @@ def load_directory(db: Session, directory: Path = CATALOG_DIR) -> LoadReport:
     for path in sorted(directory.glob("E*.json")):
         try:
             spec = ExerciseSpec.model_validate_json(path.read_text(encoding="utf-8"))
-            if spec.codigo != path.stem:
-                raise CatalogError(f"el código {spec.codigo} no coincide con el nombre del archivo")
+            # Nombre admitido: E01.json (versión 1) o E01_v2.json, según la versión que contiene el archivo.
+            nombres = {spec.codigo, f"{spec.codigo}_v{spec.version}"}
+            if path.stem not in nombres:
+                raise CatalogError(f"el código {spec.codigo} v{spec.version} no coincide con el nombre del archivo")
             resultado = load_spec(db, spec)
             db.commit()
         except (ValidationError, CatalogError) as exc:

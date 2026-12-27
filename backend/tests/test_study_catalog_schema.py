@@ -21,9 +21,10 @@ def _spec(doc: dict) -> ExerciseSpec:
 
 # ── archivos reales ──
 
-def test_veinte_archivos_con_codigos_consecutivos():
+def test_veinte_ejercicios_mas_versiones_nuevas():
+    # E01..E20 en su versión 1, más la versión 2 de E01 y E02 (lugares reales, datos ficticios).
     nombres = sorted(p.stem for p in CATALOG.glob("E*.json"))
-    assert nombres == [f"E{n:02d}" for n in range(1, 21)]
+    assert nombres == sorted([f"E{n:02d}" for n in range(1, 21)] + ["E01_v2", "E02_v2"])
 
 
 @pytest.mark.parametrize("codigo", [f"E{n:02d}" for n in range(1, 21)])

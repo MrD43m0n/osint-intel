@@ -15,6 +15,7 @@ import { RiskScorePanel } from "../cop/RiskScorePanel"
 import { CorrelationPanel } from "../cop/CorrelationPanel"
 import { DecisionLogPanel } from "../cop/DecisionLogPanel"
 import { CriticalAssetManager } from "../cop/CriticalAssetManager"
+import { CreateIncidentModal } from "../cop/CreateIncidentModal"
 import type { CopCriticalAsset } from "../../types/cop"
 
 export function CopPage() {
@@ -28,6 +29,9 @@ export function CopPage() {
   const [showRightPanel, setShowRightPanel] = useState<"detail" | "risk" | "correlation" | "decisions">("detail")
   const [showAssetManager, setShowAssetManager] = useState(false)
   const [editAsset, setEditAsset] = useState<CopCriticalAsset | null>(null)
+  const [showCreateIncident, setShowCreateIncident] = useState(false)
+  const rolUsuario = useAuthStore((s) => s.user?.role)
+  const puedeCrearIncidente = rolUsuario === "admin" || rolUsuario === "analyst"
 
   const layoutKey = useCallback(
     () => `cop-layout-${useAuthStore.getState().user?.username ?? "anon"}`,
@@ -134,6 +138,14 @@ export function CopPage() {
           >
             Gestionar Activos Críticos
           </button>
+          {puedeCrearIncidente && (
+            <button
+              onClick={() => setShowCreateIncident(true)}
+              className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-[10px] font-medium bg-purple-600/20 text-purple-400 rounded-lg hover:bg-purple-600/30 transition-colors"
+            >
+              Nuevo incidente
+            </button>
+          )}
         </div>
 
         <ResizeHandle
@@ -169,6 +181,10 @@ export function CopPage() {
           onClose={() => { setShowAssetManager(false); setEditAsset(null) }}
           initialEditAsset={editAsset}
         />
+
+        {showCreateIncident && (
+          <CreateIncidentModal onClose={() => setShowCreateIncident(false)} />
+        )}
 
         <ResizeHandle
           direction="vertical"
