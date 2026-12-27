@@ -125,6 +125,14 @@ export function CopPage() {
           </div>
           <span className="text-[10px] text-text-secondary ml-1">{incidents.length} incidentes activos</span>
         </div>
+        {puedeCrearIncidente && (
+          <button
+            onClick={() => setShowCreateIncident(true)}
+            className="px-3 py-1.5 text-xs font-medium bg-purple-600/20 text-purple-400 rounded-lg hover:bg-purple-600/30 transition-colors"
+          >
+            Nuevo incidente
+          </button>
+        )}
       </div>
 
       <CopToolbar onToggleFullscreen={() => setIsFullscreen(!isFullscreen)} isFullscreen={isFullscreen} />
@@ -138,14 +146,6 @@ export function CopPage() {
           >
             Gestionar Activos Críticos
           </button>
-          {puedeCrearIncidente && (
-            <button
-              onClick={() => setShowCreateIncident(true)}
-              className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-[10px] font-medium bg-purple-600/20 text-purple-400 rounded-lg hover:bg-purple-600/30 transition-colors"
-            >
-              Nuevo incidente
-            </button>
-          )}
         </div>
 
         <ResizeHandle

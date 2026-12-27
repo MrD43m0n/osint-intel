@@ -11,6 +11,7 @@ guardado ese resultado. De ahí salen los tres datos del estudio:
 Las acciones salen de `study_platform_events`, que solo guarda las del participante de la sesión.
 """
 import math
+import re
 import uuid
 from datetime import datetime
 
@@ -156,12 +157,20 @@ def evaluar_accion(db: Session, s: StudySession, tarea) -> tuple[bool, datetime,
     return bool(hechos), fin, detalle
 
 
+def a_numero(texto: str) -> float:
+    """Número escrito a mano: «4,6» y «4.6» son 4.6; «2,900», «2.900» y «2 900» son 2900."""
+    limpio = texto.strip().replace(" ", "")
+    if re.fullmatch(r"[1-9]\d{0,2}([.,]\d{3})+", limpio):
+        return float(re.sub(r"[.,]", "", limpio))
+    return float(limpio.replace(",", "."))
+
+
 def evaluar_respuesta(clave: dict, respuesta: str) -> tuple[bool, dict]:
     """Consulta: compara la respuesta escrita o elegida en el panel. Los números admiten coma o punto."""
     correcta = clave["correcta"]
     if isinstance(correcta, (int, float)):
         try:
-            coincide = float(respuesta.replace(",", ".")) == float(correcta)
+            coincide = a_numero(respuesta) == float(correcta)
         except ValueError:
             coincide = False
     else:

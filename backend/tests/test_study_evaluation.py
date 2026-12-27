@@ -61,3 +61,13 @@ def test_tipo_sin_evaluacion_queda_sin_evaluar():
     evaluacion, correcta, detalle = evaluar_tarea(None, "otro", T0, T0, {}, [])
     assert evaluacion == "sin_evaluar" and correcta is None
     assert "no tiene evaluación automática" in detalle["motivo"]
+
+
+@pytest.mark.parametrize("texto, correcta, esperado", [
+    ("4,6", 4.6, True), ("4.6", 4.6, True), (" 60 ", 60, True),
+    ("2900", 2900, True), ("2,900", 2900, True), ("2.900", 2900, True), ("2 900", 2900, True),
+    ("2.9", 2900, False), ("4,7", 4.6, False), ("sesenta", 60, False), ("", 60, False),
+])
+def test_respuesta_numerica_escrita_a_mano(texto, correcta, esperado):
+    from app.services.study_actions import evaluar_respuesta
+    assert evaluar_respuesta({"correcta": correcta}, texto)[0] is esperado

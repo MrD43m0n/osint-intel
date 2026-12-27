@@ -183,3 +183,11 @@ def test_recalcular_todo_rellena_sesiones_cerradas_sin_resultado(estudio, reloj)
     assert _resultado(estudio) is None
     assert recalcular_todo(estudio) == 1
     assert _resultado(estudio).n_sesiones == 1
+
+
+def test_el_avance_solo_cuenta_la_ultima_version_congelada(estudio):
+    """E01 v1 y v3 congeladas son un solo ejercicio de la tesis, no dos."""
+    freeze_template(estudio, estudio.query(StudyTemplate).filter_by(codigo="E01", version=3).one(), "obs")
+    avance = progreso(estudio)
+    assert [(e["ejercicio"], e["version"]) for e in avance["ejercicios"]] == [("E01", 3)]
+    assert avance["previstas"] == len(avance["participantes"]) * 2

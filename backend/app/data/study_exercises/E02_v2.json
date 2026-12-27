@@ -35,7 +35,7 @@
       },
       "modulo": "cop",
       "accion": "cambiar_severidad",
-      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y cambia su severidad en el detalle."
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar»), pulsa «Ver detalle» y cambia su severidad en el detalle."
     },
     {
       "orden": 3,

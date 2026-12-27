@@ -2,7 +2,7 @@
 
 Módulo de la tesis que mide el proceso de comando y control con cuatro indicadores (D1 a D4), en un diseño preexperimental de un grupo con pretest (sin el sistema) y postest (con el sistema). Vive en la rama `feat/ejercicios-estudio`, en el worktree `osint-intel-estudio`, aislado del proyecto principal.
 
-> **Datos de demostración.** Todo dato de demostración lleva `demo = true`, el participante `P99` con grado `DEMO`, y se borra con `purge_study_demo`. Ningún dato demo es un resultado de la investigación.
+> **Datos de demostración.** Todo dato de demostración lleva `demo = true`, el participante `P99` con grado `DEMO`, y se borra con `purge_study_demo`. Las sesiones demo creadas desde la pantalla usan un participante real del estudio, pero también llevan `demo = true` y se purgan igual. Ningún dato demo es un resultado de la investigación.
 
 ## 1. Alcance
 
@@ -21,11 +21,12 @@ Módulo de la tesis que mide el proceso de comando y control con cuatro indicado
 | 4 | Modo ejercicio del postest con cronómetros y lista de verificación | `bd9fe62` |
 | 5 | Evaluación automática y corrección del observador con motivo | `967e82d` |
 | 6 | Indicadores, resumen, progreso, exportación CSV y pantalla | `fb97b47` |
-| 7 | Demo, pruebas E2E, documentación | (esta etapa) |
+| 7 | Demo, pruebas E2E, documentación | `e9c6efe` y anteriores |
+| 8 | Ejercicios hechos en los módulos de la plataforma: escenario, captura y evaluación automáticas, panel flotante, 20 ejercicios y pantalla de revisión | `cb2ce64` en adelante |
 
 ## 3. Arquitectura
 
-**Tablas** (prefijo `study_`, migraciones encadenadas hasta la cabeza `a7c5e1d9f302`):
+**Tablas** (prefijo `study_`, migraciones encadenadas hasta la cabeza `b8d2f4a6c913`):
 
 - `study_exercise_templates`, `study_template_tasks`, `study_template_seed_records`, `study_template_required_records`, `study_template_required_infos`: catálogo versionado. Una plantilla congelada no se modifica.
 - `study_participants`, `study_sessions`, `study_session_tasks`, `study_session_records`, `study_session_infos`: sesiones. Una sesión no anulada es única por (plantilla, versión, fase, participante), por índice parcial de PostgreSQL.
@@ -37,6 +38,9 @@ Módulo de la tesis que mide el proceso de comando y control con cuatro indicado
 - `study_evaluation.py`: evaluación automática de tareas y de la integración de F-02.
 - `study_indicators.py`: fórmulas puras D1 a D4, con `Decimal`.
 - `study_results.py`: cálculo agregado, resumen, progreso y CSV.
+- `study_scenario.py`: carga el escenario en los módulos al iniciar y lo retira al cerrar o anular.
+- `study_capture.py`: middleware que registra las acciones del participante y sirve el escenario en las páginas de fuentes.
+- `study_actions.py`: evalúa cada acción, los registros de F-02 y la disponibilidad de F-03.
 - `study_demo.py`: siembra y purga de datos demo.
 
 **Rutas** (bajo `/study`, autenticadas; las escrituras exigen `analyst` o superior, y las acciones del observador exigen `admin`):
@@ -48,7 +52,7 @@ Módulo de la tesis que mide el proceso de comando y control con cuatro indicado
 - Resultados: `GET /results/exercises`, `GET /results/summary`, `GET /results/progress`, `GET /results/sessions/{id}`.
 - Exportación: `GET /export/ancho.csv`, `GET /export/largo.csv`, `GET /export/tareas.csv`.
 
-**Frontend:** `StudyCapturePage` (`/estudio-captura`, pretest, observador), `StudyExecutionPage` (`/estudio-ejecutar`, postest), `StudyIndicatorsPage` (`/indicadores`). El menú solo muestra el módulo cuando `GET /study/status` responde `enabled: true`.
+**Frontend:** `StudyCapturePage` (`/estudio-captura`, pretest, observador), `StudyExecutionPage` (`/estudio-ejecutar`, postest), `StudyIndicatorsPage` (`/indicadores`), `StudyExercisesPage` (`/estudio-ejercicios`, revisión, expediente del pretest y congelado) y el panel flotante `StudyTaskPanel`, visible en todas las pantallas del participante. El menú solo muestra el módulo cuando `GET /study/status` responde `enabled: true`.
 
 ## 4. Reglas de cálculo
 
@@ -71,14 +75,35 @@ Reglas que las implementan:
 
 Ejemplo verificado en `backend/tests/test_study_indicators.py` (plan, sección 1.6): D1 = 25,17 min, D3 = 15,00 min, D2 = 62,50 %, D4 = 50,00 %. Si el postest da D1 = 10,00 min, la variación es −60,27 %.
 
-## 5. Evaluación automática
+## 5. Cómo se hace un ejercicio del postest
 
-- **Registro:** correcta si un incidente de `cop_incidents`, creado dentro de la ventana de la tarea, cumple todos los campos de `clave_respuesta` (tipo, región, severidad). Los números usan tolerancia configurable (por defecto 0). El texto se compara sin tildes, sin mayúsculas y con espacios normalizados.
-- **Actualización:** igual, pero la fecha de referencia es la de actualización.
-- **Consulta:** correcta si las claves de semilla declaradas son exactamente las esperadas.
-- **Integración de F-02 al cerrar:** un registro queda integrado si **exactamente un** objeto creado en la sesión cumple su criterio. Cero coincidencias o más de una (duplicado) lo dejan sin integrar.
-- **Detalle:** cada resultado guarda el valor esperado, el obtenido y si coincide, visible solo para el observador.
-- **Corrección del observador:** cambia `correcta_final` o `integrado_final` con motivo obligatorio (mínimo 5 caracteres). Queda en la bitácora como `study.evaluacion.override`. La evaluación automática no se borra.
+1. El observador registra a la persona participante y la vincula a su usuario de la plataforma (rol `analyst`).
+2. Crea el ejercicio en «Ejecutar ejercicio». Las sesiones reales exigen un ejercicio congelado.
+3. El participante entra con su usuario. El panel flotante muestra el ejercicio; al pulsar «Iniciar ejercicio» el escenario aparece en los módulos.
+4. Por cada tarea: «Iniciar tarea», leer la instrucción, hacerla en el módulo y pulsar «Terminé». Las consultas se responden en el panel.
+5. El observador sigue el avance, corrige con motivo si hace falta y pulsa «Cerrar ejercicio». El escenario se retira y se calculan los indicadores.
+
+**Qué registra el sistema, sin que nadie copie IDs:**
+
+- **Tiempo (F-01).** Empieza con «Iniciar tarea». En registro y actualización termina a la hora de la **última acción válida guardada**, no al pulsar «Terminé». En las consultas termina al guardar la respuesta. Son horas del servidor.
+- **«Terminé» sin ninguna acción** no cierra la tarea. La salida es «No pude completarla», con motivo.
+- **Corrección.** Cada acción se compara con lo esperado: incidente, valor final, recurso, prioridad, responsable o alcance del SITREP. Las coordenadas admiten una tolerancia en km. Las respuestas numéricas admiten coma o punto.
+- **F-02.** Un registro está integrado si exactamente un objeto de la sesión lo cumple. Un duplicado lo deja sin integrar.
+- **F-03.** Minuto en que se guardó la evidencia, contado desde el inicio de la sesión. Sin evidencia al cerrar, no estuvo disponible.
+- **Evidencia.** Al cerrar se guarda una copia; los objetos del escenario y los creados en la sesión se borran por su ID exacto.
+- **Corrección del observador.** Exige motivo (mínimo 5 caracteres), queda en la bitácora y no borra la evaluación automática.
+
+Las plantillas antiguas sin `accion` (E01 v1 y v2, E02 v1) conservan la evaluación por artefactos declarados.
+
+### Los 20 ejercicios
+
+E01 v3, E02 v2 y E03 a E20 v1. Lugares reales del Perú; hechos, fuentes y reportes ficticios. Todos tienen la misma estructura: 4 tareas de registro o actualización, 2 consultas, 4 registros requeridos y 3 informaciones con plazo, más datos distractores. Los módulos y las respuestas de cada uno se ven en «Ejercicios del estudio».
+
+**Se entregan en `borrador`.** La persona investigadora revisa el contenido y los plazos de F-03 (son metodología de la tesis) y los congela. Congelar es definitivo.
+
+### Pretest
+
+«Ejercicios del estudio» → elegir ejercicio → «Imprimir expediente». Imprime el escenario, la información recibida, las tareas y las alternativas; no imprime respuestas, guías ni plazos. Los tiempos se cargan luego en «Captura de fichas».
 
 ## 6. Puesta en marcha
 
@@ -104,52 +129,75 @@ python -m app.scripts.recalcular_study_results
 - `recalcular_study_results` sirve para sesiones cerradas antes de existir el cálculo. Se ejecuta una vez tras desplegar la etapa 6.
 - En la consola de Windows los acentos pueden verse mal. Ejecuta `$env:PYTHONUTF8 = "1"` antes del comando si ocurre.
 
-### Incidentes del ejercicio y datos del escenario
+### Para las sesiones reales
 
-- **Escenarios con lugares reales y datos ficticios.** E01 y E02 en su **versión 2** (`E01_v2.json`, `E02_v2.json`) usan lugares reales de Lima (Chosica, Chaclacayo, Cieneguilla, río Lurín). Los incidentes, las fuentes y los reportes son ficticios y así se indica en el título y el escenario. Las versiones 1 (`E01.json`, `E02.json`) quedan como historial; E01 v1 se congeló antes de este cambio y no se usa para nuevas sesiones.
-- **Creación de incidentes en el COP.** El botón «Nuevo incidente» del Puesto de Comando crea el incidente con el mismo endpoint del resto del COP (`POST /c2/incidents`). Visible para analistas y administradores.
-- **Declaración como artefacto.** En «Ejecutar ejercicio», mientras una tarea está en curso, el panel «Incidentes creados en esta tarea» lista los incidentes que el usuario creó desde el inicio de esa tarea. «Usar ID en la tarea» añade el ID al campo «IDs de artefactos». Los incidentes creados antes de iniciar la tarea no aparecen.
-- **Carga de versiones nuevas.** El cargador acepta `E<código>.json` o `E<código>_v<versión>.json`, según la versión que contiene el archivo.
+- **Usa la versión compilada del frontend**, no `npm run dev`. El límite de la API es de 120 peticiones por minuto y por usuario. Abrir el COP cuesta 21 en la versión compilada y cerca del doble en modo desarrollo; al superarlo la plataforma responde 429 y la tarea se retrasa.
+- **Una sola sesión a la vez** por instalación: el escenario es común a todos los usuarios. El sistema rechaza una segunda.
+- **Base sin datos ajenos.** El inicio se bloquea si hay incidentes, recursos o tareas que no son del estudio. El sistema no los borra.
+- **Módulo activado:** `STUDY_MODULE_ENABLED=true`. Con el módulo apagado no se instala el middleware ni ninguna ruta, salvo `/study/status`.
 
-**Advertencia para pruebas:** `backend/tests/conftest.py` ejecuta `drop_all` sobre `DATABASE_URL`. Las pruebas deben apuntar siempre a una base `*_test` (p. ej. `osint_estudio_test`). Ejecutarlas con la URL de la base de desarrollo borra sus tablas. Ocurrió una vez durante esta etapa y la base se reconstruyó con las migraciones.
+```powershell
+cd frontend; npm run build
+```
+
+```powershell
+$env:VITE_API_TARGET = "http://127.0.0.1:8100"; npm run preview -- --port 3100 --strictPort --host 127.0.0.1
+```
+
+### Cambios visibles fuera del estudio
+
+| Pantalla | Cambio |
+|---|---|
+| COP, detalle del incidente | Selector de severidad; el panel ya no se corta a la derecha |
+| COP | Botón «Nuevo incidente» en la fila del título |
+| Tareas | Selector opcional para vincular un incidente |
+| Recursos | Carga su propia lista de incidentes |
+| Analítica de Riesgo | Selector de incidente junto al campo del ID |
+
+### Modificar un ejercicio
+
+El cargador acepta `E05.json` o `E05_v2.json`, según la versión que contiene el archivo. Actualiza un borrador mientras no tenga sesiones; si solo son de demostración, bórralas con `purge_study_demo`. Uno congelado no cambia: se crea una versión nueva.
+
+**Advertencia para pruebas:** `backend/tests/conftest.py` ejecuta `drop_all` sobre `DATABASE_URL`. Desde la etapa 8 rechaza cualquier base cuyo nombre no lleve la palabra `test` (p. ej. `osint_estudio_test`). Antes no lo hacía, y una ejecución vació la base local del estudio; se reconstruyó con las migraciones.
 
 ## 7. Pruebas
 
-Último resultado verificado en esta etapa:
+Resultado verificado al terminar la etapa 8:
 
 | Suite | Resultado |
 |---|---|
-| Backend (`pytest tests`) | 695 pasan, 19 omitidas, 0 fallan |
-| `ruff check app/` | sin errores |
-| `alembic check` | sin operaciones pendientes |
-| Migración | subir, bajar y volver a subir: correcto |
-| Frontend (`vitest run`) | 539 pasan en 51 archivos |
+| Backend (`pytest tests`, módulo apagado como en la CI) | 831 pasan, 19 omitidas, 0 fallan |
+| `ruff check .` | sin errores |
+| Migración `b8d2f4a6c913` | subir, bajar y volver a subir: correcto |
+| Frontend (`vitest run`) | 557 pasan en 55 archivos |
 | `tsc -b`, `eslint .`, `vite build` | correctos |
-| E2E (`playwright test`) | 15 pasan, 2 omitidas (ya omitidas en `events.spec.ts` antes de este módulo) |
+| E2E (`playwright test`) | 16 pasan, 2 omitidas (ya omitidas en `events.spec.ts` antes de este módulo) |
 
-Las E2E del módulo (`frontend/e2e/estudio-postest.spec.ts`) simulan la red con `page.route()`, como el resto de la suite: el flujo completo de E01 en postest y la regla de que los indicadores no inventan valores antes de cerrar. El backend real se verificó a mano en el navegador (sección 8).
+`backend/tests/test_study_platform.py` resuelve los 20 ejercicios por la API real y exige 6 de 6 tareas correctas, D2 = 100 % y D4 = 100 %; otra prueba comprueba que una respuesta equivocada no se acepte.
+
+Con el módulo encendido y una base sin tablas, 12 pruebas de las páginas de fuentes reciben 503: el middleware no puede saber si hay una sesión y no debe mezclar datos en vivo con un ejercicio. Las pruebas generales se ejecutan con el módulo apagado, que es el valor por defecto.
 
 ## 8. Verificación manual en navegador
 
-Con el backend y el frontend del stack de estudio:
+Con el stack local y un usuario `analyst`, comparando los tiempos guardados con la hora de cada acción:
 
-- **Etapa 4:** un ejercicio postest de demostración para P01 se creó, se ejecutó tarea por tarea (6), se marcaron las informaciones y se cerró. La evaluación automática de las tareas de registro dio «incorrecta» porque no se declararon incidentes, como corresponde.
-- **Etapa 6:** `/indicadores` mostró los valores agregados de las dos sesiones postest. D4 = 3 de 6 informaciones a tiempo = 50,00 %, que coincide con el cálculo a mano. El detalle de sesión y la exportación CSV respondieron.
-- **Corrección de la etapa 6 encontrada en la prueba:** las sesiones de pretest cerradas antes de la etapa 6 no tenían resultado. Se corrigió con `recalcular_study_results`. Además, el mensaje «Todavía no hay sesiones cerradas» aparecía durante la carga; ahora muestra «Cargando…».
-- Las sesiones demo de esta prueba se borraron con `purge_study_demo --confirmar`.
+- **Completos, 6/6 correctas, D2 y D4 = 100 %:** E01 (SUTRAN, COP, Recursos), E07 (Bomberos, Riesgo, Recursos), E19 (Tsunamis/CNAT, Sismos, COP, Tareas) y E04 (Sismos, COP, SITREP).
+- **Parcial:** E06 (Noticias y creación de un incidente), y luego anulado para comprobar que se retira el escenario.
+- **Los demás** se resolvieron solo por la API, no a mano.
 
 ## 9. Decisiones y limitaciones
 
 - **Previstas del avance:** ejercicios congelados × participantes activos × 2 fases. Confirmado por el usuario.
 - **Exportaciones abiertas** a cualquier usuario autenticado. No incluyen claves de respuesta ni criterios, pero sí la evaluación automática y el motivo de corrección del observador.
-- **Semillas no cargadas en el repositorio** (plan, sección 4.4): la integración de F-02 solo considera objetos que el participante declara como artefactos. Pendiente.
-- **Vinculación participante–usuario** (el plan dice que cada participante entra con su propio usuario): no implementada. El analista ejecuta la sesión.
+- **Turnos.** Una sola sesión activa por instalación.
+- **La instrucción se ve al pulsar «Iniciar tarea»**: el tiempo incluye leerla. En el pretest debe medirse igual.
+- **Una unidad asignada no se puede reasignar** desde la pantalla: un error en esa tarea no tiene corrección. La guía lo advierte.
+- **Alcances de SITREP y filtros no usados:** «Por Región», «Por Amenaza» y el filtro de región de Riesgo no se usan en los ejercicios porque hoy la pantalla no los aplica.
+- **Avance:** solo cuenta la última versión congelada de cada ejercicio.
 - **Cierre de sesión restringido a `admin`**: decisión propia, el plan no lo especifica.
 - **`STUDY_MODULE_ENABLED` no se valida en producción** (`validate_production()`). Pendiente de decidir.
-- **Coordenadas:** sin evaluación, porque E01 y E02 no las usan. La tolerancia de 100 m queda sin implementar.
 - **Formato CSV:** separador decimal en punto, con BOM para Excel.
-- **E2E con red simulada:** el flujo real se probó a mano, no con un backend real en Playwright.
-- **Datos de la base local de pruebas:** las sesiones de pretest de la etapa 3 son datos de prueba de la captura, no de la investigación. No deben usarse para el análisis.
+- **E2E con red simulada.** Los 20 ejercicios se resuelven contra el backend real en `backend/tests/test_study_platform.py`.
 
 ## 10. Seguridad y privacidad
 

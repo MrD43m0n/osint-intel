@@ -98,7 +98,7 @@ export function StudyTaskPanel() {
 
   return (
     <aside aria-label="Ejercicio del estudio"
-      className="fixed bottom-4 left-4 z-[10001] w-80 max-w-[calc(100vw-2rem)] bg-bg-secondary border border-purple-500/60 rounded-xl shadow-2xl text-sm text-text-primary">
+      className="fixed bottom-4 left-3 z-[10001] w-[232px] max-w-[calc(100vw-2rem)] bg-bg-secondary border border-purple-500/60 rounded-xl shadow-2xl text-sm text-text-primary">
       <button type="button" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}
         className="w-full flex items-center justify-between gap-2 px-3 py-2">
         <span className="font-semibold">{sesion.codigo} · {encabezado}{sesion.demo ? " · DEMO" : ""}</span>
@@ -173,7 +173,7 @@ function TareaActual({ tarea, ocupado, onIr, onIniciar, onTerminar }: {
     )
   }
 
-  const listo = incompleta ? motivo.trim().length >= 5 : !esConsulta || respuesta.trim() !== ""
+  const listo = incompleta ? motivo.trim().length >= 5 : !esConsulta || (tarea.opciones?.length ? respuesta !== "" : /^\d[\d.,\s]*$/.test(respuesta.trim()))
   return (
     <>
       <p className="font-medium">{tarea.instruccion}</p>
@@ -197,7 +197,7 @@ function TareaActual({ tarea, ocupado, onIr, onIniciar, onTerminar }: {
       ) : (
         <label className="grid gap-1">
           Respuesta (número)
-          <input type="number" step="any" value={respuesta} onChange={(e) => setRespuesta(e.target.value)}
+          <input type="text" inputMode="decimal" value={respuesta} onChange={(e) => setRespuesta(e.target.value)}
             className="bg-bg-primary border border-border rounded-lg px-2 py-1" />
         </label>
       ))}

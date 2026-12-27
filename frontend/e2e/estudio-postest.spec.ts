@@ -152,4 +152,34 @@ test.describe("Estudio: ejercicio E01 en la plataforma", () => {
     await expect(page.getByText("10.00 min")).toHaveCount(0)
     await expect(page.getByText("—").first()).toBeVisible()
   })
+
+  test("el expediente del pretest se imprime completo y sin respuestas", async ({ page }) => {
+    const { conectar } = crearServidor()
+    await conectar(page)
+    const resumen = { id: 7, codigo: "E05", version: 1, titulo: "Bloqueo", estado: "borrador", integrada: true, n_tareas: 1, n_semillas: 60 }
+    await page.route("**/api/study/templates", (route) => route.fulfill({ json: [resumen] }))
+    await page.route("**/api/study/templates/7", (route) => route.fulfill({ json: {
+      ...resumen, escenario: "Un camión volcado bloquea la vía",
+      semillas: Array.from({ length: 60 }, (_, i) => ({ clave: `S${i}`, fuente: "SUTRAN", tipo: "via", contenido: `Dato número ${i + 1}` })),
+      tareas: [{ orden: 1, tipo: "consulta", instruccion: "¿Cuál es el motivo?", modulo: "sutran", guia: "Busca en SUTRAN", clave_respuesta: { correcta: "Obras", opciones: ["Obras", "Lluvia"] } }],
+      registros_requeridos: [], informaciones_requeridas: [] } }))
+    await iniciarSesion(page, "admin")
+    await page.goto("/estudio-ejercicios")
+    await page.getByRole("combobox", { name: /^Ejercicio/ }).selectOption("7")
+    await expect(page.getByText("Respuesta: Obras")).toBeVisible()
+
+    await page.emulateMedia({ media: "print" })
+    await expect(page.getByText("Alternativas: Obras · Lluvia")).toBeVisible()
+    await expect(page.getByText("Respuesta: Obras")).toBeHidden()
+    await expect(page.getByRole("button", { name: "Imprimir expediente" })).toBeHidden()
+    // Más largo que una hoja: ningún contenedor con desplazamiento puede recortarlo.
+    const recortes = await page.locator(".expediente").evaluate((el) => {
+      const malos: string[] = []
+      for (let e = el.parentElement; e; e = e.parentElement) {
+        if (getComputedStyle(e).overflowY !== "visible" && e.scrollHeight > e.clientHeight + 1 && e !== document.documentElement) malos.push(e.className)
+      }
+      return malos
+    })
+    expect(recortes).toEqual([])
+  })
 })

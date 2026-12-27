@@ -152,8 +152,10 @@ def resumen_global(db: Session) -> dict:
 
 def progreso(db: Session) -> dict:
     """Avance de la recolección: qué sesiones están hechas, por ejercicio, participante y fase."""
-    plantillas = (db.query(StudyTemplate).filter(StudyTemplate.estado == "congelado")
-                  .order_by(StudyTemplate.codigo).all())
+    congeladas = (db.query(StudyTemplate).filter(StudyTemplate.estado == "congelado")
+                  .order_by(StudyTemplate.codigo, StudyTemplate.version).all())
+    # Solo cuenta la última versión congelada de cada ejercicio: las anteriores quedan como historial.
+    plantillas = list({p.codigo: p for p in congeladas}.values())
     participantes = [p.codigo for p in db.query(StudyParticipant).filter(StudyParticipant.activo.is_(True))
                      .order_by(StudyParticipant.codigo).all()]
     ids = {p.id: (p.codigo, p.version) for p in plantillas}

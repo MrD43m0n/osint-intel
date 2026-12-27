@@ -313,7 +313,7 @@ export function StudyExecutionPage() {
                 ) : (
                   <>
                     <div className="text-text-secondary">
-                      {i.minuto_disponible !== null ? `disponible al minuto ${i.minuto_disponible}` : "no disponible"}
+                      {i.minuto_disponible !== null ? `disponible al minuto ${i.minuto_disponible.toFixed(2)}` : "no disponible"}
                       {" · "}{i.a_tiempo ? "✅ a tiempo" : "⏰ fuera de plazo"}
                     </div>
                     {i.motivo_correccion && <p className="text-xs text-text-secondary">Corregida por el observador: {i.motivo_correccion}</p>}

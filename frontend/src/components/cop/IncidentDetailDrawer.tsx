@@ -52,7 +52,7 @@ export function IncidentDetailDrawer() {
   }
 
   return (
-    <div className="bg-bg-secondary border border-border rounded-xl w-96 flex flex-col max-h-full">
+    <div className="bg-bg-secondary border border-border rounded-xl w-96 max-w-full flex flex-col max-h-full">
       <div className="flex items-center justify-between p-3 border-b border-border">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-lg shrink-0">{INCIDENT_TYPE_ICONS[selectedIncident.incident_type] || INCIDENT_TYPE_ICONS.default}</span>
