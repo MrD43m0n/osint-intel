@@ -4,7 +4,7 @@ import { useLoad } from "../hooks/useLoad"
 import { useAuthStore } from "../store/useAuthStore"
 import { studyService } from "../services/study.service"
 import type { StudyParticipant, StudySessionView, StudyTemplateSummary } from "../services/study.service"
-import { construirPayload, formularioVacio, validarFicha } from "../services/studyCapture"
+import { construirPayload, formularioDesdeSesion, formularioVacio, validarFicha } from "../services/studyCapture"
 import type { FichaForm, Respuesta } from "../services/studyCapture"
 
 const NO_TEMPLATES: StudyTemplateSummary[] = []
@@ -111,6 +111,8 @@ export function StudyCapturePage() {
     try {
       const guardada = await studyService.loadManual(sesion.id, construirPayload(ficha))
       setSesion(guardada)
+      // Se vuelve a leer lo que quedó en el servidor, para que los campos muestren los datos guardados.
+      setFicha(formularioDesdeSesion(guardada))
       setAviso("Fichas guardadas. Cierre la sesión cuando estén completas.")
     } catch (err) {
       setError(mensajeError(err, "No se pudieron guardar las fichas."))
@@ -287,9 +289,56 @@ export function StudyCapturePage() {
               </div>
             </>
           )}
+
+          {!editable && (sesion.tareas ?? []).length > 0 && <FichasSoloLectura sesion={sesion} />}
         </div>
       )}
     </section>
+  )
+}
+
+/** Fichas ya cerradas o anuladas: se muestran tal como quedaron guardadas, sin edición. */
+function FichasSoloLectura({ sesion }: { sesion: StudySessionView }) {
+  const si = (v: boolean | null) => (v === null ? "—" : v ? "Sí" : "No")
+  const hora = (v: string | null) => (v ? v.replace("T", " ").slice(0, 19) : "—")
+  return (
+    <div className="space-y-4 text-sm" aria-label="Fichas guardadas">
+      <h2 className="font-medium">F-01 · Tareas</h2>
+      <table className="w-full">
+        <thead><tr className="text-left"><th>Orden</th><th>Tarea</th><th>Inicio</th><th>Fin</th><th>Duración (s)</th><th>Correcta</th></tr></thead>
+        <tbody>
+          {(sesion.tareas ?? []).map((t) => (
+            <tr key={t.orden}>
+              <td>{t.orden}</td><td>{t.tipo} ({t.perfil})</td><td>{hora(t.inicio)}</td><td>{hora(t.fin)}</td>
+              <td>{t.duracion_seg ?? "—"}</td><td>{si(t.correcta_final)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h2 className="font-medium">F-02 · Registros integrados</h2>
+      <table className="w-full">
+        <thead><tr className="text-left"><th>Clave</th><th>Registro</th><th>Integrado</th></tr></thead>
+        <tbody>
+          {(sesion.registros ?? []).map((r) => (
+            <tr key={r.clave}><td>{r.clave}</td><td>{r.descripcion}</td><td>{si(r.integrado_final)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h2 className="font-medium">F-03 · Información disponible</h2>
+      <table className="w-full">
+        <thead><tr className="text-left"><th>Clave</th><th>Información</th><th>Plazo (min)</th><th>Minuto</th><th>A tiempo</th></tr></thead>
+        <tbody>
+          {(sesion.infos ?? []).map((i) => (
+            <tr key={i.clave}>
+              <td>{i.clave}</td><td>{i.descripcion}</td><td>{i.plazo_min}</td>
+              <td>{i.minuto_disponible ?? "No disponible"}</td><td>{si(i.a_tiempo)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 

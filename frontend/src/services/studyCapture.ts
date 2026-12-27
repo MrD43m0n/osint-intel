@@ -59,6 +59,53 @@ export function formularioVacio(sesion: StudySessionView): FichaForm {
   }
 }
 
+/**
+ * Valor de datetime-local a partir de una fecha ISO guardada (sin microsegundos ni zona).
+ * El navegador omite los segundos cuando valen cero; se hace igual aquí para que el estado
+ * coincida con lo que muestra el campo.
+ */
+function aCampoFecha(iso: string | null): string {
+  if (!iso) return ""
+  const valor = iso.slice(0, 19)
+  return valor.endsWith(":00") ? valor.slice(0, 16) : valor
+}
+
+function aRespuesta(valor: boolean | null): Respuesta {
+  if (valor === null) return ""
+  return valor ? "si" : "no"
+}
+
+/**
+ * Formulario con lo ya guardado en la sesión. Sirve para mostrar los datos tras guardar
+ * y para que una nueva carga no deje los campos en blanco.
+ */
+export function formularioDesdeSesion(sesion: StudySessionView): FichaForm {
+  const vacio = formularioVacio(sesion)
+  const tareas = new Map((sesion.tareas ?? []).map((t) => [t.orden, t]))
+  const registros = new Map((sesion.registros ?? []).map((r) => [r.clave, r]))
+  const infos = new Map((sesion.infos ?? []).map((i) => [i.clave, i]))
+
+  return {
+    tareas: vacio.tareas.map((fila) => {
+      const t = tareas.get(fila.orden)
+      return t
+        ? { ...fila, inicio: aCampoFecha(t.inicio), fin: aCampoFecha(t.fin), correcta: aRespuesta(t.correcta_final) }
+        : fila
+    }),
+    registros: vacio.registros.map((fila) => {
+      const r = registros.get(fila.clave)
+      return r ? { ...fila, integrado: aRespuesta(r.integrado_final) } : fila
+    }),
+    informaciones: vacio.informaciones.map((fila) => {
+      const i = infos.get(fila.clave)
+      if (!i || i.minuto_disponible === null) {
+        return { ...fila, minuto: "", noDisponible: i !== undefined && i.a_tiempo === false }
+      }
+      return { ...fila, minuto: String(i.minuto_disponible), noDisponible: false }
+    }),
+  }
+}
+
 /** Convierte el valor de datetime-local a la forma ISO que espera el backend (con segundos). */
 export function aIsoLocal(valor: string): string {
   return valor.length === 16 ? `${valor}:00` : valor

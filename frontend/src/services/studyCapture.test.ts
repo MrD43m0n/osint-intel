@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { construirPayload, formularioVacio, validarFicha, aIsoLocal } from "./studyCapture"
+import { construirPayload, formularioVacio, formularioDesdeSesion, validarFicha, aIsoLocal } from "./studyCapture"
 import type { FichaForm } from "./studyCapture"
 import type { StudySessionView } from "./study.service"
 
@@ -32,6 +32,40 @@ describe("formularioVacio", () => {
     expect(f.tareas.map((t) => t.orden)).toEqual([1, 2])
     expect(f.registros).toHaveLength(1)
     expect(f.informaciones[0].plazoMin).toBe(10)
+  })
+})
+
+describe("formularioDesdeSesion", () => {
+  it("reconstruye lo guardado: horas, respuestas y minutos", () => {
+    const guardada: StudySessionView = {
+      ...sesion,
+      tareas: sesion.tareas!.map((t) => ({
+        ...t, inicio: "2026-12-01T09:00:00", fin: "2026-12-01T09:01:30.000123", correcta_final: false,
+      })),
+      registros: sesion.registros!.map((r) => ({ ...r, integrado_final: true })),
+      infos: [
+        { ...sesion.infos![0], minuto_disponible: 9, a_tiempo: true, confirmado_por: "obs" },
+        { ...sesion.infos![0], clave: "E01-I02", minuto_disponible: null, a_tiempo: false, confirmado_por: "obs" },
+      ] as StudySessionView["infos"],
+    }
+    const f = formularioDesdeSesion(guardada)
+    expect(f.tareas[0]).toMatchObject({ inicio: "2026-12-01T09:00", fin: "2026-12-01T09:01:30", correcta: "no" })
+    expect(f.registros[0].integrado).toBe("si")
+    expect(f.informaciones[0]).toMatchObject({ minuto: "9", noDisponible: false })
+  })
+
+  it("una información nunca disponible vuelve marcada como no disponible", () => {
+    const guardada: StudySessionView = {
+      ...sesion,
+      infos: [{ ...sesion.infos![0], minuto_disponible: null, a_tiempo: false, confirmado_por: "obs" }],
+    }
+    expect(formularioDesdeSesion(guardada).informaciones[0]).toMatchObject({ minuto: "", noDisponible: true })
+  })
+
+  it("una respuesta sin registrar vuelve vacía", () => {
+    const f = formularioDesdeSesion(sesion)
+    expect(f.tareas[0].correcta).toBe("")
+    expect(f.registros[0].integrado).toBe("")
   })
 })
 
