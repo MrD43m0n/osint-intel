@@ -1,0 +1,49 @@
+# ──────────────────────────────────────────────────────────
+# OSINT Intel — docker-compose.estudio.yml
+# Entorno AISLADO del módulo de estudio (tesis): contenedores, red, volúmenes y puertos propios.
+# No toca los contenedores ni los datos del proyecto principal. Uso (desde la raíz del worktree):
+#   docker compose --env-file .env.estudio -f docker-compose.yml -f docker-compose.estudio.yml up -d --build
+#
+# COMPOSE_PROJECT_NAME (en .env.estudio) separa volúmenes y red; aquí se cambian además los nombres
+# de contenedor y la subred, que en docker-compose.yml son fijos y chocarían con el principal.
+# ──────────────────────────────────────────────────────────
+services:
+  db:
+    container_name: osint_estudio_db
+  redis:
+    container_name: osint_estudio_redis
+  zookeeper:
+    container_name: osint_estudio_zookeeper
+  kafka:
+    container_name: osint_estudio_kafka
+    environment:
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9093,PLAINTEXT_HOST://localhost:${KAFKA_PORT:-9192}
+  backend:
+    container_name: osint_estudio_backend
+    env_file: !override
+      - ./.env.estudio
+    # Aplica las migraciones antes de arrancar; así Alembic crea las tablas study_* y no create_all().
+    command:
+      - sh
+      - -c
+      - >-
+        alembic upgrade head &&
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+        --proxy-headers --forwarded-allow-ips 172.29.0.0/16 --timeout-graceful-shutdown 20
+    healthcheck:
+      start_period: 90s
+  # El worker (pipeline OSINT en vivo) no interviene en los ejercicios y consume mucha memoria.
+  # Se levanta solo si se pide: agregar --profile pipeline.
+  worker:
+    container_name: osint_estudio_worker
+    profiles: ["pipeline"]
+    env_file: !override
+      - ./.env.estudio
+  frontend:
+    container_name: osint_estudio_frontend
+
+networks:
+  osint_network:
+    ipam:
+      config: !override
+        - subnet: 172.29.0.0/16

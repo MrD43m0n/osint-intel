@@ -200,6 +200,10 @@ app.include_router(admin.router)
 app.include_router(ai.router)
 app.include_router(metrics_router.router)
 
+# Módulo de estudio (tesis): /study/status siempre; el resto de rutas solo con STUDY_MODULE_ENABLED=true.
+from app.routes import study as study_router  # noqa: E402
+study_router.register_study_routes(app, enabled=settings.STUDY_MODULE_ENABLED)
+
 # PR-57: los adjuntos ya NO se sirven como estáticos (cualquiera con la URL los leía sin sesión).
 # Se descargan por GET /files/{id}/download, con autenticación.
 

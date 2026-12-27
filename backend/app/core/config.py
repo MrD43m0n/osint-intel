@@ -56,6 +56,9 @@ class Settings(BaseSettings):
 
     RATE_LIMIT_ENABLED: bool = True
 
+    # Módulo «Indicadores del estudio» (tesis). Apagado por defecto: si es false no se registran sus rutas.
+    STUDY_MODULE_ENABLED: bool = False
+
     # Procesos (PR-32). Por defecto todo corre en la API, como antes. En compose la API no ejecuta
     # el pipeline ni el scheduler; los corre el servicio worker (app/worker.py).
     RUN_BACKGROUND_JOBS: bool = True
