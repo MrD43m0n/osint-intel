@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react"
 import { useRiskStore } from "../store/useRiskStore"
 import { API_BASE, authHeaders } from "../utils/api"
 import { STATUS_BADGE } from "../types/status"
+import { useLoad } from "../hooks/useLoad"
+import { c2Service } from "../services/c2.service"
 import { Loader2, AlertTriangle, Activity, MapPin, Radar } from "lucide-react"
 
 type TabId = "hotzones" | "campaigns" | "signals"
@@ -19,6 +21,8 @@ export function RiskAnalyticsPage() {
   const [correlationRunning, setCorrelationRunning] = useState(false)
   const [correlationResult, setCorrelationResult] = useState<string | null>(null)
   const [evaluateId, setEvaluateId] = useState("")
+  const { data: incidentList } = useLoad(() => c2Service.listIncidents(), [tab], tab === "signals")
+  const evaluable = (incidentList?.incidents ?? []).filter((i) => i.status !== "cerrado" && i.status !== "descartado")
 
   useEffect(() => {
     fetchHotzones(minRisk)
@@ -262,6 +266,15 @@ export function RiskAnalyticsPage() {
         <div className="flex-1 overflow-y-auto space-y-4">
           <div className="bg-card-primary rounded-xl border border-border p-4">
             <h3 className="text-sm font-semibold text-text-primary mb-3">Evaluar Riesgo de Incidente</h3>
+            <select
+              value={evaluable.some((i) => i.id === evaluateId) ? evaluateId : ""}
+              onChange={(e) => setEvaluateId(e.target.value)}
+              aria-label="Elegir incidente"
+              className="w-full mb-2 bg-bg-primary text-text-primary border border-border rounded-lg px-3 py-2 text-sm"
+            >
+              <option value="">Elegir incidente</option>
+              {evaluable.map((i) => <option key={i.id} value={i.id}>{i.title}</option>)}
+            </select>
             <div className="flex gap-2">
               <input
                 value={evaluateId}

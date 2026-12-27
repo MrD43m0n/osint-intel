@@ -4,6 +4,7 @@ import { Sidebar } from "./components/sidebar/Sidebar"
 import { Header } from "./components/header/Header"
 import { ProtectedRoute } from "./components/ProtectedRoute"
 import { ErrorBoundary } from "./components/ui/ErrorBoundary"
+import { StudyTaskPanel } from "./components/study/StudyTaskPanel"
 import { DATACRIM_ENABLED, DEFAULT_PAGE } from "./config/features"
 import { LoadingSpinner } from "./components/ui/LoadingSpinner"
 
@@ -66,6 +67,7 @@ export default function App() {
             </ErrorBoundary>
           </main>
         </div>
+        <StudyTaskPanel />
       </div>
     </ProtectedRoute>
   )

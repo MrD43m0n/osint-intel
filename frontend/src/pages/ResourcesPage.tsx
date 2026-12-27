@@ -9,7 +9,7 @@ export function ResourcesPage() {
     resources, isLoading, error, fetchResources, setFilter, filters,
     createResource, assignResource,
   } = useResourceStore()
-  const { incidents } = useCopStore()
+  const { incidents, fetchIncidents } = useCopStore()
 
   const [showCreate, setShowCreate] = useState(false)
   const [showAssign, setShowAssign] = useState<string | null>(null)
@@ -23,6 +23,11 @@ export function ResourcesPage() {
   useEffect(() => {
     fetchResources()
   }, [filters, fetchResources])
+
+  // La lista para asignar sale del COP; sin esto queda vacía si el usuario no lo abrió antes.
+  useEffect(() => {
+    fetchIncidents()
+  }, [fetchIncidents])
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import {
-  aMs, artefactosDesdeTexto, ayudaArtefactos, desfaseServidorMs, etiquetaEvaluacion, formatoHMS, formatoMS,
+  aMs, desfaseServidorMs, etiquetaEvaluacion, formatoHMS, formatoMS, mensajeError,
   segundosDesde, segundosHastaPlazo, textoPlazo,
 } from "./studyExecution"
 
@@ -50,10 +50,10 @@ describe("tiempos desde la hora del servidor", () => {
   })
 })
 
-describe("artefactosDesdeTexto", () => {
-  it("separa por coma o espacio y descarta vacíos", () => {
-    expect(artefactosDesdeTexto(" inc-12, ev-7  obj-3 ,")).toEqual(["inc-12", "ev-7", "obj-3"])
-    expect(artefactosDesdeTexto("")).toEqual([])
+describe("mensajeError", () => {
+  it("muestra el detalle del servidor y, si no hay, el de respaldo", () => {
+    expect(mensajeError({ detail: "ya hay un postest en curso" }, "x")).toBe("ya hay un postest en curso")
+    expect(mensajeError(new Error("red"), "No se pudo")).toBe("No se pudo")
   })
 })
 
@@ -63,10 +63,5 @@ describe("textos de evaluación", () => {
     expect(etiquetaEvaluacion("incompleta")).toBe("incompleta")
     expect(etiquetaEvaluacion("sin_evaluar")).toBe("sin evaluar")
     expect(etiquetaEvaluacion(null)).toBe("sin evaluar")
-  })
-
-  it("explica qué poner en artefactos según el tipo de tarea", () => {
-    expect(ayudaArtefactos("consulta")).toMatch(/Claves de semilla/)
-    expect(ayudaArtefactos("registro")).toMatch(/IDs de los incidentes/)
   })
 })

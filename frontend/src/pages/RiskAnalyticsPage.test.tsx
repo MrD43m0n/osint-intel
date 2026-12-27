@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 import { render, screen, waitFor, fireEvent } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { RiskAnalyticsPage } from "./RiskAnalyticsPage"
+import { c2Service } from "../services/c2.service"
 import { useRiskStore } from "../store/useRiskStore"
 
 const initialState = {
@@ -287,6 +288,22 @@ describe("RiskAnalyticsPage", () => {
     await user.click(screen.getByRole("tab", { name: "Evaluar Riesgo" }))
 
     expect(screen.getByRole("button", { name: "Evaluar" })).toBeDisabled()
+  })
+
+  it("permite elegir el incidente por su título y lo evalúa", async () => {
+    const evaluateRisk = vi.fn().mockResolvedValue(undefined)
+    useRiskStore.setState({ evaluateRisk })
+    vi.spyOn(c2Service, "listIncidents").mockResolvedValue({
+      incidents: [{ id: "inc-7", title: "Bloqueo en Atocongo", status: "nuevo" }, { id: "inc-8", title: "Ya cerrado", status: "cerrado" }],
+      total: 2, page: 1, page_size: 50 } as never)
+    const user = userEvent.setup()
+    render(<RiskAnalyticsPage />)
+    await user.click(screen.getByRole("tab", { name: "Evaluar Riesgo" }))
+    await screen.findByRole("option", { name: "Bloqueo en Atocongo" })
+    expect(screen.queryByRole("option", { name: "Ya cerrado" })).toBeNull()
+    await user.selectOptions(screen.getByLabelText("Elegir incidente"), "inc-7")
+    await user.click(screen.getByRole("button", { name: "Evaluar" }))
+    expect(evaluateRisk).toHaveBeenCalledWith("inc-7")
   })
 
   it("al escribir un ID y hacer click en 'Evaluar' llama a evaluateRisk con el ID sin espacios", async () => {

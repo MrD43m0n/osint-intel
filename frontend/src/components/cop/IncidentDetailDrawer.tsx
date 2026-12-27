@@ -7,6 +7,8 @@ import { FileUpload } from "./FileUpload"
 import { INCIDENT_TYPE_ICONS, type Severity } from "../../types/cop"
 import { cn } from "../../utils/cn"
 
+const SEVERIDADES = [["bajo", "Baja"], ["medio", "Media"], ["alto", "Alta"], ["critico", "Crítica"]] as const
+
 export function IncidentDetailDrawer() {
   const selectedIncident = useCopStore((s) => s.selectedIncident)
   const setSelectedIncident = useCopStore((s) => s.setSelectedIncident)
@@ -113,6 +115,20 @@ export function IncidentDetailDrawer() {
             <span className="truncate">Fuente: {selectedIncident.source_name}</span>
           </div>
         )}
+
+        <label className="flex items-center justify-between gap-2 text-[10px] text-text-secondary">
+          Severidad
+          <select
+            value={selectedIncident.severity}
+            onChange={(e) => updateIncident(selectedIncident.id, { severity: e.target.value as Severity })}
+            className="bg-bg-primary text-text-primary border border-border rounded-lg px-2 py-1 text-xs"
+          >
+            {!SEVERIDADES.some(([valor]) => valor === selectedIncident.severity) && (
+              <option value={selectedIncident.severity}>{selectedIncident.severity}</option>
+            )}
+            {SEVERIDADES.map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}
+          </select>
+        </label>
 
         <button
           onClick={handleEvaluateRisk}

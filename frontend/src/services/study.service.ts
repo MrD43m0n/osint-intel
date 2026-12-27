@@ -16,6 +16,8 @@ export interface StudyTemplateSummary {
   n_tareas: number
   n_registros: number
   n_informaciones: number
+  /** true: se resuelve en los módulos de la plataforma y se evalúa solo. */
+  integrada?: boolean
 }
 
 export interface StudyParticipant {
@@ -23,6 +25,8 @@ export interface StudyParticipant {
   perfil: "operador" | "oficial"
   grado: string | null
   activo: boolean
+  /** Usuario de la plataforma con el que hace el postest. */
+  usuario?: string | null
 }
 
 export interface StudySessionTaskView {
@@ -42,6 +46,12 @@ export interface StudySessionTaskView {
   detalle_evaluacion?: Record<string, unknown> | null
   motivo_correccion?: string | null
   artefactos?: string[]
+  /** Ejercicios de la plataforma: módulo donde se hace, acción esperada y cómo hacerla. */
+  modulo?: string | null
+  accion?: string | null
+  guia?: string | null
+  /** Alternativas de una consulta. Sin alternativas se responde con un número. */
+  opciones?: string[] | null
 }
 
 export interface StudySessionRecordView {
@@ -72,6 +82,7 @@ export interface StudySessionInfoView {
   minuto_disponible: number | null
   a_tiempo: boolean | null
   confirmado_por: string | null
+  motivo_correccion?: string | null
 }
 
 export interface StudyContadores {
@@ -80,8 +91,9 @@ export interface StudyContadores {
   en_curso: boolean
   completadas: number
   incompletas: number
-  correctas: number
-  incorrectas: number
+  /** null para el participante de un ejercicio de la plataforma. */
+  correctas: number | null
+  incorrectas: number | null
   informaciones_total: number
   informaciones_verificadas: number
 }
@@ -110,6 +122,11 @@ export interface StudySessionView {
   inicio: string | null
   fin: string | null
   notas?: string | null
+  titulo?: string
+  integrada?: boolean
+  escenario?: string
+  /** Solo el observador: alguna acción no se pudo registrar. */
+  captura_fallida?: boolean | null
   /** Hora del servidor en el momento de la respuesta (solo en el detalle). */
   ahora?: string
   contadores?: StudyContadores
@@ -171,14 +188,23 @@ export const studyService = {
   startTask: (sesionId: number, tareaId: number) =>
     api.post<StudySessionView>(`/study/sessions/${sesionId}/tasks/${tareaId}/start`),
 
-  finishTask: (sesionId: number, tareaId: number, data: { incompleta: boolean; motivo?: string; artefactos: string[] }) =>
+  finishTask: (sesionId: number, tareaId: number, data: { incompleta: boolean; motivo?: string; respuesta?: string }) =>
     api.post<StudySessionView>(`/study/sessions/${sesionId}/tasks/${tareaId}/finish`, data),
 
-  infoAvailable: (sesionId: number, infoId: number) =>
-    api.post<StudySessionView>(`/study/sessions/${sesionId}/infos/${infoId}/available`),
+  /** Sesión que debe hacer el usuario actual, o null. */
+  mySession: () => api.get<StudySessionView | null>("/study/my-session"),
 
-  infoUnavailable: (sesionId: number, infoId: number) =>
-    api.post<StudySessionView>(`/study/sessions/${sesionId}/infos/${infoId}/no-disponible`),
+  createParticipant: (data: { codigo: string; perfil: "operador" | "oficial"; usuario?: string }) =>
+    api.post<StudyParticipant>("/study/participants", data),
+
+  linkParticipant: (codigo: string, usuario: string) =>
+    api.put<StudyParticipant>(`/study/participants/${codigo}/usuario`, { usuario }),
+
+  voidSession: (id: number, motivo: string) =>
+    api.post<StudySessionView>(`/study/sessions/${id}/void`, { motivo }),
+
+  overrideInfo: (sesionId: number, infoId: number, data: { a_tiempo: boolean; motivo: string }) =>
+    api.patch<StudySessionView>(`/study/sessions/${sesionId}/infos/${infoId}/override`, data),
 
   overrideTarea: (sesionId: number, tareaId: number, data: { correcta_final: boolean; motivo: string }) =>
     api.patch<StudySessionView>(`/study/sessions/${sesionId}/tasks/${tareaId}/override`, data),

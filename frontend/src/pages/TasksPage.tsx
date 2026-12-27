@@ -6,6 +6,8 @@ import type { Task } from "../services/tasks.service"
 import { Loader2, Plus, X, AlertTriangle, UserCheck } from "lucide-react"
 import { resourcesService } from "../services/resources.service"
 import type { Resource } from "../services/resources.service"
+import { c2Service } from "../services/c2.service"
+import type { CopIncident } from "../types/cop"
 
 const NO_TASKS: Task[] = []
 
@@ -16,6 +18,8 @@ export function TasksPage() {
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const [availableResources, setAvailableResources] = useState<Resource[]>([])
+  const [incidents, setIncidents] = useState<CopIncident[]>([])
+  const [ownCode, setOwnCode] = useState("")
   const [form, setForm] = useState({
     incident_id: "", title: "", description: "", priority: "media", assigned_to: "",
   })
@@ -37,7 +41,10 @@ export function TasksPage() {
     const mm = String(now.getMonth() + 1).padStart(2, "0")
     const yy = String(now.getFullYear()).slice(-2)
     const nextNum = tasks.length + 1
-    setForm((prev) => ({ ...prev, incident_id: `T${nextNum}-${dd}${mm}${yy}`, assigned_to: "" }))
+    const code = `T${nextNum}-${dd}${mm}${yy}`
+    setOwnCode(code)
+    setForm((prev) => ({ ...prev, incident_id: code, assigned_to: "" }))
+    c2Service.listIncidents().then((r) => setIncidents(r.incidents)).catch(() => setIncidents([]))
     resourcesService.list({ status: "disponible" }).then(setAvailableResources).catch(() => setAvailableResources([]))
     setShowCreate(true)
   }
@@ -139,6 +146,14 @@ export function TasksPage() {
               className="col-span-2 bg-bg-primary border border-border rounded-lg px-3 py-2 text-sm text-text-primary outline-none focus:border-blue-500/50" />
             <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Descripción" aria-label="Descripción de la tarea"
               className="col-span-2 bg-bg-primary border border-border rounded-lg px-3 py-2 text-sm text-text-primary outline-none focus:border-blue-500/50 h-20 resize-none" />
+            <select value={form.incident_id === ownCode ? "" : form.incident_id} aria-label="Vincular a un incidente"
+              onChange={(e) => setForm({ ...form, incident_id: e.target.value || ownCode })}
+              className="col-span-2 bg-bg-primary border border-border rounded-lg px-3 py-2 text-sm text-text-primary outline-none focus:border-blue-500/50">
+              <option value="">Sin incidente (código propio)</option>
+              {incidents.filter((i) => i.status !== "cerrado" && i.status !== "descartado").map((i) => (
+                <option key={i.id} value={i.id}>{i.title}</option>
+              ))}
+            </select>
             <input value={form.incident_id} readOnly placeholder="ID del Incidente" required aria-label="ID del incidente"
               className="bg-bg-primary border border-blue-500/30 rounded-lg px-3 py-2 text-sm text-text-primary font-mono outline-none cursor-default" />
             <div className="relative">

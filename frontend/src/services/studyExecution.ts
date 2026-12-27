@@ -58,17 +58,25 @@ export function etiquetaEvaluacion(evaluacion: string | null | undefined): strin
   }
 }
 
-/** Qué escribir en el campo de artefactos según el tipo de tarea. */
-export function ayudaArtefactos(tipo: string): string {
-  return tipo === "consulta"
-    ? "Claves de semilla seleccionadas, separadas por coma (ej. E01-S02, E01-S04)"
-    : "IDs de los incidentes creados o actualizados, separados por coma"
+/** Nombre y ruta de cada módulo donde se resuelve una tarea. */
+export const MODULOS: Record<string, { nombre: string; ruta: string }> = {
+  cop: { nombre: "Puesto de Comando (COP)", ruta: "/cop" },
+  riesgo: { nombre: "Analítica de Riesgo", ruta: "/risk" },
+  recursos: { nombre: "Recursos", ruta: "/resources" },
+  tareas: { nombre: "Tareas", ruta: "/tasks" },
+  sitrep: { nombre: "SITREP", ruta: "/sitrep" },
+  bomberos: { nombre: "Bomberos", ruta: "/bomberos" },
+  sutran: { nombre: "SUTRAN", ruta: "/sutran" },
+  sismos: { nombre: "Sismos", ruta: "/sismos" },
+  cnat: { nombre: "Tsunamis (CNAT)", ruta: "/sismos" },
+  noticias: { nombre: "Noticias", ruta: "/noticias" },
 }
 
-/** Lista de IDs de artefactos a partir del texto que escribe el participante (separados por coma o espacio). */
-export function artefactosDesdeTexto(texto: string): string[] {
-  return texto
-    .split(/[,\s]+/)
-    .map((x) => x.trim())
-    .filter((x) => x.length > 0)
+/** Mensaje del servidor si lo hay; si no, el de respaldo. */
+export function mensajeError(err: unknown, respaldo: string): string {
+  if (err && typeof err === "object" && "detail" in err) {
+    const detalle = (err as { detail: unknown }).detail
+    if (typeof detalle === "string" && detalle) return detalle
+  }
+  return respaldo
 }

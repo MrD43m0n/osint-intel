@@ -4,6 +4,9 @@ import userEvent from "@testing-library/user-event"
 import { TasksPage } from "./TasksPage"
 import { tasksService } from "../services/tasks.service"
 import { resourcesService } from "../services/resources.service"
+import { c2Service } from "../services/c2.service"
+
+vi.mock("../services/c2.service", () => ({ c2Service: { listIncidents: vi.fn() } }))
 
 vi.mock("../services/tasks.service", () => ({
   tasksService: {
@@ -51,6 +54,31 @@ describe("TasksPage", () => {
     vi.clearAllMocks()
     vi.mocked(tasksService.list).mockResolvedValue([])
     vi.mocked(resourcesService.list).mockResolvedValue([])
+    vi.mocked(c2Service.listIncidents).mockResolvedValue({ incidents: [], total: 0, page: 1, page_size: 50 } as never)
+  })
+
+  it("permite vincular la tarea a un incidente activo y, sin elegir, conserva el código propio", async () => {
+    vi.mocked(c2Service.listIncidents).mockResolvedValue({
+      incidents: [{ id: "inc-9", title: "Huaico en Chosica", status: "nuevo" }, { id: "inc-0", title: "Cerrado", status: "cerrado" }],
+      total: 2, page: 1, page_size: 50,
+    } as never)
+    vi.mocked(tasksService.create).mockResolvedValue({} as never)
+    const user = userEvent.setup()
+    render(<TasksPage />)
+    await user.click(screen.getByRole("button", { name: /Nueva Tarea/ }))
+    const selector = screen.getByLabelText("Vincular a un incidente")
+    await screen.findByRole("option", { name: "Huaico en Chosica" })
+    expect(screen.queryByRole("option", { name: "Cerrado" })).toBeNull()
+    const codigo = (screen.getByLabelText("ID del incidente") as HTMLInputElement).value
+    expect(codigo).toMatch(/^T1-\d{6}$/)
+
+    await user.selectOptions(selector, "inc-9")
+    await user.selectOptions(selector, "")
+    expect(screen.getByLabelText("ID del incidente")).toHaveValue(codigo)
+    await user.selectOptions(selector, "inc-9")
+    await user.type(screen.getByLabelText("Título de la tarea"), "Evacuar")
+    await user.click(screen.getByRole("button", { name: "Crear Tarea" }))
+    await waitFor(() => expect(tasksService.create).toHaveBeenCalledWith(expect.objectContaining({ incident_id: "inc-9" })))
   })
 
   it("al montar llama a tasksService.list y renderiza las tareas obtenidas", async () => {

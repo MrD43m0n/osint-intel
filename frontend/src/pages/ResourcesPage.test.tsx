@@ -56,6 +56,13 @@ describe("ResourcesPage", () => {
     expect(fetchResourcesSpy).toHaveBeenCalledTimes(1)
   })
 
+  it("al montar carga los incidentes para poder asignar sin haber abierto el COP", () => {
+    const fetchIncidents = vi.fn().mockResolvedValue(undefined)
+    useCopStore.setState({ fetchIncidents } as never)
+    render(<ResourcesPage />)
+    expect(fetchIncidents).toHaveBeenCalledTimes(1)
+  })
+
   it("muestra el mensaje de 'sin recursos' cuando la lista está vacía", () => {
     render(<ResourcesPage />)
     expect(screen.getByText("No hay recursos registrados")).toBeInTheDocument()
