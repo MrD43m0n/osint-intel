@@ -79,3 +79,15 @@ class ManualCaptureIn(BaseModel):
     tareas: list[ManualTaskIn]
     registros: list[ManualRecordIn]
     informaciones: list[ManualInfoIn]
+
+
+class OverrideTareaIn(BaseModel):
+    """Corrección del observador sobre la evaluación de una tarea. El motivo es obligatorio."""
+    correcta_final: bool
+    motivo: str = Field(..., min_length=5, max_length=500)
+
+
+class OverrideRegistroIn(BaseModel):
+    """Corrección del observador sobre la integración de un registro de F-02. El motivo es obligatorio."""
+    integrado_final: bool
+    motivo: str = Field(..., min_length=5, max_length=500)

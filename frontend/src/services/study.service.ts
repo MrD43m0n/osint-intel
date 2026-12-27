@@ -36,6 +36,12 @@ export interface StudySessionTaskView {
   fin: string | null
   duracion_seg: number | null
   correcta_final: boolean | null
+  /** Solo el observador: correcta | incorrecta | incompleta | sin_evaluar. */
+  evaluacion_auto?: string | null
+  /** Solo el observador: valor esperado y obtenido de cada campo. */
+  detalle_evaluacion?: Record<string, unknown> | null
+  motivo_correccion?: string | null
+  artefactos?: string[]
 }
 
 export interface StudySessionRecordView {
@@ -44,8 +50,18 @@ export interface StudySessionRecordView {
   descripcion: string
   fuente_origen: string
   integrado_final: boolean | null
-  /** Solo el observador: criterio de integración. */
+  /** Solo el observador: criterio de integración, resultado automático y su detalle. */
   criterio?: Record<string, unknown>
+  integrado_auto?: boolean | null
+  detalle_integracion?: Record<string, unknown> | null
+  motivo_correccion?: string | null
+}
+
+export interface StudySemilla {
+  clave: string
+  fuente: string
+  tipo: string
+  contenido: string
 }
 
 export interface StudySessionInfoView {
@@ -97,6 +113,7 @@ export interface StudySessionView {
   /** Hora del servidor en el momento de la respuesta (solo en el detalle). */
   ahora?: string
   contadores?: StudyContadores
+  semillas?: StudySemilla[]
   tareas?: StudySessionTaskView[]
   registros?: StudySessionRecordView[]
   infos?: StudySessionInfoView[]
@@ -151,6 +168,12 @@ export const studyService = {
 
   infoUnavailable: (sesionId: number, infoId: number) =>
     api.post<StudySessionView>(`/study/sessions/${sesionId}/infos/${infoId}/no-disponible`),
+
+  overrideTarea: (sesionId: number, tareaId: number, data: { correcta_final: boolean; motivo: string }) =>
+    api.patch<StudySessionView>(`/study/sessions/${sesionId}/tasks/${tareaId}/override`, data),
+
+  overrideRegistro: (sesionId: number, registroId: number, data: { integrado_final: boolean; motivo: string }) =>
+    api.patch<StudySessionView>(`/study/sessions/${sesionId}/records/${registroId}/override`, data),
 
   participantSummary: (codigo: string, fase: "pretest" | "postest" = "postest") =>
     api.get<StudyParticipantSummary>(`/study/participants/${codigo}/resumen?fase=${fase}`),

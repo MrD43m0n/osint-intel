@@ -13,11 +13,13 @@ from app.core.auth import get_current_user, log_audit, require_role, require_wri
 from app.core.database import get_db
 from app.models.study_sessions import StudyParticipant, StudySession
 from app.models.user import User
-from app.schemas.study_sessions import FinishTaskIn, ManualCaptureIn, ParticipantIn, SessionIn, VoidIn
+from app.schemas.study_sessions import (
+    FinishTaskIn, ManualCaptureIn, OverrideRegistroIn, OverrideTareaIn, ParticipantIn, SessionIn, VoidIn,
+)
 from app.services.study_sessions import (
     StudyError, bloquear_sesion, close_session, create_participant, create_session, finish_task, load_session,
-    manual_capture, registrar_informacion, resumen_participante, session_dict, start_session, start_task,
-    void_session,
+    manual_capture, override_registro, override_tarea, registrar_informacion, resumen_participante,
+    session_dict, start_session, start_task, void_session,
 )
 
 router = APIRouter(prefix="/study", tags=["Indicadores del estudio"],
@@ -191,3 +193,31 @@ def participant_summary(codigo: str, fase: Literal["pretest", "postest"] = "post
     if db.query(StudyParticipant).filter(StudyParticipant.codigo == codigo).first() is None:
         raise HTTPException(status_code=404, detail="Participante no encontrado")
     return resumen_participante(db, codigo, fase)
+
+
+@router.patch("/sessions/{session_id}/tasks/{tarea_id}/override",
+              summary="Corregir la evaluación de una tarea (solo observador, con motivo)")
+def correct_task(session_id: int, tarea_id: int, data: OverrideTareaIn, db: Session = Depends(get_db),
+                 user: User = Depends(require_role("admin"))):
+    s = _sesion_o_404(db, session_id)
+    try:
+        anterior, nuevo = override_tarea(db, s, tarea_id, data.correcta_final, data.motivo)
+    except StudyError as exc:
+        raise _http(exc)
+    log_audit(db, user, "study.evaluacion.override", f"study/sessions/{session_id}/tasks/{tarea_id}",
+              f"correcta_final {anterior} -> {nuevo}. Motivo: {data.motivo.strip()}")
+    return _vista(db, session_id, user)
+
+
+@router.patch("/sessions/{session_id}/records/{registro_id}/override",
+              summary="Corregir la integración de un registro de F-02 (solo observador, con motivo)")
+def correct_record(session_id: int, registro_id: int, data: OverrideRegistroIn, db: Session = Depends(get_db),
+                   user: User = Depends(require_role("admin"))):
+    s = _sesion_o_404(db, session_id)
+    try:
+        anterior, nuevo = override_registro(db, s, registro_id, data.integrado_final, data.motivo)
+    except StudyError as exc:
+        raise _http(exc)
+    log_audit(db, user, "study.evaluacion.override", f"study/sessions/{session_id}/records/{registro_id}",
+              f"integrado_final {anterior} -> {nuevo}. Motivo: {data.motivo.strip()}")
+    return _vista(db, session_id, user)

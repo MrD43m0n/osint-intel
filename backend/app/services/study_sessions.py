@@ -18,6 +18,7 @@ from app.models.study_sessions import (
     StudyParticipant, StudySession, StudySessionInfo, StudySessionRecord, StudySessionTask,
 )
 from app.schemas.study_sessions import ManualCaptureIn, ParticipantIn, SessionIn
+from app.services.study_evaluation import evaluar_integracion, evaluar_tarea
 from app.utils.time_utils import utcnow
 
 
@@ -174,18 +175,52 @@ def close_session(db: Session, s: StudySession) -> StudySession:
         raise StudyError("solo se cierra una sesión en curso: inícala o cárgala antes")
 
     tareas = [f for f in s.tareas if f.estado not in ("completada", "incompleta")]
-    registros = [f for f in s.registros if f.integrado_final is None]
     infos = [f for f in s.infos if f.a_tiempo is None]
-    if tareas or registros or infos:
+    if tareas or infos:
         raise StudyError(
             "faltan resultados para cerrar: "
-            f"{len(tareas)} tareas, {len(registros)} registros y {len(infos)} informaciones sin resultado"
+            f"{len(tareas)} tareas y {len(infos)} informaciones sin resultado"
         )
+    if s.modo_captura == "sistema":
+        # F-02 se evalúa al cerrar. El observador puede cambiar el resultado después (override).
+        evaluar_integracion(db, s, hasta=utcnow())
+        for f in s.registros:
+            if f.integrado_final is None:
+                f.integrado_final = f.integrado_auto
+    registros = [f for f in s.registros if f.integrado_final is None]
+    if registros:
+        raise StudyError(f"faltan resultados para cerrar: {len(registros)} registros sin resultado")
 
     s.fin = utcnow()
     s.estado = "cerrada"
     db.commit()
     return s
+
+
+def override_tarea(db: Session, s: StudySession, tarea_id: int, correcta: bool, motivo: str) -> tuple:
+    """El observador cambia correcta_final de una tarea finalizada. Devuelve (anterior, nuevo)."""
+    if s.estado == "anulada":
+        raise StudyError("la sesión está anulada")
+    t = _fila_por_id(s.tareas, tarea_id, "la tarea")
+    if t.estado not in ("completada", "incompleta"):
+        raise StudyError("solo se corrige una tarea finalizada")
+    anterior = t.correcta_final
+    t.correcta_final = correcta
+    t.motivo_correccion = motivo.strip()
+    db.commit()
+    return anterior, correcta
+
+
+def override_registro(db: Session, s: StudySession, registro_id: int, integrado: bool, motivo: str) -> tuple:
+    """El observador cambia integrado_final de un registro. Devuelve (anterior, nuevo)."""
+    if s.estado == "anulada":
+        raise StudyError("la sesión está anulada")
+    r = _fila_por_id(s.registros, registro_id, "el registro")
+    anterior = r.integrado_final
+    r.integrado_final = integrado
+    r.motivo_correccion = motivo.strip()
+    db.commit()
+    return anterior, integrado
 
 
 def void_session(db: Session, s: StudySession, motivo: str) -> StudySession:
@@ -262,7 +297,15 @@ def finish_task(db: Session, s: StudySession, tarea_id: int, incompleta: bool,
     t.estado = "incompleta" if incompleta else "completada"
     t.artefactos = list(artefactos)
     if incompleta:
+        t.evaluacion_auto = "incompleta"
+        t.correcta_final = False
         t.detalle_evaluacion = {"origen": "incompleta", "motivo": motivo.strip()}
+    else:
+        evaluacion, correcta, detalle = evaluar_tarea(
+            db, t.tarea_plantilla.tipo, t.inicio, t.fin, t.tarea_plantilla.clave_respuesta or {}, t.artefactos)
+        t.evaluacion_auto = evaluacion
+        t.correcta_final = correcta
+        t.detalle_evaluacion = detalle
     db.commit()
     return t
 
@@ -355,6 +398,8 @@ def session_dict(s: StudySession, observador: bool, detalle: bool = False) -> di
     # Hora del servidor: el cronómetro del navegador se calcula desde aquí, no desde su reloj.
     data["ahora"] = utcnow().isoformat()
     data["contadores"] = contadores(s)
+    data["semillas"] = [{"clave": x.clave, "fuente": x.fuente, "tipo": x.tipo, "contenido": x.contenido}
+                        for x in sorted(s.plantilla.semillas, key=lambda x: x.clave)]
     data["tareas"] = [{
         "id": f.id, "orden": f.tarea_plantilla.orden, "tipo": f.tarea_plantilla.tipo,
         "perfil": f.tarea_plantilla.perfil, "instruccion": f.tarea_plantilla.instruccion,
@@ -372,7 +417,8 @@ def session_dict(s: StudySession, observador: bool, detalle: bool = False) -> di
         "descripcion": f.registro_plantilla.descripcion,
         "fuente_origen": f.registro_plantilla.fuente_origen,
         "integrado_final": f.integrado_final,
-        **({"criterio": f.registro_plantilla.criterio} if observador else {}),
+        **({"criterio": f.registro_plantilla.criterio, "integrado_auto": f.integrado_auto,
+            "detalle_integracion": f.detalle, "motivo_correccion": f.motivo_correccion} if observador else {}),
     } for f in s.registros]
     data["infos"] = [{
         "id": f.id, "clave": f.info_plantilla.clave,

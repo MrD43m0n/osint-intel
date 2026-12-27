@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import {
-  aMs, artefactosDesdeTexto, desfaseServidorMs, formatoHMS, formatoMS,
+  aMs, artefactosDesdeTexto, ayudaArtefactos, desfaseServidorMs, etiquetaEvaluacion, formatoHMS, formatoMS,
   segundosDesde, segundosHastaPlazo, textoPlazo,
 } from "./studyExecution"
 
@@ -54,5 +54,19 @@ describe("artefactosDesdeTexto", () => {
   it("separa por coma o espacio y descarta vacíos", () => {
     expect(artefactosDesdeTexto(" inc-12, ev-7  obj-3 ,")).toEqual(["inc-12", "ev-7", "obj-3"])
     expect(artefactosDesdeTexto("")).toEqual([])
+  })
+})
+
+describe("textos de evaluación", () => {
+  it("etiqueta la evaluación automática en español", () => {
+    expect(etiquetaEvaluacion("correcta")).toBe("correcta")
+    expect(etiquetaEvaluacion("incompleta")).toBe("incompleta")
+    expect(etiquetaEvaluacion("sin_evaluar")).toBe("sin evaluar")
+    expect(etiquetaEvaluacion(null)).toBe("sin evaluar")
+  })
+
+  it("explica qué poner en artefactos según el tipo de tarea", () => {
+    expect(ayudaArtefactos("consulta")).toMatch(/Claves de semilla/)
+    expect(ayudaArtefactos("registro")).toMatch(/IDs de los incidentes/)
   })
 })

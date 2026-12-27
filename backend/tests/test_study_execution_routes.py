@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.core.auth import get_current_user
 from app.core.database import get_db
+from app.models.audit_log import AuditLog
 from app.models.study_catalog import StudyTemplate
 from app.routes.study import register_study_routes
 from app.services.study_catalog import freeze_template, load_directory
@@ -118,3 +119,31 @@ def test_la_hora_del_servidor_viene_en_el_detalle(api, db_session):
     s = _postest_en_curso(api, db_session)
     assert s["ahora"] is not None
     assert set(s["contadores"]) >= {"total_tareas", "tarea_actual", "en_curso", "completadas"}
+
+
+def test_el_observador_corrige_una_tarea_y_queda_en_bitacora(api, db_session):
+    s = _postest_en_curso(api, db_session)
+    tarea = s["tareas"][0]
+    _cliente(api, "analyst").post(f"/study/sessions/{s['id']}/tasks/{tarea['id']}/start")
+    _cliente(api, "analyst").post(f"/study/sessions/{s['id']}/tasks/{tarea['id']}/finish", json={"artefactos": []})
+
+    res = _cliente(api, "admin").patch(f"/study/sessions/{s['id']}/tasks/{tarea['id']}/override",
+                                       json={"correcta_final": True, "motivo": "Objeto creado con otro nombre"})
+    assert res.status_code == 200, res.text
+    assert res.json()["tareas"][0]["correcta_final"] is True
+    bitacora = db_session.query(AuditLog).filter(AuditLog.action == "study.evaluacion.override").all()
+    assert len(bitacora) == 1 and "Objeto creado con otro nombre" in bitacora[0].detail
+
+
+def test_la_correccion_solo_la_hace_el_observador(api, db_session):
+    s = _postest_en_curso(api, db_session)
+    tarea = s["tareas"][0]
+    cuerpo = {"correcta_final": True, "motivo": "Motivo suficientemente largo"}
+    assert _cliente(api, "analyst").patch(f"/study/sessions/{s['id']}/tasks/{tarea['id']}/override", json=cuerpo).status_code == 403
+
+
+def test_la_correccion_exige_motivo(api, db_session):
+    s = _postest_en_curso(api, db_session)
+    res = _cliente(api, "admin").patch(f"/study/sessions/{s['id']}/tasks/{s['tareas'][0]['id']}/override",
+                                       json={"correcta_final": True, "motivo": "no"})
+    assert res.status_code == 422

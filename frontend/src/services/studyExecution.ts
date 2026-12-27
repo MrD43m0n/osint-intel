@@ -48,6 +48,23 @@ export function textoPlazo(segundosRestantes: number): string {
     : `vencido ${formatoMS(-segundosRestantes)}`
 }
 
+/** Texto de la evaluación automática para la lista de verificación. */
+export function etiquetaEvaluacion(evaluacion: string | null | undefined): string {
+  switch (evaluacion) {
+    case "correcta": return "correcta"
+    case "incorrecta": return "incorrecta"
+    case "incompleta": return "incompleta"
+    default: return "sin evaluar"
+  }
+}
+
+/** Qué escribir en el campo de artefactos según el tipo de tarea. */
+export function ayudaArtefactos(tipo: string): string {
+  return tipo === "consulta"
+    ? "Claves de semilla seleccionadas, separadas por coma (ej. E01-S02, E01-S04)"
+    : "IDs de los incidentes creados o actualizados, separados por coma"
+}
+
 /** Lista de IDs de artefactos a partir del texto que escribe el participante (separados por coma o espacio). */
 export function artefactosDesdeTexto(texto: string): string[] {
   return texto

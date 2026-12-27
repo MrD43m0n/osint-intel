@@ -21,6 +21,8 @@ vi.mock("../services/study.service", () => ({
     infoUnavailable: vi.fn(),
     close: vi.fn(),
     participantSummary: vi.fn(),
+    overrideTarea: vi.fn(),
+    overrideRegistro: vi.fn(),
   },
 }))
 
@@ -148,5 +150,43 @@ describe("StudyExecutionPage", () => {
     await user.click(screen.getByRole("button", { name: "Información disponible" }))
     await waitFor(() => expect(mocked.infoAvailable).toHaveBeenCalledWith(5, 31))
     expect(await screen.findByText(/a tiempo/)).toBeInTheDocument()
+  })
+
+  it("el observador corrige una tarea finalizada, con motivo obligatorio", async () => {
+    comoRol("admin")
+    const finalizada = sesion({
+      estado: "en_curso",
+      tareas: [
+        { ...sesion().tareas![0], estado: "completada", correcta_final: true, duracion_seg: 90, evaluacion_auto: "correcta" },
+        sesion().tareas![1],
+      ],
+      contadores: { ...sesion().contadores!, completadas: 1, correctas: 1, tarea_actual: 2 },
+    })
+    mocked.getSession.mockResolvedValue(finalizada)
+    mocked.overrideTarea.mockResolvedValue({ ...finalizada, tareas: [{ ...finalizada.tareas![0], correcta_final: false }, finalizada.tareas![1]] })
+    render(<StudyExecutionPage />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole("button", { name: "Abrir" }))
+    await screen.findByText(/Tarea 2 de 2/)
+
+    const guardar = screen.getByRole("button", { name: "Guardar corrección" })
+    expect(guardar).toBeDisabled()
+    await user.selectOptions(screen.getByLabelText("Corregir tarea 1"), "no")
+    await user.type(screen.getByLabelText("Motivo corrección tarea 1"), "Fue incorrecta")
+    expect(guardar).toBeEnabled()
+    await user.click(guardar)
+    await waitFor(() => expect(mocked.overrideTarea).toHaveBeenCalledWith(5, 11, { correcta_final: false, motivo: "Fue incorrecta" }))
+  })
+
+  it("el analista no ve los controles de corrección", async () => {
+    comoRol("analyst")
+    mocked.getSession.mockResolvedValue(sesion({
+      tareas: [{ ...sesion().tareas![0], estado: "completada", correcta_final: true, duracion_seg: 90 }, sesion().tareas![1]],
+    }))
+    render(<StudyExecutionPage />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole("button", { name: "Abrir" }))
+    await screen.findByText(/Tarea 1 de 2/)
+    expect(screen.queryByRole("button", { name: "Guardar corrección" })).toBeNull()
   })
 })

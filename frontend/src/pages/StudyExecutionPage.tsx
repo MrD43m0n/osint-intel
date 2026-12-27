@@ -3,9 +3,11 @@ import type React from "react"
 import { useLoad } from "../hooks/useLoad"
 import { useAuthStore } from "../store/useAuthStore"
 import { studyService } from "../services/study.service"
-import type { StudyParticipant, StudySessionView, StudyTemplateSummary } from "../services/study.service"
+import type {
+  StudyParticipant, StudySessionRecordView, StudySessionTaskView, StudySessionView, StudyTemplateSummary,
+} from "../services/study.service"
 import {
-  aMs, artefactosDesdeTexto, desfaseServidorMs, formatoHMS, formatoMS,
+  aMs, artefactosDesdeTexto, ayudaArtefactos, desfaseServidorMs, etiquetaEvaluacion, formatoHMS, formatoMS,
   segundosDesde, segundosHastaPlazo, textoPlazo,
 } from "../services/studyExecution"
 
@@ -302,6 +304,29 @@ export function StudyExecutionPage() {
               </div>
               <p className="text-text-secondary mt-1">{t.instruccion}</p>
 
+              {(t.estado === "completada" || t.estado === "incompleta") && (
+                <div className="text-xs text-text-secondary mt-1 space-y-1">
+                  {esAdmin && <p>Evaluación automática: {etiquetaEvaluacion(t.evaluacion_auto)}</p>}
+                  {t.motivo_correccion && <p>Corregida por el observador: {t.motivo_correccion}</p>}
+                  {esAdmin && t.detalle_evaluacion && (
+                    <details>
+                      <summary className="cursor-pointer">Detalle de la evaluación</summary>
+                      <pre className="whitespace-pre-wrap">{JSON.stringify(t.detalle_evaluacion, null, 2)}</pre>
+                    </details>
+                  )}
+                  {esAdmin && (
+                    <CorregirTarea
+                      tarea={t}
+                      ocupado={ocupado}
+                      onGuardar={(correcta, motivo) => ejecutar(
+                        () => studyService.overrideTarea(activa.id, t.id, { correcta_final: correcta, motivo }),
+                        "No se pudo corregir la tarea.",
+                      )}
+                    />
+                  )}
+                </div>
+              )}
+
               {t.estado === "en_curso" && (
                 <div className="mt-2 flex flex-wrap gap-3 items-end">
                   <label className="flex items-center gap-1">
@@ -314,7 +339,7 @@ export function StudyExecutionPage() {
                       onChange={(e) => setFinTarea({ ...finTarea, motivo: e.target.value })}
                       className="bg-card-primary border border-border-primary rounded px-2 py-1 w-64" />
                   )}
-                  <input aria-label="IDs de artefactos" placeholder="IDs de objetos (opcional)" value={finTarea.artefactos}
+                  <input aria-label="IDs de artefactos" placeholder={ayudaArtefactos(t.tipo)} title={ayudaArtefactos(t.tipo)} value={finTarea.artefactos}
                     onChange={(e) => setFinTarea({ ...finTarea, artefactos: e.target.value })}
                     className="bg-card-primary border border-border-primary rounded px-2 py-1 w-64" />
                   <button type="button" disabled={ocupado} onClick={() => finalizarTarea(t.id)}
@@ -377,11 +402,46 @@ export function StudyExecutionPage() {
           <div>
             <h3 className="font-medium mb-1">Registros requeridos (F-02)</h3>
             {registros.map((r) => (
-              <div key={r.id} className="text-text-secondary">
-                {r.clave}: {r.integrado_final === null ? "se verifica al cerrar" : r.integrado_final ? "✅ integrado" : "❌ no integrado"}
+              <div key={r.id} className="text-text-secondary space-y-1 pb-1">
+                <p>
+                  {r.clave}: {r.integrado_final === null ? "se verifica al cerrar" : r.integrado_final ? "✅ integrado" : "❌ no integrado"}
+                </p>
+                {esAdmin && r.integrado_auto !== undefined && (
+                  <p className="text-xs">Evaluación automática: {r.integrado_auto === null ? "—" : r.integrado_auto ? "integrado" : "no integrado"}</p>
+                )}
+                {esAdmin && r.detalle_integracion && (
+                  <details className="text-xs">
+                    <summary className="cursor-pointer">Detalle de la integración</summary>
+                    <pre className="whitespace-pre-wrap">{JSON.stringify(r.detalle_integracion, null, 2)}</pre>
+                  </details>
+                )}
+                {esAdmin && r.integrado_final !== null && (
+                  <CorregirRegistro
+                    registro={r}
+                    ocupado={ocupado}
+                    onGuardar={(integrado, motivo) => ejecutar(
+                      () => studyService.overrideRegistro(activa.id, r.id, { integrado_final: integrado, motivo }),
+                      "No se pudo corregir el registro.",
+                    )}
+                  />
+                )}
               </div>
             ))}
           </div>
+
+          {(activa.semillas ?? []).length > 0 && (
+            <details open>
+              <summary className="font-medium cursor-pointer">Fuentes del escenario</summary>
+              <ul className="space-y-2 mt-2 text-xs">
+                {(activa.semillas ?? []).map((x) => (
+                  <li key={x.clave}>
+                    <span className="font-medium">{x.clave}</span> · {x.fuente} ({x.tipo})
+                    <p className="text-text-secondary">{x.contenido}</p>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
 
           {!cerrada && (
             <div className="space-y-2">
@@ -396,5 +456,63 @@ export function StudyExecutionPage() {
         </aside>
       </div>
     </section>
+  )
+}
+
+/** Corrección del observador sobre la evaluación de una tarea finalizada. El motivo es obligatorio. */
+function CorregirTarea({ tarea, ocupado, onGuardar }: {
+  tarea: StudySessionTaskView
+  ocupado: boolean
+  onGuardar: (correcta: boolean, motivo: string) => void
+}) {
+  const [correcta, setCorrecta] = useState<"si" | "no">(tarea.correcta_final === false ? "no" : "si")
+  const [motivo, setMotivo] = useState("")
+  return (
+    <div className="flex flex-wrap gap-2 items-center pt-1">
+      <span>Corrección del observador:</span>
+      <select aria-label={`Corregir tarea ${tarea.orden}`} value={correcta}
+        onChange={(e) => setCorrecta(e.target.value as "si" | "no")}
+        className="bg-card-primary border border-border-primary rounded px-1 py-0.5">
+        <option value="si">Correcta</option>
+        <option value="no">Incorrecta</option>
+      </select>
+      <input aria-label={`Motivo corrección tarea ${tarea.orden}`} value={motivo} placeholder="Motivo (mín. 5 caracteres)"
+        onChange={(e) => setMotivo(e.target.value)}
+        className="bg-card-primary border border-border-primary rounded px-1 py-0.5 w-56" />
+      <button type="button" disabled={ocupado || motivo.trim().length < 5}
+        onClick={() => onGuardar(correcta === "si", motivo.trim())}
+        className="px-2 py-0.5 rounded border border-border-primary disabled:opacity-40">
+        Guardar corrección
+      </button>
+    </div>
+  )
+}
+
+/** Corrección del observador sobre la integración de un registro de F-02. El motivo es obligatorio. */
+function CorregirRegistro({ registro, ocupado, onGuardar }: {
+  registro: StudySessionRecordView
+  ocupado: boolean
+  onGuardar: (integrado: boolean, motivo: string) => void
+}) {
+  const [integrado, setIntegrado] = useState<"si" | "no">(registro.integrado_final === false ? "no" : "si")
+  const [motivo, setMotivo] = useState("")
+  return (
+    <div className="flex flex-wrap gap-2 items-center text-xs pt-1">
+      <span>Corrección:</span>
+      <select aria-label={`Corregir integración ${registro.clave}`} value={integrado}
+        onChange={(e) => setIntegrado(e.target.value as "si" | "no")}
+        className="bg-card-primary border border-border-primary rounded px-1 py-0.5">
+        <option value="si">Integrado</option>
+        <option value="no">No integrado</option>
+      </select>
+      <input aria-label={`Motivo corrección ${registro.clave}`} value={motivo} placeholder="Motivo (mín. 5 caracteres)"
+        onChange={(e) => setMotivo(e.target.value)}
+        className="bg-card-primary border border-border-primary rounded px-1 py-0.5 w-48" />
+      <button type="button" disabled={ocupado || motivo.trim().length < 5}
+        onClick={() => onGuardar(integrado === "si", motivo.trim())}
+        className="px-2 py-0.5 rounded border border-border-primary disabled:opacity-40">
+        Guardar corrección
+      </button>
+    </div>
   )
 }
