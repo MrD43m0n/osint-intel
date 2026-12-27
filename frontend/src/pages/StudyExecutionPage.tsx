@@ -455,6 +455,109 @@ export function StudyExecutionPage() {
           )}
         </aside>
       </div>
+
+      {puedeEjecutar && (
+        <CrearIncidente
+          tareaEnCurso={tareas.some((t) => t.estado === "en_curso")}
+          onUsarId={(id) => setFinTarea((f) => ({ ...f, artefactos: f.artefactos ? `${f.artefactos}, ${id}` : id }))}
+        />
+      )}
+    </section>
+  )
+}
+
+const TIPOS_INCIDENTE = [
+  "accidente_vehicular", "corte_energia", "deslizamiento", "evacuacion",
+  "incendio", "incendio_forestal", "puente_cerrado", "via_cerrada",
+]
+const SEVERIDADES: [string, string][] = [
+  ["critico", "Crítico"], ["alto", "Alto"], ["medio", "Medio"], ["bajo", "Bajo"], ["informativo", "Informativo"],
+]
+const REGION_ESCENARIO = "Región Simulada Norte"
+
+/**
+ * Crea un incidente del COP desde el ejercicio para que el participante lo declare como artefacto.
+ * Pensado para el módulo del estudio: no cambia la pantalla COP.
+ */
+function CrearIncidente({ tareaEnCurso, onUsarId }: { tareaEnCurso: boolean; onUsarId: (id: string) => void }) {
+  const [form, setForm] = useState({ tipo: "deslizamiento", severidad: "medio", titulo: "", region: REGION_ESCENARIO, descripcion: "" })
+  const [creado, setCreado] = useState<{ id: string; titulo: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+
+  const crear = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setEnviando(true)
+    setError(null)
+    try {
+      const r = await studyService.createIncident({
+        incident_type: form.tipo,
+        title: form.titulo.trim(),
+        severity: form.severidad,
+        region: form.region.trim() || null,
+        description: form.descripcion.trim() || null,
+      })
+      setCreado({ id: r.id, titulo: r.title })
+      setForm((f) => ({ ...f, titulo: "", descripcion: "" }))
+    } catch (err) {
+      setError(mensajeError(err, "No se pudo crear el incidente."))
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <section aria-label="Crear incidente" className="border border-border-primary rounded p-3 space-y-2 text-sm">
+      <h2 className="font-medium">Crear incidente del ejercicio</h2>
+      <p className="text-text-secondary">
+        Crea el incidente dentro de la ventana de la tarea. Luego usa su ID en «IDs de artefactos».
+        {!tareaEnCurso && " Inicia primero la tarea que lo necesita."}
+      </p>
+      <form onSubmit={crear} className="flex flex-wrap gap-2 items-end">
+        <label className="flex flex-col gap-0.5">
+          <span>Tipo</span>
+          <select aria-label="Tipo de incidente" value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value })}
+            className="bg-card-primary border border-border-primary rounded px-2 py-1">
+            {TIPOS_INCIDENTE.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col gap-0.5">
+          <span>Severidad</span>
+          <select aria-label="Severidad del incidente" value={form.severidad} onChange={(e) => setForm({ ...form, severidad: e.target.value })}
+            className="bg-card-primary border border-border-primary rounded px-2 py-1">
+            {SEVERIDADES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col gap-0.5">
+          <span>Región</span>
+          <input aria-label="Región del incidente" value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })}
+            className="bg-card-primary border border-border-primary rounded px-2 py-1 w-56" />
+        </label>
+        <label className="flex flex-col gap-0.5">
+          <span>Título</span>
+          <input aria-label="Título del incidente" value={form.titulo} onChange={(e) => setForm({ ...form, titulo: e.target.value })}
+            className="bg-card-primary border border-border-primary rounded px-2 py-1 w-64" />
+        </label>
+        <label className="flex flex-col gap-0.5">
+          <span>Descripción (opcional)</span>
+          <input aria-label="Descripción del incidente" value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
+            className="bg-card-primary border border-border-primary rounded px-2 py-1 w-64" />
+        </label>
+        <button type="submit" disabled={enviando || form.titulo.trim() === ""}
+          className="px-3 py-1 rounded bg-purple-600 text-white disabled:opacity-50">
+          Crear incidente
+        </button>
+      </form>
+      {error && <div role="alert" className="text-red-400">{error}</div>}
+      {creado && (
+        <div role="status" className="flex flex-wrap gap-2 items-center">
+          <span>Incidente creado: {creado.titulo}. ID: <code className="font-mono">{creado.id}</code></span>
+          <button type="button" disabled={!tareaEnCurso} onClick={() => onUsarId(creado.id)}
+            className="px-2 py-0.5 rounded border border-border-primary disabled:opacity-40">
+            Usar ID en la tarea
+          </button>
+        </div>
+      )}
     </section>
   )
 }

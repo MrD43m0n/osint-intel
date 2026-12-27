@@ -23,6 +23,7 @@ vi.mock("../services/study.service", () => ({
     participantSummary: vi.fn(),
     overrideTarea: vi.fn(),
     overrideRegistro: vi.fn(),
+    createIncident: vi.fn(),
   },
 }))
 
@@ -188,5 +189,34 @@ describe("StudyExecutionPage", () => {
     await user.click(await screen.findByRole("button", { name: "Abrir" }))
     await screen.findByText(/Tarea 1 de 2/)
     expect(screen.queryByRole("button", { name: "Guardar corrección" })).toBeNull()
+  })
+
+  it("crea un incidente del ejercicio y su ID se añade a los artefactos de la tarea en curso", async () => {
+    comoRol("analyst")
+    mocked.getSession.mockResolvedValue(sesion({
+      tareas: [
+        { id: 11, orden: 1, tipo: "registro", perfil: "operador", instruccion: "Registrar", estado: "en_curso",
+          inicio: new Date().toISOString().slice(0, 23), fin: null, duracion_seg: null, correcta_final: null },
+        { id: 12, orden: 2, tipo: "consulta", perfil: "operador", instruccion: "Consultar", estado: "pendiente",
+          inicio: null, fin: null, duracion_seg: null, correcta_final: null },
+      ],
+    }))
+    mocked.createIncident.mockResolvedValue({
+      id: "11111111-2222-3333-4444-555555555555", title: "Deslizamiento Río Azul",
+      incident_type: "deslizamiento", severity: "medio", region: "Región Simulada Norte",
+    })
+    render(<StudyExecutionPage />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole("button", { name: "Abrir" }))
+    await screen.findByText(/Tarea 1 de 2/)
+
+    await user.type(screen.getByRole("textbox", { name: "Título del incidente" }), "Deslizamiento Río Azul")
+    await user.click(screen.getByRole("button", { name: "Crear incidente" }))
+
+    await waitFor(() => expect(mocked.createIncident).toHaveBeenCalledWith(expect.objectContaining({
+      incident_type: "deslizamiento", severity: "medio", region: "Región Simulada Norte", title: "Deslizamiento Río Azul",
+    })))
+    await user.click(await screen.findByRole("button", { name: "Usar ID en la tarea" }))
+    expect(screen.getByRole("textbox", { name: "IDs de artefactos" })).toHaveValue("11111111-2222-3333-4444-555555555555")
   })
 })
