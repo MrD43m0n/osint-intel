@@ -4,7 +4,7 @@ import { createHeatLayer } from "./heatLayer"
 import { createDivIcon } from "./layerIcon"
 import type { CopOperationalLayer, LayerStyleConfig } from "../../types/cop"
 import { layerDataService, type LayerGeoFeature } from "../../services/layerData.service"
-import { splitShapesAndPoints, toLayerFeature, type RawLayerItem } from "./layerFeatures"
+import { isCriticalAlert, splitShapesAndPoints, toLayerFeature, type RawLayerItem } from "./layerFeatures"
 
 function MarkerRenderer({ features, style }: { features: LayerGeoFeature[]; style: LayerStyleConfig }) {
   return (
@@ -183,9 +183,16 @@ export function LayerRenderer({ layer }: Props) {
   const [features, setFeatures] = useState<LayerGeoFeature[]>([])
 
   useEffect(() => {
-    const endpoint = layer.source_endpoint || `${INTERNAL_ENDPOINT}/${layer.id}/items`
-    layerDataService.fetchData(endpoint).then((data) => {
-      setFeatures(data.map((item) => toLayerFeature(item as RawLayerItem)))
+    const internalEndpoint = `${INTERNAL_ENDPOINT}/${layer.id}/items`
+    const internalRequest = layerDataService.fetchData(internalEndpoint)
+    // Las capas con fuente externa solo muestran elementos en alerta crítica; los que agrega
+    // el analista (ruta interna) se muestran siempre, también en capas con fuente externa.
+    const externalRequest = layer.source_endpoint
+      ? layerDataService.fetchData(layer.source_endpoint).then((data) =>
+          data.filter((item) => isCriticalAlert(layer.id, item as Record<string, unknown>)))
+      : Promise.resolve([] as LayerGeoFeature[])
+    Promise.all([externalRequest, internalRequest]).then(([external, internal]) => {
+      setFeatures([...external, ...internal].map((item) => toLayerFeature(item as RawLayerItem)))
     })
   }, [layer.source_endpoint, layer.id])
 

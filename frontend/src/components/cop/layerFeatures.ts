@@ -48,6 +48,22 @@ export function toLayerFeature(item: RawLayerItem): LayerGeoFeature {
   }
 }
 
+// Alerta crítica por fuente externa (criterio de negocio: solo se muestran en el COP los
+// elementos en alerta crítica y los que agrega el analista). Las reglas usan los campos
+// crudos de cada fuente: sismos por magnitud (>= 7, como external_persistence), SUTRAN por
+// tipo_estado "interrumpido", INDECI por evaluacion "ALARMA". Bomberos no tiene nivel de
+// severidad en la fuente, así que no tiene regla: solo aparece lo que agrega el analista.
+const CRITICAL_RULES: Record<string, (item: Record<string, unknown>) => boolean> = {
+  sismos_igp: (item) => Number(item.magnitud ?? 0) >= 7,
+  vias_sutran: (item) => String(item.tipo_estado ?? "").toLowerCase() === "interrumpido",
+  indeci_emergencias: (item) => String(item.evaluacion ?? "").toUpperCase() === "ALARMA",
+}
+
+export function isCriticalAlert(layerId: string, item: Record<string, unknown>): boolean {
+  const rule = CRITICAL_RULES[layerId]
+  return rule ? rule(item) : false
+}
+
 // Una capa de líneas o polígonos puede recibir puntos (p. ej. SUTRAN devuelve alertas con
 // latitud/longitud): esos se dibujan como círculos en vez de descartarse (PR-15).
 export function splitShapesAndPoints(features: LayerGeoFeature[], minVertices: number) {
