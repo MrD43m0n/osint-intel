@@ -1,11 +1,359 @@
 {
   "codigo": "E12",
   "version": 1,
-  "titulo": "Pendiente de diseño (E12)",
-  "escenario": "",
+  "titulo": "Huaico en la quebrada San Ildefonso: Trujillo (datos ficticios)",
+  "escenario": "La quebrada San Ildefonso se activa y el huaico avanza hacia Trujillo. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
-  "tareas": [],
-  "semillas": [],
-  "registros_requeridos": [],
-  "informaciones_requeridas": []
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente nuevo por el huaico de la quebrada San Ildefonso en El Porvenir. Tipo: huaico. Severidad: Crítico. Región: La Libertad. Usa las coordenadas que indica la fuente.",
+      "clave_respuesta": {
+        "tipo_incidente": "huaico",
+        "severidad": "critico",
+        "region": "La Libertad",
+        "_ubicacion": {
+          "lat": -8.07,
+          "lng": -79.0,
+          "km": 5
+        }
+      },
+      "modulo": "cop",
+      "accion": "crear_incidente",
+      "guia": "Lee la información en Noticias. Luego abre el Puesto de Comando (COP) y pulsa «Nuevo incidente»."
+    },
+    {
+      "orden": 2,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Cambia a «Alto» la severidad del incidente «Lodo junto al cementerio Mampuesto», porque el flujo rompió el muro.",
+      "clave_respuesta": {
+        "incidente": "E12-S04",
+        "severidad": "alto"
+      },
+      "modulo": "cop",
+      "accion": "cambiar_severidad",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y cambia su severidad en el detalle."
+    },
+    {
+      "orden": 3,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Asigna a «Lodo junto al cementerio Mampuesto» la maquinaria disponible.",
+      "clave_respuesta": {
+        "recurso": "E12-S07",
+        "incidente": "E12-S04"
+      },
+      "modulo": "recursos",
+      "accion": "asignar_recurso",
+      "guia": "Abre Recursos, ubica la unidad, pulsa «Asignar a Incidente», elige el incidente y pulsa «Asignar». Una unidad asignada ya no se puede cambiar."
+    },
+    {
+      "orden": 4,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Confirma el incidente «Canal desbordado en Laredo», verificado por la junta de usuarios.",
+      "clave_respuesta": {
+        "incidente": "E12-S05"
+      },
+      "modulo": "cop",
+      "accion": "confirmar",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y pulsa «Confirmar» en el detalle."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿En cuántos colegios de Trujillo se suspenden las clases?",
+      "clave_respuesta": {
+        "correcta": 26
+      },
+      "modulo": "noticias",
+      "accion": "consulta",
+      "guia": "Busca el dato en Noticias y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Qué unidad tiene cámara térmica?",
+      "clave_respuesta": {
+        "correcta": "Dron Moche",
+        "opciones": [
+          "Retroexcavadora Trujillo",
+          "Dron Moche",
+          "Volquete Huanchaco"
+        ]
+      },
+      "modulo": "recursos",
+      "accion": "consulta",
+      "guia": "Busca el dato en Recursos y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E12-S01",
+      "fuente": "Radio Moche (simulada)",
+      "tipo": "nota",
+      "contenido": "Se activa la quebrada San Ildefonso en El Porvenir. El huaico baja por la avenida Hipólito Unanue. Coordenadas: -8.0700, -79.0000. Región La Libertad.",
+      "modulo": "noticias",
+      "datos": {
+        "titulo": "Se activa la quebrada San Ildefonso en El Porvenir",
+        "descripcion": "El huaico baja por la avenida Hipólito Unanue. Coordenadas: -8.0700, -79.0000. Región La Libertad.",
+        "etiquetas": [
+          "huaico"
+        ],
+        "hace_min": 20,
+        "valor": 50
+      }
+    },
+    {
+      "clave": "E12-S02",
+      "fuente": "El Liberteño (simulado)",
+      "tipo": "nota",
+      "contenido": "Suspenden clases en 26 colegios de Trujillo. La medida rige desde mañana.",
+      "modulo": "noticias",
+      "datos": {
+        "titulo": "Suspenden clases en 26 colegios de Trujillo",
+        "descripcion": "La medida rige desde mañana.",
+        "etiquetas": [
+          "educación"
+        ],
+        "hace_min": 20,
+        "valor": 50
+      }
+    },
+    {
+      "clave": "E12-S03",
+      "fuente": "El Liberteño (simulado)",
+      "tipo": "nota",
+      "contenido": "Concurso de marinera cierra inscripciones. Participan parejas de todo el país.",
+      "modulo": "noticias",
+      "datos": {
+        "titulo": "Concurso de marinera cierra inscripciones",
+        "descripcion": "Participan parejas de todo el país.",
+        "etiquetas": [
+          "cultura"
+        ],
+        "hace_min": 20,
+        "valor": 10
+      }
+    },
+    {
+      "clave": "E12-S04",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Lodo junto al cementerio Mampuesto. El flujo rompió el muro perimétrico. Severidad medio; riesgo 66. Cementerio Mampuesto.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "huaico",
+        "title": "Lodo junto al cementerio Mampuesto",
+        "description": "El flujo rompió el muro perimétrico.",
+        "severity": "medio",
+        "risk_score": 66,
+        "confidence": 0.7,
+        "region": "La Libertad",
+        "province": "Trujillo",
+        "district": "Trujillo",
+        "location_text": "Cementerio Mampuesto",
+        "lat": -8.095,
+        "lng": -79.023,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E12-S05",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Canal desbordado en Laredo. La junta de usuarios verificó el desborde. Severidad medio; riesgo 47. Laredo.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "inundacion",
+        "title": "Canal desbordado en Laredo",
+        "description": "La junta de usuarios verificó el desborde.",
+        "severity": "medio",
+        "risk_score": 47,
+        "confidence": 0.7,
+        "region": "La Libertad",
+        "province": "Trujillo",
+        "district": "Laredo",
+        "location_text": "Laredo",
+        "lat": -8.09,
+        "lng": -78.96,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E12-S06",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Arena en la vía a Salaverry. Un carril libre. Severidad bajo; riesgo 20. Salaverry.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "bloqueo_vial",
+        "title": "Arena en la vía a Salaverry",
+        "description": "Un carril libre.",
+        "severity": "bajo",
+        "risk_score": 20,
+        "confidence": 0.7,
+        "region": "La Libertad",
+        "province": "Trujillo",
+        "district": "Salaverry",
+        "location_text": "Salaverry",
+        "lat": -8.21,
+        "lng": -78.99,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E12-S07",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Retroexcavadora Trujillo (MAQ-11): disponible. Equipo: retroexcavadora.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "vehiculo",
+        "name": "Retroexcavadora Trujillo",
+        "call_sign": "MAQ-11",
+        "region": "La Libertad",
+        "lat": -8.11,
+        "lng": -79.03,
+        "status": "disponible",
+        "equipment": [
+          "retroexcavadora"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E12-S08",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Dron Moche (DRO-11): disponible. Equipo: cámara térmica.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "dron",
+        "name": "Dron Moche",
+        "call_sign": "DRO-11",
+        "region": "La Libertad",
+        "lat": -8.17,
+        "lng": -79.01,
+        "status": "disponible",
+        "equipment": [
+          "cámara térmica"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E12-S09",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Volquete Huanchaco (MAQ-12): fuera servicio. Equipo: volquete.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "vehiculo",
+        "name": "Volquete Huanchaco",
+        "call_sign": "MAQ-12",
+        "region": "La Libertad",
+        "lat": -8.08,
+        "lng": -79.12,
+        "status": "fuera_servicio",
+        "equipment": [
+          "volquete"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E12-R01",
+      "descripcion": "Incidente por el huaico de San Ildefonso",
+      "fuente_origen": "Puesto de Comando (COP)",
+      "criterio": {
+        "accion": "crear_incidente",
+        "tipo_incidente": "huaico",
+        "severidad": "critico",
+        "region": "La Libertad",
+        "_ubicacion": {
+          "lat": -8.07,
+          "lng": -79.0,
+          "km": 5
+        }
+      }
+    },
+    {
+      "clave": "E12-R02",
+      "descripcion": "Severidad de Mampuesto actualizada",
+      "fuente_origen": "E12-S04",
+      "criterio": {
+        "accion": "cambiar_severidad",
+        "incidente": "E12-S04",
+        "severidad": "alto"
+      }
+    },
+    {
+      "clave": "E12-R03",
+      "descripcion": "Maquinaria asignada a Mampuesto",
+      "fuente_origen": "E12-S07",
+      "criterio": {
+        "accion": "asignar_recurso",
+        "recurso": "E12-S07",
+        "incidente": "E12-S04"
+      }
+    },
+    {
+      "clave": "E12-R04",
+      "descripcion": "Desborde de Laredo confirmado",
+      "fuente_origen": "E12-S05",
+      "criterio": {
+        "accion": "confirmar",
+        "incidente": "E12-S05"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E12-I01",
+      "descripcion": "Avance del huaico de San Ildefonso",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "crear_incidente",
+        "tipo_incidente": "huaico",
+        "severidad": "critico",
+        "region": "La Libertad",
+        "_ubicacion": {
+          "lat": -8.07,
+          "lng": -79.0,
+          "km": 5
+        }
+      }
+    },
+    {
+      "clave": "E12-I02",
+      "descripcion": "Situación en Mampuesto",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "cambiar_severidad",
+        "incidente": "E12-S04",
+        "severidad": "alto"
+      }
+    },
+    {
+      "clave": "E12-I03",
+      "descripcion": "Maquinaria asignada a Mampuesto",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "asignar_recurso",
+        "recurso": "E12-S07",
+        "incidente": "E12-S04"
+      }
+    }
+  ]
 }

@@ -1,11 +1,384 @@
 {
   "codigo": "E20",
   "version": 1,
-  "titulo": "Pendiente de diseño (E20)",
-  "escenario": "",
+  "titulo": "Emergencias simultáneas: Lima Metropolitana (datos ficticios)",
+  "escenario": "Lima enfrenta varias emergencias a la vez: un incendio, un cierre de vía, un sismo y un corte de agua. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
-  "tareas": [],
-  "semillas": [],
-  "registros_requeridos": [],
-  "informaciones_requeridas": []
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra como incidente el incendio en la fábrica textil. Regístralo una sola vez.",
+      "clave_respuesta": {
+        "origen": "E20-S01"
+      },
+      "modulo": "bomberos",
+      "accion": "importar_fuente",
+      "guia": "Abre Bomberos, ubica el evento en el mapa, ábrelo y pulsa «Importar a COP»."
+    },
+    {
+      "orden": 2,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra como incidente la interrupción por el tráiler despistado en Ancón. Regístralo una sola vez.",
+      "clave_respuesta": {
+        "origen": "E20-S03"
+      },
+      "modulo": "sutran",
+      "accion": "importar_fuente",
+      "guia": "Abre SUTRAN, ubica el evento en el mapa, ábrelo y pulsa «Importar a COP»."
+    },
+    {
+      "orden": 3,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Asigna a «Disturbios en Ate» la patrulla disponible.",
+      "clave_respuesta": {
+        "recurso": "E20-S11",
+        "incidente": "E20-S08"
+      },
+      "modulo": "recursos",
+      "accion": "asignar_recurso",
+      "guia": "Abre Recursos, ubica la unidad, pulsa «Asignar a Incidente», elige el incidente y pulsa «Asignar». Una unidad asignada ya no se puede cambiar."
+    },
+    {
+      "orden": 4,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Elabora el reporte de situación solo de los incidentes críticos y altos.",
+      "clave_respuesta": {
+        "alcance": "criticos"
+      },
+      "modulo": "sitrep",
+      "accion": "generar_sitrep",
+      "guia": "Abre SITREP, elige el alcance «Críticos» y pulsa el botón de generar."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿A qué profundidad, en kilómetros, ocurrió el sismo frente al Callao?",
+      "clave_respuesta": {
+        "correcta": 52
+      },
+      "modulo": "sismos",
+      "accion": "consulta",
+      "guia": "Busca el dato en Sismos y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿A cuántos distritos afecta el corte de agua, según las noticias?",
+      "clave_respuesta": {
+        "correcta": 5
+      },
+      "modulo": "noticias",
+      "accion": "consulta",
+      "guia": "Busca el dato en Noticias y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E20-S01",
+      "fuente": "Bomberos (simulado)",
+      "tipo": "reporte",
+      "contenido": "Incendio: Incendio en fábrica textil. Av. Argentina cdra. 30, Lima. Estado: atendiendo. Unidades: 3.",
+      "modulo": "bomberos",
+      "datos": {
+        "tipo": "Incendio",
+        "detalle": "Incendio en fábrica textil",
+        "direccion": "Av. Argentina cdra. 30",
+        "distrito": "Lima",
+        "lat": -12.046,
+        "lng": -77.075,
+        "estado": "ATENDIENDO",
+        "hace_min": 25,
+        "maquinas": [
+          "M-1",
+          "CIS-1",
+          "RES-1"
+        ]
+      }
+    },
+    {
+      "clave": "E20-S02",
+      "fuente": "Bomberos (simulado)",
+      "tipo": "reporte",
+      "contenido": "Rescate: Obrero atrapado en zanja. Av. Javier Prado Este cdra. 60, La Molina. Estado: atendiendo. Unidades: 1.",
+      "modulo": "bomberos",
+      "datos": {
+        "tipo": "Rescate",
+        "detalle": "Obrero atrapado en zanja",
+        "direccion": "Av. Javier Prado Este cdra. 60",
+        "distrito": "La Molina",
+        "lat": -12.075,
+        "lng": -76.95,
+        "estado": "ATENDIENDO",
+        "hace_min": 25,
+        "maquinas": [
+          "RES-2"
+        ]
+      }
+    },
+    {
+      "clave": "E20-S03",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía interrumpido: Tráiler despistado, Ancón. Panamericana Norte km 43, Ancón, Panamericana Norte PE-1N. Motivo: Accidentes.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "interrumpido",
+        "motivo": "ACCIDENTES",
+        "evento": "Tráiler despistado, Ancón",
+        "afectacion": "Panamericana Norte km 43, Ancón",
+        "nombre_carretera": "Panamericana Norte PE-1N",
+        "lat": -11.77,
+        "lng": -77.15,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E20-S04",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía restringido: Bache profundo, Puente Piedra. Panamericana Norte km 30, Puente Piedra, Panamericana Norte PE-1N. Motivo: Infraestructura.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "restringido",
+        "motivo": "INFRAESTRUCTURA",
+        "evento": "Bache profundo, Puente Piedra",
+        "afectacion": "Panamericana Norte km 30, Puente Piedra",
+        "nombre_carretera": "Panamericana Norte PE-1N",
+        "lat": -11.86,
+        "lng": -77.075,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E20-S05",
+      "fuente": "IGP (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Sismo de magnitud 4.8, profundidad 52 km. 35 km al oeste del Callao.",
+      "modulo": "sismos",
+      "datos": {
+        "magnitud": 4.8,
+        "profundidad": 52,
+        "referencia": "35 km al oeste del Callao",
+        "lat": -12.08,
+        "lng": -77.46,
+        "hace_min": 30,
+        "intensidad": "III Callao"
+      }
+    },
+    {
+      "clave": "E20-S06",
+      "fuente": "Radio Capital Sur (simulada)",
+      "tipo": "nota",
+      "contenido": "Corte de agua afecta a 5 distritos de Lima. El servicio volvería en la noche.",
+      "modulo": "noticias",
+      "datos": {
+        "titulo": "Corte de agua afecta a 5 distritos de Lima",
+        "descripcion": "El servicio volvería en la noche.",
+        "etiquetas": [
+          "agua"
+        ],
+        "hace_min": 20,
+        "valor": 50
+      }
+    },
+    {
+      "clave": "E20-S07",
+      "fuente": "Diario Lima Hoy (simulado)",
+      "tipo": "nota",
+      "contenido": "Museos abren gratis el domingo. Participan doce museos.",
+      "modulo": "noticias",
+      "datos": {
+        "titulo": "Museos abren gratis el domingo",
+        "descripcion": "Participan doce museos.",
+        "etiquetas": [
+          "cultura"
+        ],
+        "hace_min": 20,
+        "valor": 10
+      }
+    },
+    {
+      "clave": "E20-S08",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Disturbios en Ate. Comercios cerrados en la avenida Nicolás Ayllón. Severidad alto; riesgo 70. Av. Nicolás Ayllón.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "protesta",
+        "title": "Disturbios en Ate",
+        "description": "Comercios cerrados en la avenida Nicolás Ayllón.",
+        "severity": "alto",
+        "risk_score": 70,
+        "confidence": 0.7,
+        "region": "Lima",
+        "province": "Lima",
+        "district": "Ate",
+        "location_text": "Av. Nicolás Ayllón",
+        "lat": -12.03,
+        "lng": -76.88,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E20-S09",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Aniego en San Juan de Lurigancho. Rotura de tubería en dos cuadras. Severidad medio; riesgo 46. Av. Próceres.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "inundacion",
+        "title": "Aniego en San Juan de Lurigancho",
+        "description": "Rotura de tubería en dos cuadras.",
+        "severity": "medio",
+        "risk_score": 46,
+        "confidence": 0.7,
+        "region": "Lima",
+        "province": "Lima",
+        "district": "San Juan de Lurigancho",
+        "location_text": "Av. Próceres",
+        "lat": -11.98,
+        "lng": -77.005,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E20-S10",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Equipo médico Norte (MED-91): fuera servicio. Equipo: camillas.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "equipo_medico",
+        "name": "Equipo médico Norte",
+        "call_sign": "MED-91",
+        "region": "Lima",
+        "lat": -11.9,
+        "lng": -77.06,
+        "status": "fuera_servicio",
+        "equipment": [
+          "camillas"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E20-S11",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Patrulla Este (PAT-91): disponible. Equipo: radio, escudos.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "patrulla",
+        "name": "Patrulla Este",
+        "call_sign": "PAT-91",
+        "region": "Lima",
+        "lat": -12.04,
+        "lng": -76.9,
+        "status": "disponible",
+        "equipment": [
+          "radio",
+          "escudos"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E20-S12",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Camión cisterna Lima (CIS-91): disponible. Equipo: agua.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "vehiculo",
+        "name": "Camión cisterna Lima",
+        "call_sign": "CIS-91",
+        "region": "Lima",
+        "lat": -12.05,
+        "lng": -77.03,
+        "status": "disponible",
+        "equipment": [
+          "agua"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E20-R01",
+      "descripcion": "Incidente por el incendio de la fábrica",
+      "fuente_origen": "E20-S01",
+      "criterio": {
+        "accion": "importar_fuente",
+        "origen": "E20-S01"
+      }
+    },
+    {
+      "clave": "E20-R02",
+      "descripcion": "Incidente por el cierre en Ancón",
+      "fuente_origen": "E20-S03",
+      "criterio": {
+        "accion": "importar_fuente",
+        "origen": "E20-S03"
+      }
+    },
+    {
+      "clave": "E20-R03",
+      "descripcion": "Patrulla asignada a Ate",
+      "fuente_origen": "E20-S11",
+      "criterio": {
+        "accion": "asignar_recurso",
+        "recurso": "E20-S11",
+        "incidente": "E20-S08"
+      }
+    },
+    {
+      "clave": "E20-R04",
+      "descripcion": "Reporte de los incidentes críticos y altos de Lima",
+      "fuente_origen": "SITREP",
+      "criterio": {
+        "accion": "generar_sitrep",
+        "alcance": "criticos"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E20-I01",
+      "descripcion": "Ubicación de la fábrica en llamas",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "importar_fuente",
+        "origen": "E20-S01"
+      }
+    },
+    {
+      "clave": "E20-I02",
+      "descripcion": "Ubicación del cierre en Ancón",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "importar_fuente",
+        "origen": "E20-S03"
+      }
+    },
+    {
+      "clave": "E20-I03",
+      "descripcion": "Reporte de los incidentes críticos y altos",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "generar_sitrep",
+        "alcance": "criticos"
+      }
+    }
+  ]
 }

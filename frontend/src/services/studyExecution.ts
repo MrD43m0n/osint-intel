@@ -72,6 +72,11 @@ export const MODULOS: Record<string, { nombre: string; ruta: string }> = {
   noticias: { nombre: "Noticias", ruta: "/noticias" },
 }
 
+/** Carga la aplicación de nuevo en una ruta, sin conservar datos en memoria. */
+export function recargarEn(ruta: string): void {
+  window.location.assign(ruta)
+}
+
 /** Mensaje del servidor si lo hay; si no, el de respaldo. */
 export function mensajeError(err: unknown, respaldo: string): string {
   if (err && typeof err === "object" && "detail" in err) {

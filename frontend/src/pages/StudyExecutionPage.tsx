@@ -85,7 +85,7 @@ export function StudyExecutionPage() {
     return (
       <Aviso>
         Los ejercicios se hacen en los módulos de la plataforma. Cuando tengas uno asignado, verás un panel
-        flotante abajo a la derecha, en cualquier pantalla, con la tarea y el cronómetro.
+        flotante abajo a la izquierda, en cualquier pantalla, con la tarea y el cronómetro.
       </Aviso>
     )
   }

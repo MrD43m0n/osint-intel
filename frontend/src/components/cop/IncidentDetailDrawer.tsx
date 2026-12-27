@@ -7,7 +7,7 @@ import { FileUpload } from "./FileUpload"
 import { INCIDENT_TYPE_ICONS, type Severity } from "../../types/cop"
 import { cn } from "../../utils/cn"
 
-const SEVERIDADES = [["bajo", "Baja"], ["medio", "Media"], ["alto", "Alta"], ["critico", "Crítica"]] as const
+const SEVERIDADES = [["bajo", "Bajo"], ["medio", "Medio"], ["alto", "Alto"], ["critico", "Crítico"]] as const
 
 export function IncidentDetailDrawer() {
   const selectedIncident = useCopStore((s) => s.selectedIncident)
@@ -116,7 +116,7 @@ export function IncidentDetailDrawer() {
           </div>
         )}
 
-        <label className="flex items-center justify-between gap-2 text-[10px] text-text-secondary">
+        <label className="flex items-center gap-2 text-[10px] text-text-secondary">
           Severidad
           <select
             value={selectedIncident.severity}

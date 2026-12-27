@@ -1,11 +1,362 @@
 {
   "codigo": "E19",
   "version": 1,
-  "titulo": "Pendiente de diseño (E19)",
-  "escenario": "",
+  "titulo": "Sismo y aviso de tsunami: costa de Tacna y Moquegua (datos ficticios)",
+  "escenario": "Un sismo frente a la costa sur activa la vigilancia de tsunami en Tacna y Moquegua. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
-  "tareas": [],
-  "semillas": [],
-  "registros_requeridos": [],
-  "informaciones_requeridas": []
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra como incidente el evento con alerta de tsunami. Regístralo una sola vez.",
+      "clave_respuesta": {
+        "origen": "E19-S01"
+      },
+      "modulo": "cnat",
+      "accion": "importar_fuente",
+      "guia": "Abre Sismos, vista Tsunamis, ubica el evento en el mapa, ábrelo y pulsa «Importar a COP»."
+    },
+    {
+      "orden": 2,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Confirma el incidente «Retiro del mar en Ilo», verificado por Capitanía.",
+      "clave_respuesta": {
+        "incidente": "E19-S05"
+      },
+      "modulo": "cop",
+      "accion": "confirmar",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y pulsa «Confirmar» en el detalle."
+    },
+    {
+      "orden": 3,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Crea una tarea de prioridad alta para evacuar a los «Bañistas en Boca del Río» y asígnala a la Patrulla de playas Tacna (PAT-81).",
+      "clave_respuesta": {
+        "incidente": "E19-S06",
+        "prioridad": "alta",
+        "responsable": "PAT-81"
+      },
+      "modulo": "tareas",
+      "accion": "crear_tarea",
+      "guia": "Abre Tareas, pulsa «Nueva Tarea» y completa el título, el incidente, el responsable y la prioridad."
+    },
+    {
+      "orden": 4,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Marca como completada la tarea «Activar las sirenas del puerto de Ilo», porque las sirenas ya suenan.",
+      "clave_respuesta": {
+        "tarea": "E19-S10"
+      },
+      "modulo": "tareas",
+      "accion": "completar_tarea",
+      "guia": "Abre Tareas, ubica la tarea y pulsa «Completar»."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Cuál es la magnitud del sismo cercano a Boca del Río?",
+      "clave_respuesta": {
+        "correcta": 4.6
+      },
+      "modulo": "sismos",
+      "accion": "consulta",
+      "guia": "Busca el dato en Sismos y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Qué prioridad tiene la tarea «Abrir la zona segura de Pampa Inalámbrica»?",
+      "clave_respuesta": {
+        "correcta": "Media",
+        "opciones": [
+          "Alta",
+          "Media",
+          "Baja"
+        ]
+      },
+      "modulo": "tareas",
+      "accion": "consulta",
+      "guia": "Busca el dato en Tareas y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E19-S01",
+      "fuente": "CNAT (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Magnitud 7.1. 95 km al suroeste de Ilo, Moquegua. Evaluación: ALERTA de tsunami para la costa sur.",
+      "modulo": "cnat",
+      "datos": {
+        "magnitud": 7.1,
+        "profundidad": 30,
+        "referencia": "95 km al suroeste de Ilo, Moquegua",
+        "evaluacion": "ALERTA de tsunami para la costa sur",
+        "lat": -18.15,
+        "lng": -72.0,
+        "hace_min": 35
+      }
+    },
+    {
+      "clave": "E19-S02",
+      "fuente": "CNAT (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Magnitud 5.4. 120 km al oeste de Arica. Evaluación: Evento informativo, sin riesgo de tsunami.",
+      "modulo": "cnat",
+      "datos": {
+        "magnitud": 5.4,
+        "profundidad": 50,
+        "referencia": "120 km al oeste de Arica",
+        "evaluacion": "Evento informativo, sin riesgo de tsunami",
+        "lat": -18.4,
+        "lng": -71.35,
+        "hace_min": 15
+      }
+    },
+    {
+      "clave": "E19-S03",
+      "fuente": "IGP (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Sismo de magnitud 7.1, profundidad 30 km. 95 km al suroeste de Ilo, Moquegua.",
+      "modulo": "sismos",
+      "datos": {
+        "magnitud": 7.1,
+        "profundidad": 30,
+        "referencia": "95 km al suroeste de Ilo, Moquegua",
+        "lat": -18.15,
+        "lng": -72.0,
+        "hace_min": 35,
+        "intensidad": "VI Ilo, V Tacna"
+      }
+    },
+    {
+      "clave": "E19-S04",
+      "fuente": "IGP (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Sismo de magnitud 4.6, profundidad 28 km. 40 km al oeste de Boca del Río, Tacna.",
+      "modulo": "sismos",
+      "datos": {
+        "magnitud": 4.6,
+        "profundidad": 28,
+        "referencia": "40 km al oeste de Boca del Río, Tacna",
+        "lat": -18.2,
+        "lng": -71.03,
+        "hace_min": 10,
+        "intensidad": "III Tacna"
+      }
+    },
+    {
+      "clave": "E19-S05",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Retiro del mar en Ilo. Capitanía confirma que el mar retrocedió 50 metros. Severidad critico; riesgo 94. Puerto de Ilo.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "sismo",
+        "title": "Retiro del mar en Ilo",
+        "description": "Capitanía confirma que el mar retrocedió 50 metros.",
+        "severity": "critico",
+        "risk_score": 94,
+        "confidence": 0.7,
+        "region": "Moquegua",
+        "province": "Ilo",
+        "district": "Ilo",
+        "location_text": "Puerto de Ilo",
+        "lat": -17.645,
+        "lng": -71.345,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E19-S06",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Bañistas en Boca del Río. Unas 200 personas en la playa. Severidad alto; riesgo 82. Boca del Río.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "rescate",
+        "title": "Bañistas en Boca del Río",
+        "description": "Unas 200 personas en la playa.",
+        "severity": "alto",
+        "risk_score": 82,
+        "confidence": 0.7,
+        "region": "Tacna",
+        "province": "Tacna",
+        "district": "Sama",
+        "location_text": "Boca del Río",
+        "lat": -18.15,
+        "lng": -70.66,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E19-S07",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Rocas en la vía costanera, Ite. Un carril libre. Severidad bajo; riesgo 29. Ite.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "bloqueo_vial",
+        "title": "Rocas en la vía costanera, Ite",
+        "description": "Un carril libre.",
+        "severity": "bajo",
+        "risk_score": 29,
+        "confidence": 0.7,
+        "region": "Tacna",
+        "province": "Jorge Basadre",
+        "district": "Ite",
+        "location_text": "Ite",
+        "lat": -17.86,
+        "lng": -70.96,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E19-S08",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Patrulla de playas Tacna (PAT-81): disponible. Equipo: megáfono, sirena.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "patrulla",
+        "name": "Patrulla de playas Tacna",
+        "call_sign": "PAT-81",
+        "region": "Tacna",
+        "lat": -18.12,
+        "lng": -70.65,
+        "status": "disponible",
+        "equipment": [
+          "megáfono",
+          "sirena"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E19-S09",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Equipo médico Ilo (MED-81): disponible. Equipo: camillas.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "equipo_medico",
+        "name": "Equipo médico Ilo",
+        "call_sign": "MED-81",
+        "region": "Moquegua",
+        "lat": -17.64,
+        "lng": -71.34,
+        "status": "disponible",
+        "equipment": [
+          "camillas"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E19-S10",
+      "fuente": "Agenda operativa (simulada)",
+      "tipo": "nota",
+      "contenido": "Tarea pendiente, prioridad alta: Activar las sirenas del puerto de Ilo. Capitanía informa que las sirenas ya suenan. Asignada a: MED-81.",
+      "modulo": "tareas",
+      "datos": {
+        "incidente": "E19-S05",
+        "title": "Activar las sirenas del puerto de Ilo",
+        "priority": "alta",
+        "description": "Capitanía informa que las sirenas ya suenan.",
+        "assigned_to": "MED-81"
+      }
+    },
+    {
+      "clave": "E19-S11",
+      "fuente": "Agenda operativa (simulada)",
+      "tipo": "nota",
+      "contenido": "Tarea pendiente, prioridad media: Abrir la zona segura de Pampa Inalámbrica. Zona alta de Ilo. Asignada a: MED-81.",
+      "modulo": "tareas",
+      "datos": {
+        "incidente": "E19-S05",
+        "title": "Abrir la zona segura de Pampa Inalámbrica",
+        "priority": "media",
+        "description": "Zona alta de Ilo.",
+        "assigned_to": "MED-81"
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E19-R01",
+      "descripcion": "Incidente por la alerta de tsunami",
+      "fuente_origen": "E19-S01",
+      "criterio": {
+        "accion": "importar_fuente",
+        "origen": "E19-S01"
+      }
+    },
+    {
+      "clave": "E19-R02",
+      "descripcion": "Retiro del mar en Ilo confirmado",
+      "fuente_origen": "E19-S05",
+      "criterio": {
+        "accion": "confirmar",
+        "incidente": "E19-S05"
+      }
+    },
+    {
+      "clave": "E19-R03",
+      "descripcion": "Tarea de evacuación en Boca del Río",
+      "fuente_origen": "E19-S06",
+      "criterio": {
+        "accion": "crear_tarea",
+        "incidente": "E19-S06",
+        "prioridad": "alta",
+        "responsable": "PAT-81"
+      }
+    },
+    {
+      "clave": "E19-R04",
+      "descripcion": "Activación de sirenas completada",
+      "fuente_origen": "E19-S10",
+      "criterio": {
+        "accion": "completar_tarea",
+        "tarea": "E19-S10"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E19-I01",
+      "descripcion": "Alerta de tsunami y epicentro",
+      "plazo_min": 5,
+      "evidencia": {
+        "accion": "importar_fuente",
+        "origen": "E19-S01"
+      }
+    },
+    {
+      "clave": "E19-I02",
+      "descripcion": "Verificación del retiro del mar",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "confirmar",
+        "incidente": "E19-S05"
+      }
+    },
+    {
+      "clave": "E19-I03",
+      "descripcion": "Responsable de la evacuación en Boca del Río",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "crear_tarea",
+        "incidente": "E19-S06",
+        "prioridad": "alta",
+        "responsable": "PAT-81"
+      }
+    }
+  ]
 }

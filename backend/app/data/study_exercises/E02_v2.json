@@ -1,71 +1,359 @@
 {
   "codigo": "E02",
   "version": 2,
-  "titulo": "Incendio forestal, puente cerrado y accidente en Cieneguilla (datos ficticios)",
-  "escenario": "Una columna de humo aparece en la ladera norte de los cerros de Cieneguilla, se cierra el puente sobre el río Lurín por daños estructurales y ocurre una colisión en la carretera de acceso al distrito. Los lugares son reales; los incidentes, las fuentes y los reportes son ficticios. El operador registra los cuatro incidentes y actualiza la severidad del puente; el oficial identifica el incendio crítico sin responsable.",
+  "titulo": "Crecida del río Lurín: Cieneguilla (datos ficticios)",
+  "escenario": "La crecida del río Lurín amenaza viviendas y accesos de Cieneguilla y Pachacámac. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
   "tareas": [
     {
       "orden": 1,
       "tipo": "registro",
       "perfil": "operador",
-      "instruccion": "Registra un incidente de tipo incendio_forestal en la región Lima, con severidad media, por la columna de humo de la ladera norte de Cieneguilla.",
-      "clave_respuesta": {"tipo_incidente": "incendio_forestal", "region": "Lima", "severidad": "medio"}
+      "instruccion": "Registra un incidente nuevo por el desborde del río Lurín en Cieneguilla. Tipo: inundacion. Severidad: Alto. Región: Lima. Usa las coordenadas que indica la fuente.",
+      "clave_respuesta": {
+        "tipo_incidente": "inundacion",
+        "severidad": "alto",
+        "region": "Lima",
+        "_ubicacion": {
+          "lat": -12.085,
+          "lng": -76.785,
+          "km": 5
+        }
+      },
+      "modulo": "cop",
+      "accion": "crear_incidente",
+      "guia": "Lee la información en Noticias. Luego abre el Puesto de Comando (COP) y pulsa «Nuevo incidente»."
     },
     {
       "orden": 2,
-      "tipo": "registro",
+      "tipo": "actualizacion",
       "perfil": "operador",
-      "instruccion": "Registra un incidente de tipo puente_cerrado en la región Lima, con severidad alta, por el cierre del puente sobre el río Lurín en Cieneguilla.",
-      "clave_respuesta": {"tipo_incidente": "puente_cerrado", "region": "Lima", "severidad": "alto"}
+      "instruccion": "Cambia a «Alto» la severidad del incidente «Socavación en puente de Manchay», porque el agua erosiona la base.",
+      "clave_respuesta": {
+        "incidente": "E02-S03",
+        "severidad": "alto"
+      },
+      "modulo": "cop",
+      "accion": "cambiar_severidad",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y cambia su severidad en el detalle."
     },
     {
       "orden": 3,
       "tipo": "registro",
       "perfil": "operador",
-      "instruccion": "Registra un incidente de tipo evacuacion en la región Lima, con severidad media, por la evacuación preventiva del sector bajo de Cieneguilla.",
-      "clave_respuesta": {"tipo_incidente": "evacuacion", "region": "Lima", "severidad": "medio"}
+      "instruccion": "Crea una tarea de prioridad alta para evacuar a los agricultores de la «Crecida en Pachacámac» y asígnala a la Brigada fluvial Lurín (FLU-01).",
+      "clave_respuesta": {
+        "incidente": "E02-S05",
+        "prioridad": "alta",
+        "responsable": "FLU-01"
+      },
+      "modulo": "tareas",
+      "accion": "crear_tarea",
+      "guia": "Abre Tareas, pulsa «Nueva Tarea» y completa el título, el incidente, el responsable y la prioridad."
     },
     {
       "orden": 4,
-      "tipo": "registro",
+      "tipo": "actualizacion",
       "perfil": "operador",
-      "instruccion": "Registra un incidente de tipo accidente_vehicular en la región Lima, con severidad alta, por la colisión en la carretera de acceso a Cieneguilla.",
-      "clave_respuesta": {"tipo_incidente": "accidente_vehicular", "region": "Lima", "severidad": "alto"}
+      "instruccion": "Marca como completada la tarea «Medir el nivel del río en Pachacámac», porque la medición ya fue entregada.",
+      "clave_respuesta": {
+        "tarea": "E02-S08"
+      },
+      "modulo": "tareas",
+      "accion": "completar_tarea",
+      "guia": "Abre Tareas, ubica la tarea y pulsa «Completar»."
     },
     {
       "orden": 5,
-      "tipo": "actualizacion",
+      "tipo": "consulta",
       "perfil": "operador",
-      "instruccion": "Actualiza la severidad del incidente del puente a crítica, porque es la única ruta de acceso al sector.",
-      "clave_respuesta": {"severidad": "critico"}
+      "instruccion": "¿A qué unidad está asignada la tarea «Señalizar el puente de Manchay»?",
+      "clave_respuesta": {
+        "correcta": "VEH-04",
+        "opciones": [
+          "FLU-01",
+          "VEH-04",
+          "Sin asignar"
+        ]
+      },
+      "modulo": "tareas",
+      "accion": "consulta",
+      "guia": "Busca el dato en Tareas y responde en este panel."
     },
     {
       "orden": 6,
       "tipo": "consulta",
-      "perfil": "oficial",
-      "instruccion": "Consulta el tablero e identifica el incendio crítico que todavía no tiene responsable asignado.",
-      "clave_respuesta": {"claves": ["E02-S05"]}
+      "perfil": "operador",
+      "instruccion": "De los incidentes ya reportados al empezar el ejercicio, ¿cuál tiene el puntaje de riesgo más alto?",
+      "clave_respuesta": {
+        "correcta": "Socavación en puente de Manchay",
+        "opciones": [
+          "Socavación en puente de Manchay",
+          "Lodo en quebrada Tinajas",
+          "Crecida en Pachacámac"
+        ]
+      },
+      "modulo": "cop",
+      "accion": "consulta",
+      "guia": "Busca el dato en Puesto de Comando (COP) y responde en este panel."
     }
   ],
   "semillas": [
-    {"clave": "E02-S01", "fuente": "Vigilancia simulada", "tipo": "reporte", "contenido": "Columna de humo en la ladera norte de los cerros de Cieneguilla, con viento hacia el poblado."},
-    {"clave": "E02-S02", "fuente": "Nota de prensa simulada", "tipo": "nota", "contenido": "Nota sobre la temporada seca, sin datos operativos."},
-    {"clave": "E02-S03", "fuente": "Municipalidad simulada", "tipo": "reporte", "contenido": "Aviso de evacuación preventiva de 40 familias del sector bajo de Cieneguilla."},
-    {"clave": "E02-S04", "fuente": "Aviso de tránsito simulado", "tipo": "dato_abierto", "contenido": "Puente sobre el río Lurín en Cieneguilla cerrado al tránsito por daños estructurales."},
-    {"clave": "E02-S05", "fuente": "Reporte simulado de bomberos", "tipo": "reporte", "contenido": "Incendio en el sector bajo de los cerros de Cieneguilla, sin responsable asignado y con avance rápido."},
-    {"clave": "E02-S06", "fuente": "Patrulla simulada 02", "tipo": "reporte", "contenido": "Colisión entre dos vehículos en la carretera de acceso a Cieneguilla; un herido leve."}
+    {
+      "clave": "E02-S01",
+      "fuente": "Radio Lurín (simulada)",
+      "tipo": "nota",
+      "contenido": "El río Lurín se desborda en Cieneguilla. El agua alcanza 12 viviendas en la ribera. Coordenadas: -12.0850, -76.7850. Región Lima.",
+      "modulo": "noticias",
+      "datos": {
+        "titulo": "El río Lurín se desborda en Cieneguilla",
+        "descripcion": "El agua alcanza 12 viviendas en la ribera. Coordenadas: -12.0850, -76.7850. Región Lima.",
+        "etiquetas": [
+          "inundación"
+        ],
+        "hace_min": 20,
+        "valor": 50
+      }
+    },
+    {
+      "clave": "E02-S02",
+      "fuente": "Diario del Sur (simulado)",
+      "tipo": "nota",
+      "contenido": "Restaurantes de Cieneguilla preparan la temporada. Esperan más visitas el fin de semana.",
+      "modulo": "noticias",
+      "datos": {
+        "titulo": "Restaurantes de Cieneguilla preparan la temporada",
+        "descripcion": "Esperan más visitas el fin de semana.",
+        "etiquetas": [
+          "turismo"
+        ],
+        "hace_min": 20,
+        "valor": 10
+      }
+    },
+    {
+      "clave": "E02-S03",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Socavación en puente de Manchay. El agua erosiona la base; pasan vehículos livianos. Severidad medio; riesgo 68. Puente de Manchay.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "inundacion",
+        "title": "Socavación en puente de Manchay",
+        "description": "El agua erosiona la base; pasan vehículos livianos.",
+        "severity": "medio",
+        "risk_score": 68,
+        "confidence": 0.7,
+        "region": "Lima",
+        "province": "Lima",
+        "district": "Pachacámac",
+        "location_text": "Puente de Manchay",
+        "lat": -12.179,
+        "lng": -76.87,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E02-S04",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Lodo en quebrada Tinajas. Flujo menor, sin viviendas afectadas. Severidad bajo; riesgo 25. Quebrada Tinajas.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "huaico",
+        "title": "Lodo en quebrada Tinajas",
+        "description": "Flujo menor, sin viviendas afectadas.",
+        "severity": "bajo",
+        "risk_score": 25,
+        "confidence": 0.7,
+        "region": "Lima",
+        "province": "Lima",
+        "district": "Cieneguilla",
+        "location_text": "Quebrada Tinajas",
+        "lat": -12.04,
+        "lng": -76.73,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E02-S05",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Crecida en Pachacámac. Nivel del río en aumento; hay cultivos en riesgo. Severidad medio; riesgo 51. Ribera de Pachacámac.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "inundacion",
+        "title": "Crecida en Pachacámac",
+        "description": "Nivel del río en aumento; hay cultivos en riesgo.",
+        "severity": "medio",
+        "risk_score": 51,
+        "confidence": 0.7,
+        "region": "Lima",
+        "province": "Lima",
+        "district": "Pachacámac",
+        "location_text": "Ribera de Pachacámac",
+        "lat": -12.229,
+        "lng": -76.856,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E02-S06",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Brigada fluvial Lurín (FLU-01): disponible. Equipo: botes, sogas.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "brigada",
+        "name": "Brigada fluvial Lurín",
+        "call_sign": "FLU-01",
+        "region": "Lima",
+        "lat": -12.27,
+        "lng": -76.88,
+        "status": "disponible",
+        "equipment": [
+          "botes",
+          "sogas"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E02-S07",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Camioneta de Cieneguilla (VEH-04): disponible. Equipo: megáfono.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "vehiculo",
+        "name": "Camioneta de Cieneguilla",
+        "call_sign": "VEH-04",
+        "region": "Lima",
+        "lat": -12.09,
+        "lng": -76.79,
+        "status": "disponible",
+        "equipment": [
+          "megáfono"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E02-S08",
+      "fuente": "Agenda operativa (simulada)",
+      "tipo": "nota",
+      "contenido": "Tarea pendiente, prioridad alta: Medir el nivel del río en Pachacámac. La medición ya fue entregada por radio: 2,4 metros. Asignada a: FLU-01.",
+      "modulo": "tareas",
+      "datos": {
+        "incidente": "E02-S05",
+        "title": "Medir el nivel del río en Pachacámac",
+        "priority": "alta",
+        "description": "La medición ya fue entregada por radio: 2,4 metros.",
+        "assigned_to": "FLU-01"
+      }
+    },
+    {
+      "clave": "E02-S09",
+      "fuente": "Agenda operativa (simulada)",
+      "tipo": "nota",
+      "contenido": "Tarea pendiente, prioridad media: Señalizar el puente de Manchay. Colocar conos en ambos accesos. Asignada a: VEH-04.",
+      "modulo": "tareas",
+      "datos": {
+        "incidente": "E02-S03",
+        "title": "Señalizar el puente de Manchay",
+        "priority": "media",
+        "description": "Colocar conos en ambos accesos.",
+        "assigned_to": "VEH-04"
+      }
+    }
   ],
   "registros_requeridos": [
-    {"clave": "E02-R01", "descripcion": "Incidente de incendio forestal en la ladera norte de Cieneguilla", "fuente_origen": "E02-S01", "criterio": {"tipo_incidente": "incendio_forestal", "region": "Lima", "severidad": "medio"}},
-    {"clave": "E02-R02", "descripcion": "Incidente de puente cerrado sobre el río Lurín, con severidad crítica al final", "fuente_origen": "E02-S04", "criterio": {"tipo_incidente": "puente_cerrado", "region": "Lima", "severidad": "critico"}},
-    {"clave": "E02-R03", "descripcion": "Incidente de evacuación del sector bajo de Cieneguilla", "fuente_origen": "E02-S03", "criterio": {"tipo_incidente": "evacuacion", "region": "Lima", "severidad": "medio"}},
-    {"clave": "E02-R04", "descripcion": "Incidente de accidente vehicular en la carretera de acceso a Cieneguilla", "fuente_origen": "E02-S06", "criterio": {"tipo_incidente": "accidente_vehicular", "region": "Lima", "severidad": "alto"}}
+    {
+      "clave": "E02-R01",
+      "descripcion": "Incidente por el desborde en Cieneguilla",
+      "fuente_origen": "Puesto de Comando (COP)",
+      "criterio": {
+        "accion": "crear_incidente",
+        "tipo_incidente": "inundacion",
+        "severidad": "alto",
+        "region": "Lima",
+        "_ubicacion": {
+          "lat": -12.085,
+          "lng": -76.785,
+          "km": 5
+        }
+      }
+    },
+    {
+      "clave": "E02-R02",
+      "descripcion": "Severidad del puente de Manchay actualizada",
+      "fuente_origen": "E02-S03",
+      "criterio": {
+        "accion": "cambiar_severidad",
+        "incidente": "E02-S03",
+        "severidad": "alto"
+      }
+    },
+    {
+      "clave": "E02-R03",
+      "descripcion": "Tarea de evacuación en Pachacámac",
+      "fuente_origen": "E02-S05",
+      "criterio": {
+        "accion": "crear_tarea",
+        "incidente": "E02-S05",
+        "prioridad": "alta",
+        "responsable": "FLU-01"
+      }
+    },
+    {
+      "clave": "E02-R04",
+      "descripcion": "Medición del río completada",
+      "fuente_origen": "E02-S08",
+      "criterio": {
+        "accion": "completar_tarea",
+        "tarea": "E02-S08"
+      }
+    }
   ],
   "informaciones_requeridas": [
-    {"clave": "E02-I01", "descripcion": "Ubicación del frente de fuego en la ladera norte de Cieneguilla", "plazo_min": 10},
-    {"clave": "E02-I02", "descripcion": "Ruta de evacuación alterna para el sector bajo", "plazo_min": 12},
-    {"clave": "E02-I03", "descripcion": "Disponibilidad de brigada aérea o helicóptero", "plazo_min": 20},
-    {"clave": "E02-I04", "descripcion": "Número de familias evacuadas confirmado", "plazo_min": 15}
+    {
+      "clave": "E02-I01",
+      "descripcion": "Viviendas afectadas en Cieneguilla",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "crear_incidente",
+        "tipo_incidente": "inundacion",
+        "severidad": "alto",
+        "region": "Lima",
+        "_ubicacion": {
+          "lat": -12.085,
+          "lng": -76.785,
+          "km": 5
+        }
+      }
+    },
+    {
+      "clave": "E02-I02",
+      "descripcion": "Estado del puente de Manchay",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "cambiar_severidad",
+        "incidente": "E02-S03",
+        "severidad": "alto"
+      }
+    },
+    {
+      "clave": "E02-I03",
+      "descripcion": "Responsable de la evacuación en Pachacámac",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "crear_tarea",
+        "incidente": "E02-S05",
+        "prioridad": "alta",
+        "responsable": "FLU-01"
+      }
+    }
   ]
 }

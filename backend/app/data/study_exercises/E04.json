@@ -1,11 +1,267 @@
 {
   "codigo": "E04",
   "version": 1,
-  "titulo": "Pendiente de diseño (E04)",
-  "escenario": "",
+  "titulo": "Sismo con daños: Ica y Pisco (datos ficticios)",
+  "escenario": "Un sismo fuerte sacude Ica y deja daños en Pisco y Chincha. Se registran réplicas. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
-  "tareas": [],
-  "semillas": [],
-  "registros_requeridos": [],
-  "informaciones_requeridas": []
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra como incidente el sismo de mayor magnitud. Regístralo una sola vez.",
+      "clave_respuesta": {
+        "origen": "E04-S01"
+      },
+      "modulo": "sismos",
+      "accion": "importar_fuente",
+      "guia": "Abre Sismos, ubica el evento en el mapa, ábrelo y pulsa «Importar a COP»."
+    },
+    {
+      "orden": 2,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Cambia a «Crítico» la severidad del incidente «Grietas en hospital de Pisco», porque la estructura principal fue afectada.",
+      "clave_respuesta": {
+        "incidente": "E04-S04",
+        "severidad": "critico"
+      },
+      "modulo": "cop",
+      "accion": "cambiar_severidad",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y cambia su severidad en el detalle."
+    },
+    {
+      "orden": 3,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Confirma el incidente «Muros caídos en Chincha Alta», informado por la municipalidad.",
+      "clave_respuesta": {
+        "incidente": "E04-S05"
+      },
+      "modulo": "cop",
+      "accion": "confirmar",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y pulsa «Confirmar» en el detalle."
+    },
+    {
+      "orden": 4,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Elabora el reporte de situación de todos los incidentes activos.",
+      "clave_respuesta": {
+        "alcance": "general"
+      },
+      "modulo": "sitrep",
+      "accion": "generar_sitrep",
+      "guia": "Abre SITREP, elige el alcance «General» y pulsa el botón de generar."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿A qué profundidad, en kilómetros, ocurrió el sismo cercano a Nasca?",
+      "clave_respuesta": {
+        "correcta": 60
+      },
+      "modulo": "sismos",
+      "accion": "consulta",
+      "guia": "Busca el dato en Sismos y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Cuántas viviendas con muros caídos reporta el incidente de Chincha Alta?",
+      "clave_respuesta": {
+        "correcta": 4
+      },
+      "modulo": "cop",
+      "accion": "consulta",
+      "guia": "Busca el dato en Puesto de Comando (COP) y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E04-S01",
+      "fuente": "IGP (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Sismo de magnitud 6.1, profundidad 38 km. 42 km al oeste de Pisco, Ica.",
+      "modulo": "sismos",
+      "datos": {
+        "magnitud": 6.1,
+        "profundidad": 38,
+        "referencia": "42 km al oeste de Pisco, Ica",
+        "lat": -13.82,
+        "lng": -76.58,
+        "hace_min": 50,
+        "intensidad": "VI Pisco, V Ica"
+      }
+    },
+    {
+      "clave": "E04-S02",
+      "fuente": "IGP (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Sismo de magnitud 4.3, profundidad 45 km. 30 km al suroeste de Chincha Alta, Ica.",
+      "modulo": "sismos",
+      "datos": {
+        "magnitud": 4.3,
+        "profundidad": 45,
+        "referencia": "30 km al suroeste de Chincha Alta, Ica",
+        "lat": -13.6,
+        "lng": -76.37,
+        "hace_min": 25,
+        "intensidad": "III Chincha"
+      }
+    },
+    {
+      "clave": "E04-S03",
+      "fuente": "IGP (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Sismo de magnitud 4.0, profundidad 60 km. 18 km al sur de Nasca, Ica.",
+      "modulo": "sismos",
+      "datos": {
+        "magnitud": 4.0,
+        "profundidad": 60,
+        "referencia": "18 km al sur de Nasca, Ica",
+        "lat": -14.99,
+        "lng": -74.95,
+        "hace_min": 15,
+        "intensidad": "II Nasca"
+      }
+    },
+    {
+      "clave": "E04-S04",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Grietas en hospital de Pisco. Dos ambientes evacuados; la estructura principal fue afectada. Severidad medio; riesgo 79. Hospital de Pisco.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "sismo",
+        "title": "Grietas en hospital de Pisco",
+        "description": "Dos ambientes evacuados; la estructura principal fue afectada.",
+        "severity": "medio",
+        "risk_score": 79,
+        "confidence": 0.7,
+        "region": "Ica",
+        "province": "Pisco",
+        "district": "Pisco",
+        "location_text": "Hospital de Pisco",
+        "lat": -13.7103,
+        "lng": -76.2054,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E04-S05",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Muros caídos en Chincha Alta. Cuatro viviendas con muros caídos, según la municipalidad. Severidad alto; riesgo 63. Chincha Alta.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "sismo",
+        "title": "Muros caídos en Chincha Alta",
+        "description": "Cuatro viviendas con muros caídos, según la municipalidad.",
+        "severity": "alto",
+        "risk_score": 63,
+        "confidence": 0.7,
+        "region": "Ica",
+        "province": "Chincha",
+        "district": "Chincha Alta",
+        "location_text": "Chincha Alta",
+        "lat": -13.418,
+        "lng": -76.132,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E04-S06",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Piedras en la vía a Palpa. Un carril libre. Severidad bajo; riesgo 28. Palpa.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "bloqueo_vial",
+        "title": "Piedras en la vía a Palpa",
+        "description": "Un carril libre.",
+        "severity": "bajo",
+        "risk_score": 28,
+        "confidence": 0.7,
+        "region": "Ica",
+        "province": "Palpa",
+        "district": "Palpa",
+        "location_text": "Palpa",
+        "lat": -14.533,
+        "lng": -75.185,
+        "hace_min": 45
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E04-R01",
+      "descripcion": "Incidente por el sismo principal",
+      "fuente_origen": "E04-S01",
+      "criterio": {
+        "accion": "importar_fuente",
+        "origen": "E04-S01"
+      }
+    },
+    {
+      "clave": "E04-R02",
+      "descripcion": "Severidad del hospital de Pisco actualizada",
+      "fuente_origen": "E04-S04",
+      "criterio": {
+        "accion": "cambiar_severidad",
+        "incidente": "E04-S04",
+        "severidad": "critico"
+      }
+    },
+    {
+      "clave": "E04-R03",
+      "descripcion": "Daños de Chincha Alta confirmados",
+      "fuente_origen": "E04-S05",
+      "criterio": {
+        "accion": "confirmar",
+        "incidente": "E04-S05"
+      }
+    },
+    {
+      "clave": "E04-R04",
+      "descripcion": "Reporte de situación del sismo",
+      "fuente_origen": "SITREP",
+      "criterio": {
+        "accion": "generar_sitrep",
+        "alcance": "general"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E04-I01",
+      "descripcion": "Magnitud y epicentro del sismo principal",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "importar_fuente",
+        "origen": "E04-S01"
+      }
+    },
+    {
+      "clave": "E04-I02",
+      "descripcion": "Estado del hospital de Pisco",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "cambiar_severidad",
+        "incidente": "E04-S04",
+        "severidad": "critico"
+      }
+    },
+    {
+      "clave": "E04-I03",
+      "descripcion": "Reporte de situación del sismo",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "generar_sitrep",
+        "alcance": "general"
+      }
+    }
+  ]
 }

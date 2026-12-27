@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react"
 import { useResourceStore } from "../store/useResourceStore"
 import { useCopStore } from "../store/useCopStore"
+import { useLoad } from "../hooks/useLoad"
+import { c2Service } from "../services/c2.service"
 import { STATUS_BADGE } from "../types/status"
 import { Loader2, Plus, X, MapPin, AlertTriangle, CheckSquare } from "lucide-react"
 
@@ -9,7 +11,10 @@ export function ResourcesPage() {
     resources, isLoading, error, fetchResources, setFilter, filters,
     createResource, assignResource,
   } = useResourceStore()
-  const { incidents, fetchIncidents } = useCopStore()
+  // Lista propia: la del COP está vacía si no se abrió antes y arrastra los filtros que tenga puestos.
+  const copIncidents = useCopStore((s) => s.incidents)
+  const { data: incidentList } = useLoad(() => c2Service.listIncidents(), [])
+  const incidents = incidentList?.incidents ?? copIncidents
 
   const [showCreate, setShowCreate] = useState(false)
   const [showAssign, setShowAssign] = useState<string | null>(null)
@@ -23,11 +28,6 @@ export function ResourcesPage() {
   useEffect(() => {
     fetchResources()
   }, [filters, fetchResources])
-
-  // La lista para asignar sale del COP; sin esto queda vacía si el usuario no lo abrió antes.
-  useEffect(() => {
-    fetchIncidents()
-  }, [fetchIncidents])
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()

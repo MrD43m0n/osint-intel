@@ -7,7 +7,9 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models.study_catalog import StudyTemplate
 from app.schemas.study_catalog import ExerciseSpec
+from app.schemas.study_sessions import ParticipantIn, SessionIn
 from app.services.study_catalog import CatalogError, freeze_template, load_directory, load_spec, new_version
+from app.services.study_sessions import create_participant, create_session
 
 pytestmark = pytest.mark.integration
 
@@ -129,3 +131,27 @@ def test_no_se_repite_codigo_y_version(catalogo):
     with pytest.raises(IntegrityError):
         with catalogo.begin_nested():
             catalogo.add(StudyTemplate(codigo="E01", version=1, estado="borrador"))
+
+
+def _editado(codigo_archivo: str) -> ExerciseSpec:
+    doc = json.loads((CATALOG / codigo_archivo).read_text(encoding="utf-8"))
+    doc["escenario"] = "Escenario corregido en la revisión."
+    return ExerciseSpec.model_validate(doc)
+
+
+def test_un_borrador_completo_se_actualiza_desde_el_archivo(catalogo):
+    """Las claves (E05-S01, E05-I01…) se repiten entre lo anterior y lo nuevo: no deben chocar."""
+    assert load_spec(catalogo, _editado("E05.json")) == "actualizada"
+    catalogo.commit()
+    t = _plantilla(catalogo, "E05")
+    assert t.escenario == "Escenario corregido en la revisión."
+    assert (len(t.tareas), len(t.registros), len(t.informaciones)) == (6, 4, 3)
+
+
+def test_un_borrador_con_sesiones_no_se_actualiza(catalogo):
+    t = _plantilla(catalogo, "E05")
+    create_participant(catalogo, ParticipantIn(codigo="P01", perfil="operador"))
+    create_session(catalogo, SessionIn(template_id=t.id, fase="pretest", participante_codigo="P01",
+                                       modo_captura="manual", demo=True), "observador")
+    with pytest.raises(CatalogError, match="tiene sesiones"):
+        load_spec(catalogo, _editado("E05.json"))

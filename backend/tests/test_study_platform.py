@@ -271,7 +271,11 @@ def test_las_fuentes_muestran_el_escenario_solo_durante_la_sesion(entorno, monke
     assert [a["id"] for a in op.api.get("/sutran/alertas").json()["interrumpido"]] == ["real"]
     op.ok(op.api.post(f"/study/sessions/{op.sid}/start"))
     assert [a["id"] for a in op.api.get("/sutran/alertas").json()["interrumpido"]] == ["E01-S01", "E01-S03"]
-    assert len(op.api.get("/noticias/").json()["noticias"]) == 2
+    assert op.api.get("/sutran/alertas").json()["numeros"] == {
+        "num_alertas_normal": 0, "num_alertas_restringido": 1, "num_alertas_interrumpido": 2}
+    noticias = op.api.get("/noticias/").json()["noticias"]
+    assert len(noticias) == 2
+    assert any("-11.9760, -76.7700" in n["titulo"] for n in noticias)   # la página solo muestra el título
     assert len(op.api.get("/noticias/?busqueda=feria").json()["noticias"]) == 1
     assert TestClient(app).get("/sutran/alertas").status_code == 401   # sin sesión de usuario no se expone
     admin.post(f"/study/sessions/{op.sid}/void", json={"motivo": "fin de la prueba"})
@@ -294,3 +298,12 @@ def test_si_falla_la_captura_la_accion_sigue_y_la_sesion_queda_marcada(entorno, 
 def test_con_el_modulo_apagado_no_se_instala_nada():
     assert crear_app(enabled=False).user_middleware == []
     assert len(crear_app(enabled=True).user_middleware) == 1
+
+
+def test_los_kpis_del_cop_reflejan_el_escenario_desde_el_inicio(entorno):
+    admin, op = _abrir(entorno, iniciar=False)
+    assert op.api.get("/c2/kpis").json()["active_incidents"] == 0   # queda en caché 30 s
+    op.ok(op.api.post(f"/study/sessions/{op.sid}/start"))
+    assert op.api.get("/c2/kpis").json()["active_incidents"] == 3
+    admin.post(f"/study/sessions/{op.sid}/void", json={"motivo": "fin de la prueba"})
+    assert op.api.get("/c2/kpis").json()["active_incidents"] == 0

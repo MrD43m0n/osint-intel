@@ -20,6 +20,18 @@ export interface StudyTemplateSummary {
   integrada?: boolean
 }
 
+/** Detalle para el observador. Las claves de respuesta solo llegan con rol admin. */
+export interface StudyTemplateDetail extends StudyTemplateSummary {
+  escenario: string
+  tareas: {
+    orden: number; tipo: string; instruccion: string; modulo: string | null; guia: string | null
+    clave_respuesta?: Record<string, unknown>
+  }[]
+  semillas: { clave: string; fuente: string; tipo: string; contenido: string }[]
+  registros_requeridos: { clave: string; descripcion: string }[]
+  informaciones_requeridas: { clave: string; descripcion: string; plazo_min: number }[]
+}
+
 export interface StudyParticipant {
   codigo: string
   perfil: "operador" | "oficial"
@@ -167,6 +179,11 @@ export const studyService = {
   status: () => api.get<StudyStatus>("/study/status"),
 
   templates: () => api.get<StudyTemplateSummary[]>("/study/templates"),
+
+  template: (id: number) => api.get<StudyTemplateDetail>(`/study/templates/${id}`),
+
+  /** Congelar es definitivo: el ejercicio ya no se puede editar. */
+  freezeTemplate: (id: number) => api.post<unknown>(`/study/templates/${id}/freeze`),
 
   participants: () => api.get<StudyParticipant[]>("/study/participants"),
 

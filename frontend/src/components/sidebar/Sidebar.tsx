@@ -51,7 +51,7 @@ export function Sidebar() {
   ]
 
   const adminItems = studyEnabled
-    ? [...adminNavItems, { icon: CheckSquare, label: "Captura de fichas", id: "estudio-captura" }]
+    ? [...adminNavItems, { icon: CheckSquare, label: "Ejercicios del estudio", id: "estudio-ejercicios" }, { icon: CheckSquare, label: "Captura de fichas", id: "estudio-captura" }]
     : adminNavItems
 
   const handleNav = (id: string) => navigate(`/${id}`)

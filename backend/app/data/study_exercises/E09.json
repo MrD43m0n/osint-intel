@@ -1,11 +1,294 @@
 {
   "codigo": "E09",
   "version": 1,
-  "titulo": "Pendiente de diseño (E09)",
-  "escenario": "",
+  "titulo": "Deslizamiento en la vía férrea: Machu Picchu (datos ficticios)",
+  "escenario": "Un deslizamiento corta la vía férrea a Machu Picchu y deja turistas varados. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
-  "tareas": [],
-  "semillas": [],
-  "registros_requeridos": [],
-  "informaciones_requeridas": []
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente nuevo por el deslizamiento en la vía férrea en Piscacucho. Tipo: deslizamiento. Severidad: Alto. Región: Cusco. Usa las coordenadas que indica la fuente.",
+      "clave_respuesta": {
+        "tipo_incidente": "deslizamiento",
+        "severidad": "alto",
+        "region": "Cusco",
+        "_ubicacion": {
+          "lat": -13.22,
+          "lng": -72.42,
+          "km": 5
+        }
+      },
+      "modulo": "cop",
+      "accion": "crear_incidente",
+      "guia": "Lee la información en Noticias. Luego abre el Puesto de Comando (COP) y pulsa «Nuevo incidente»."
+    },
+    {
+      "orden": 2,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Confirma el incidente «Crecida del Vilcanota en Santa Teresa», verificado por la estación de control.",
+      "clave_respuesta": {
+        "incidente": "E09-S04"
+      },
+      "modulo": "cop",
+      "accion": "confirmar",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y pulsa «Confirmar» en el detalle."
+    },
+    {
+      "orden": 3,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Cambia a «Alto» la severidad del incidente «Turistas varados en Aguas Calientes», porque hay personas sin medicación.",
+      "clave_respuesta": {
+        "incidente": "E09-S05",
+        "severidad": "alto"
+      },
+      "modulo": "cop",
+      "accion": "cambiar_severidad",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y cambia su severidad en el detalle."
+    },
+    {
+      "orden": 4,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Elabora el reporte de situación de todos los incidentes activos.",
+      "clave_respuesta": {
+        "alcance": "general"
+      },
+      "modulo": "sitrep",
+      "accion": "generar_sitrep",
+      "guia": "Abre SITREP, elige el alcance «General» y pulsa el botón de generar."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Cuántos turistas esperan en Machu Picchu Pueblo, según las noticias?",
+      "clave_respuesta": {
+        "correcta": 640
+      },
+      "modulo": "noticias",
+      "accion": "consulta",
+      "guia": "Busca el dato en Noticias y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Qué incidente de los que estaban al empezar tiene el puntaje de riesgo más bajo?",
+      "clave_respuesta": {
+        "correcta": "Congestión en Ollantaytambo",
+        "opciones": [
+          "Crecida del Vilcanota en Santa Teresa",
+          "Turistas varados en Aguas Calientes",
+          "Congestión en Ollantaytambo"
+        ]
+      },
+      "modulo": "cop",
+      "accion": "consulta",
+      "guia": "Busca el dato en Puesto de Comando (COP) y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E09-S01",
+      "fuente": "Radio Quillabamba (simulada)",
+      "tipo": "nota",
+      "contenido": "Deslizamiento corta la vía férrea a Machu Picchu. Ocurrió en Piscacucho, km 82. Coordenadas: -13.2200, -72.4200. Región Cusco.",
+      "modulo": "noticias",
+      "datos": {
+        "titulo": "Deslizamiento corta la vía férrea a Machu Picchu",
+        "descripcion": "Ocurrió en Piscacucho, km 82. Coordenadas: -13.2200, -72.4200. Región Cusco.",
+        "etiquetas": [
+          "deslizamiento",
+          "tren"
+        ],
+        "hace_min": 20,
+        "valor": 50
+      }
+    },
+    {
+      "clave": "E09-S02",
+      "fuente": "Diario Imperial (simulado)",
+      "tipo": "nota",
+      "contenido": "Unos 640 turistas esperan en Machu Picchu Pueblo. La empresa del tren aún no da hora de salida.",
+      "modulo": "noticias",
+      "datos": {
+        "titulo": "Unos 640 turistas esperan en Machu Picchu Pueblo",
+        "descripcion": "La empresa del tren aún no da hora de salida.",
+        "etiquetas": [
+          "turismo"
+        ],
+        "hace_min": 20,
+        "valor": 60
+      }
+    },
+    {
+      "clave": "E09-S03",
+      "fuente": "Diario Imperial (simulado)",
+      "tipo": "nota",
+      "contenido": "Abren muestra de tejidos en Urubamba. La entrada es libre.",
+      "modulo": "noticias",
+      "datos": {
+        "titulo": "Abren muestra de tejidos en Urubamba",
+        "descripcion": "La entrada es libre.",
+        "etiquetas": [
+          "cultura"
+        ],
+        "hace_min": 20,
+        "valor": 10
+      }
+    },
+    {
+      "clave": "E09-S04",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Crecida del Vilcanota en Santa Teresa. La estación de control confirma el aumento del río. Severidad alto; riesgo 71. Santa Teresa.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "inundacion",
+        "title": "Crecida del Vilcanota en Santa Teresa",
+        "description": "La estación de control confirma el aumento del río.",
+        "severity": "alto",
+        "risk_score": 71,
+        "confidence": 0.7,
+        "region": "Cusco",
+        "province": "La Convención",
+        "district": "Santa Teresa",
+        "location_text": "Santa Teresa",
+        "lat": -13.131,
+        "lng": -72.594,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E09-S05",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Turistas varados en Aguas Calientes. Hay adultos mayores sin su medicación. Severidad medio; riesgo 58. Machu Picchu Pueblo.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "rescate",
+        "title": "Turistas varados en Aguas Calientes",
+        "description": "Hay adultos mayores sin su medicación.",
+        "severity": "medio",
+        "risk_score": 58,
+        "confidence": 0.7,
+        "region": "Cusco",
+        "province": "Urubamba",
+        "district": "Machupicchu",
+        "location_text": "Machu Picchu Pueblo",
+        "lat": -13.1547,
+        "lng": -72.5,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E09-S06",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Congestión en Ollantaytambo. Buses estacionados en la plaza. Severidad bajo; riesgo 19. Ollantaytambo.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "bloqueo_vial",
+        "title": "Congestión en Ollantaytambo",
+        "description": "Buses estacionados en la plaza.",
+        "severity": "bajo",
+        "risk_score": 19,
+        "confidence": 0.7,
+        "region": "Cusco",
+        "province": "Urubamba",
+        "district": "Ollantaytambo",
+        "location_text": "Ollantaytambo",
+        "lat": -13.258,
+        "lng": -72.263,
+        "hace_min": 45
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E09-R01",
+      "descripcion": "Incidente por el deslizamiento en Piscacucho",
+      "fuente_origen": "Puesto de Comando (COP)",
+      "criterio": {
+        "accion": "crear_incidente",
+        "tipo_incidente": "deslizamiento",
+        "severidad": "alto",
+        "region": "Cusco",
+        "_ubicacion": {
+          "lat": -13.22,
+          "lng": -72.42,
+          "km": 5
+        }
+      }
+    },
+    {
+      "clave": "E09-R02",
+      "descripcion": "Crecida del Vilcanota confirmada",
+      "fuente_origen": "E09-S04",
+      "criterio": {
+        "accion": "confirmar",
+        "incidente": "E09-S04"
+      }
+    },
+    {
+      "clave": "E09-R03",
+      "descripcion": "Severidad de los turistas varados actualizada",
+      "fuente_origen": "E09-S05",
+      "criterio": {
+        "accion": "cambiar_severidad",
+        "incidente": "E09-S05",
+        "severidad": "alto"
+      }
+    },
+    {
+      "clave": "E09-R04",
+      "descripcion": "Reporte de situación de Machu Picchu",
+      "fuente_origen": "SITREP",
+      "criterio": {
+        "accion": "generar_sitrep",
+        "alcance": "general"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E09-I01",
+      "descripcion": "Punto de corte de la vía férrea",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "crear_incidente",
+        "tipo_incidente": "deslizamiento",
+        "severidad": "alto",
+        "region": "Cusco",
+        "_ubicacion": {
+          "lat": -13.22,
+          "lng": -72.42,
+          "km": 5
+        }
+      }
+    },
+    {
+      "clave": "E09-I02",
+      "descripcion": "Situación de los turistas varados",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "cambiar_severidad",
+        "incidente": "E09-S05",
+        "severidad": "alto"
+      }
+    },
+    {
+      "clave": "E09-I03",
+      "descripcion": "Reporte de situación de Machu Picchu",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "generar_sitrep",
+        "alcance": "general"
+      }
+    }
+  ]
 }

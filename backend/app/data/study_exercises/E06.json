@@ -1,11 +1,382 @@
 {
   "codigo": "E06",
   "version": 1,
-  "titulo": "Pendiente de diseño (E06)",
-  "escenario": "",
+  "titulo": "Desborde del río Piura: Castilla (datos ficticios)",
+  "escenario": "El río Piura se desborda en Castilla y afecta también a Catacaos y Cura Mori. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
-  "tareas": [],
-  "semillas": [],
-  "registros_requeridos": [],
-  "informaciones_requeridas": []
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente nuevo por el ingreso del río Piura en Castilla. Tipo: inundacion. Severidad: Crítico. Región: Piura. Usa las coordenadas que indica la fuente.",
+      "clave_respuesta": {
+        "tipo_incidente": "inundacion",
+        "severidad": "critico",
+        "region": "Piura",
+        "_ubicacion": {
+          "lat": -5.1985,
+          "lng": -80.615,
+          "km": 5
+        }
+      },
+      "modulo": "cop",
+      "accion": "crear_incidente",
+      "guia": "Lee la información en Noticias. Luego abre el Puesto de Comando (COP) y pulsa «Nuevo incidente»."
+    },
+    {
+      "orden": 2,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Asigna al «Dique debilitado en Catacaos» la unidad que tiene sacos de arena.",
+      "clave_respuesta": {
+        "recurso": "E06-S07",
+        "incidente": "E06-S04"
+      },
+      "modulo": "recursos",
+      "accion": "asignar_recurso",
+      "guia": "Abre Recursos, ubica la unidad, pulsa «Asignar a Incidente», elige el incidente y pulsa «Asignar». Una unidad asignada ya no se puede cambiar."
+    },
+    {
+      "orden": 3,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Asigna a «Familias aisladas en Cura Mori» la unidad que tiene botes.",
+      "clave_respuesta": {
+        "recurso": "E06-S08",
+        "incidente": "E06-S05"
+      },
+      "modulo": "recursos",
+      "accion": "asignar_recurso",
+      "guia": "Abre Recursos, ubica la unidad, pulsa «Asignar a Incidente», elige el incidente y pulsa «Asignar». Una unidad asignada ya no se puede cambiar."
+    },
+    {
+      "orden": 4,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Elabora el reporte de situación solo de los incidentes críticos y altos.",
+      "clave_respuesta": {
+        "alcance": "criticos"
+      },
+      "modulo": "sitrep",
+      "accion": "generar_sitrep",
+      "guia": "Abre SITREP, elige el alcance «Críticos» y pulsa el botón de generar."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Qué caudal del río Piura informan las noticias, en metros cúbicos por segundo?",
+      "clave_respuesta": {
+        "correcta": 2900
+      },
+      "modulo": "noticias",
+      "accion": "consulta",
+      "guia": "Busca el dato en Noticias y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Qué unidad está fuera de servicio?",
+      "clave_respuesta": {
+        "correcta": "Dron Piura",
+        "opciones": [
+          "Cargador frontal Piura",
+          "Brigada de botes Sechura",
+          "Brigada a pie Piura",
+          "Dron Piura"
+        ]
+      },
+      "modulo": "recursos",
+      "accion": "consulta",
+      "guia": "Busca el dato en Recursos y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E06-S01",
+      "fuente": "Radio Piura (simulada)",
+      "tipo": "nota",
+      "contenido": "El río Piura ingresa a Castilla. El agua cubre la avenida Guardia Civil. Coordenadas: -5.1985, -80.6150. Región Piura.",
+      "modulo": "noticias",
+      "datos": {
+        "titulo": "El río Piura ingresa a Castilla",
+        "descripcion": "El agua cubre la avenida Guardia Civil. Coordenadas: -5.1985, -80.6150. Región Piura.",
+        "etiquetas": [
+          "inundación"
+        ],
+        "hace_min": 20,
+        "valor": 50
+      }
+    },
+    {
+      "clave": "E06-S02",
+      "fuente": "El Norte (simulado)",
+      "tipo": "nota",
+      "contenido": "Caudal del río Piura llega a 2900 metros cúbicos por segundo. La medición es de esta mañana.",
+      "modulo": "noticias",
+      "datos": {
+        "titulo": "Caudal del río Piura llega a 2900 metros cúbicos por segundo",
+        "descripcion": "La medición es de esta mañana.",
+        "etiquetas": [
+          "río"
+        ],
+        "hace_min": 20,
+        "valor": 60
+      }
+    },
+    {
+      "clave": "E06-S03",
+      "fuente": "El Norte (simulado)",
+      "tipo": "nota",
+      "contenido": "Anuncian festival del limón en Tambogrande. Será el próximo mes.",
+      "modulo": "noticias",
+      "datos": {
+        "titulo": "Anuncian festival del limón en Tambogrande",
+        "descripcion": "Será el próximo mes.",
+        "etiquetas": [
+          "cultura"
+        ],
+        "hace_min": 20,
+        "valor": 10
+      }
+    },
+    {
+      "clave": "E06-S04",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Dique debilitado en Catacaos. Filtraciones en 200 metros del dique. Severidad critico; riesgo 88. Dique de Catacaos.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "inundacion",
+        "title": "Dique debilitado en Catacaos",
+        "description": "Filtraciones en 200 metros del dique.",
+        "severity": "critico",
+        "risk_score": 88,
+        "confidence": 0.7,
+        "region": "Piura",
+        "province": "Piura",
+        "district": "Catacaos",
+        "location_text": "Dique de Catacaos",
+        "lat": -5.267,
+        "lng": -80.675,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E06-S05",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Familias aisladas en Cura Mori. 35 familias sin acceso por tierra. Severidad alto; riesgo 77. Cura Mori.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "inundacion",
+        "title": "Familias aisladas en Cura Mori",
+        "description": "35 familias sin acceso por tierra.",
+        "severity": "alto",
+        "risk_score": 77,
+        "confidence": 0.7,
+        "region": "Piura",
+        "province": "Piura",
+        "district": "Cura Mori",
+        "location_text": "Cura Mori",
+        "lat": -5.35,
+        "lng": -80.66,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E06-S06",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Barro en la vía a Sullana. Paso lento. Severidad bajo; riesgo 24. Vía Piura-Sullana.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "bloqueo_vial",
+        "title": "Barro en la vía a Sullana",
+        "description": "Paso lento.",
+        "severity": "bajo",
+        "risk_score": 24,
+        "confidence": 0.7,
+        "region": "Piura",
+        "province": "Sullana",
+        "district": "Sullana",
+        "location_text": "Vía Piura-Sullana",
+        "lat": -5.02,
+        "lng": -80.66,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E06-S07",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Cargador frontal Piura (MAQ-01): disponible. Equipo: cargador frontal, sacos de arena.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "vehiculo",
+        "name": "Cargador frontal Piura",
+        "call_sign": "MAQ-01",
+        "region": "Piura",
+        "lat": -5.2,
+        "lng": -80.63,
+        "status": "disponible",
+        "equipment": [
+          "cargador frontal",
+          "sacos de arena"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E06-S08",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Brigada de botes Sechura (BOT-01): disponible. Equipo: botes, chalecos.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "brigada",
+        "name": "Brigada de botes Sechura",
+        "call_sign": "BOT-01",
+        "region": "Piura",
+        "lat": -5.55,
+        "lng": -80.82,
+        "status": "disponible",
+        "equipment": [
+          "botes",
+          "chalecos"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E06-S09",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Brigada a pie Piura (BRI-03): disponible. Equipo: palas.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "brigada",
+        "name": "Brigada a pie Piura",
+        "call_sign": "BRI-03",
+        "region": "Piura",
+        "lat": -5.19,
+        "lng": -80.64,
+        "status": "disponible",
+        "equipment": [
+          "palas"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E06-S10",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Dron Piura (DRO-01): fuera servicio. Equipo: cámara.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "dron",
+        "name": "Dron Piura",
+        "call_sign": "DRO-01",
+        "region": "Piura",
+        "lat": -5.195,
+        "lng": -80.63,
+        "status": "fuera_servicio",
+        "equipment": [
+          "cámara"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E06-R01",
+      "descripcion": "Incidente por el desborde en Castilla",
+      "fuente_origen": "Puesto de Comando (COP)",
+      "criterio": {
+        "accion": "crear_incidente",
+        "tipo_incidente": "inundacion",
+        "severidad": "critico",
+        "region": "Piura",
+        "_ubicacion": {
+          "lat": -5.1985,
+          "lng": -80.615,
+          "km": 5
+        }
+      }
+    },
+    {
+      "clave": "E06-R02",
+      "descripcion": "Maquinaria asignada al dique de Catacaos",
+      "fuente_origen": "E06-S07",
+      "criterio": {
+        "accion": "asignar_recurso",
+        "recurso": "E06-S07",
+        "incidente": "E06-S04"
+      }
+    },
+    {
+      "clave": "E06-R03",
+      "descripcion": "Botes asignados a Cura Mori",
+      "fuente_origen": "E06-S08",
+      "criterio": {
+        "accion": "asignar_recurso",
+        "recurso": "E06-S08",
+        "incidente": "E06-S05"
+      }
+    },
+    {
+      "clave": "E06-R04",
+      "descripcion": "Reporte de situación de los incidentes críticos y altos",
+      "fuente_origen": "SITREP",
+      "criterio": {
+        "accion": "generar_sitrep",
+        "alcance": "criticos"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E06-I01",
+      "descripcion": "Zona inundada en Castilla",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "crear_incidente",
+        "tipo_incidente": "inundacion",
+        "severidad": "critico",
+        "region": "Piura",
+        "_ubicacion": {
+          "lat": -5.1985,
+          "lng": -80.615,
+          "km": 5
+        }
+      }
+    },
+    {
+      "clave": "E06-I02",
+      "descripcion": "Maquinaria asignada al dique",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "asignar_recurso",
+        "recurso": "E06-S07",
+        "incidente": "E06-S04"
+      }
+    },
+    {
+      "clave": "E06-I03",
+      "descripcion": "Reporte de los incidentes críticos y altos",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "generar_sitrep",
+        "alcance": "criticos"
+      }
+    }
+  ]
 }

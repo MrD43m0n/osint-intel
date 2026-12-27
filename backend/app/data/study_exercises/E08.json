@@ -1,11 +1,355 @@
 {
   "codigo": "E08",
   "version": 1,
-  "titulo": "Pendiente de diseño (E08)",
-  "escenario": "",
+  "titulo": "Choque múltiple en la Carretera Central: La Oroya (datos ficticios)",
+  "escenario": "Un choque múltiple cerca de La Oroya corta el paso entre Lima y Junín en plena nevada. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
-  "tareas": [],
-  "semillas": [],
-  "registros_requeridos": [],
-  "informaciones_requeridas": []
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra como incidente la interrupción por el choque múltiple. Regístralo una sola vez.",
+      "clave_respuesta": {
+        "origen": "E08-S01"
+      },
+      "modulo": "sutran",
+      "accion": "importar_fuente",
+      "guia": "Abre SUTRAN, ubica el evento en el mapa, ábrelo y pulsa «Importar a COP»."
+    },
+    {
+      "orden": 2,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Cambia a «Alto» la severidad del incidente «Heridos en miniván en Morococha», porque hay heridos de gravedad.",
+      "clave_respuesta": {
+        "incidente": "E08-S05",
+        "severidad": "alto"
+      },
+      "modulo": "cop",
+      "accion": "cambiar_severidad",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y cambia su severidad en el detalle."
+    },
+    {
+      "orden": 3,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Crea una tarea de prioridad media para despejar la nieve de «Vehículos varados en Huayhuay» y asígnala al Convoy Quitanieves (CON-01).",
+      "clave_respuesta": {
+        "incidente": "E08-S07",
+        "prioridad": "media",
+        "responsable": "CON-01"
+      },
+      "modulo": "tareas",
+      "accion": "crear_tarea",
+      "guia": "Abre Tareas, pulsa «Nueva Tarea» y completa el título, el incidente, el responsable y la prioridad."
+    },
+    {
+      "orden": 4,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Descarta el incidente que repite el hecho de la miniván de Morococha.",
+      "clave_respuesta": {
+        "incidente": "E08-S06"
+      },
+      "modulo": "cop",
+      "accion": "descartar",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y pulsa «Descartar» en el detalle."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Cuántas alertas de vías figuran como restringidas?",
+      "clave_respuesta": {
+        "correcta": 2
+      },
+      "modulo": "sutran",
+      "accion": "consulta",
+      "guia": "Busca el dato en SUTRAN y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿A qué unidad está asignada la tarea «Avisar al hospital de La Oroya»?",
+      "clave_respuesta": {
+        "correcta": "PAT-41",
+        "opciones": [
+          "CON-01",
+          "PAT-41",
+          "Sin asignar"
+        ]
+      },
+      "modulo": "tareas",
+      "accion": "consulta",
+      "guia": "Busca el dato en Tareas y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E08-S01",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía interrumpido: Choque múltiple, tramo Paccha. Carretera Central km 170, La Oroya, Carretera Central PE-22. Motivo: Accidentes.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "interrumpido",
+        "motivo": "ACCIDENTES",
+        "evento": "Choque múltiple, tramo Paccha",
+        "afectacion": "Carretera Central km 170, La Oroya",
+        "nombre_carretera": "Carretera Central PE-22",
+        "lat": -11.48,
+        "lng": -75.96,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E08-S02",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía restringido: Nevada en el abra Ticlio. Carretera Central km 132, Ticlio, Carretera Central PE-22. Motivo: Fenómenos Naturales.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "restringido",
+        "motivo": "CLIMATOLOGICO",
+        "evento": "Nevada en el abra Ticlio",
+        "afectacion": "Carretera Central km 132, Ticlio",
+        "nombre_carretera": "Carretera Central PE-22",
+        "lat": -11.598,
+        "lng": -76.19,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E08-S03",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía restringido: Neblina densa, tramo Tarma. La Oroya-Tarma km 20, Carretera PE-22A. Motivo: Fenómenos Naturales.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "restringido",
+        "motivo": "CLIMATOLOGICO",
+        "evento": "Neblina densa, tramo Tarma",
+        "afectacion": "La Oroya-Tarma km 20",
+        "nombre_carretera": "Carretera PE-22A",
+        "lat": -11.419,
+        "lng": -75.69,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E08-S04",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía normal: Tránsito restablecido, tramo Jauja. Carretera Central km 225, Jauja, Carretera Central PE-22. Motivo: Infraestructura.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "normal",
+        "motivo": "INFRAESTRUCTURA",
+        "evento": "Tránsito restablecido, tramo Jauja",
+        "afectacion": "Carretera Central km 225, Jauja",
+        "nombre_carretera": "Carretera Central PE-22",
+        "lat": -11.775,
+        "lng": -75.5,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E08-S05",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Heridos en miniván en Morococha. Siete heridos, dos de gravedad. Severidad medio; riesgo 73. Morococha.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "accidente_transito",
+        "title": "Heridos en miniván en Morococha",
+        "description": "Siete heridos, dos de gravedad.",
+        "severity": "medio",
+        "risk_score": 73,
+        "confidence": 0.7,
+        "region": "Junín",
+        "province": "Yauli",
+        "district": "Morococha",
+        "location_text": "Morococha",
+        "lat": -11.6,
+        "lng": -76.12,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E08-S06",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Reporte repetido de Morococha. Es el mismo hecho de la miniván, informado por segunda vez. Severidad medio; riesgo 40. Yauli.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "accidente_transito",
+        "title": "Reporte repetido de Morococha",
+        "description": "Es el mismo hecho de la miniván, informado por segunda vez.",
+        "severity": "medio",
+        "risk_score": 40,
+        "confidence": 0.7,
+        "region": "Junín",
+        "province": "Yauli",
+        "district": "Yauli",
+        "location_text": "Yauli",
+        "lat": -11.665,
+        "lng": -76.085,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E08-S07",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Vehículos varados en Huayhuay. Unos 30 vehículos varados por la nieve. Severidad medio; riesgo 55. Huayhuay.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "bloqueo_vial",
+        "title": "Vehículos varados en Huayhuay",
+        "description": "Unos 30 vehículos varados por la nieve.",
+        "severity": "medio",
+        "risk_score": 55,
+        "confidence": 0.7,
+        "region": "Junín",
+        "province": "Yauli",
+        "district": "Huay-Huay",
+        "location_text": "Huayhuay",
+        "lat": -11.72,
+        "lng": -75.9,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E08-S08",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Convoy Quitanieves (CON-01): disponible. Equipo: quitanieves, sal.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "convoy",
+        "name": "Convoy Quitanieves",
+        "call_sign": "CON-01",
+        "region": "Junín",
+        "lat": -11.519,
+        "lng": -75.9,
+        "status": "disponible",
+        "equipment": [
+          "quitanieves",
+          "sal"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E08-S09",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Patrulla de Carreteras Jauja (PAT-41): disponible. Equipo: conos.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "patrulla",
+        "name": "Patrulla de Carreteras Jauja",
+        "call_sign": "PAT-41",
+        "region": "Junín",
+        "lat": -11.775,
+        "lng": -75.5,
+        "status": "disponible",
+        "equipment": [
+          "conos"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E08-S10",
+      "fuente": "Agenda operativa (simulada)",
+      "tipo": "nota",
+      "contenido": "Tarea pendiente, prioridad alta: Avisar al hospital de La Oroya. Preparar camas de emergencia. Asignada a: PAT-41.",
+      "modulo": "tareas",
+      "datos": {
+        "incidente": "E08-S05",
+        "title": "Avisar al hospital de La Oroya",
+        "priority": "alta",
+        "description": "Preparar camas de emergencia.",
+        "assigned_to": "PAT-41"
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E08-R01",
+      "descripcion": "Incidente por el choque múltiple",
+      "fuente_origen": "E08-S01",
+      "criterio": {
+        "accion": "importar_fuente",
+        "origen": "E08-S01"
+      }
+    },
+    {
+      "clave": "E08-R02",
+      "descripcion": "Severidad de Morococha actualizada",
+      "fuente_origen": "E08-S05",
+      "criterio": {
+        "accion": "cambiar_severidad",
+        "incidente": "E08-S05",
+        "severidad": "alto"
+      }
+    },
+    {
+      "clave": "E08-R03",
+      "descripcion": "Tarea de despeje en Huayhuay",
+      "fuente_origen": "E08-S07",
+      "criterio": {
+        "accion": "crear_tarea",
+        "incidente": "E08-S07",
+        "prioridad": "media",
+        "responsable": "CON-01"
+      }
+    },
+    {
+      "clave": "E08-R04",
+      "descripcion": "Reporte repetido descartado",
+      "fuente_origen": "E08-S06",
+      "criterio": {
+        "accion": "descartar",
+        "incidente": "E08-S06"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E08-I01",
+      "descripcion": "Ubicación del choque múltiple",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "importar_fuente",
+        "origen": "E08-S01"
+      }
+    },
+    {
+      "clave": "E08-I02",
+      "descripcion": "Gravedad de los heridos de Morococha",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "cambiar_severidad",
+        "incidente": "E08-S05",
+        "severidad": "alto"
+      }
+    },
+    {
+      "clave": "E08-I03",
+      "descripcion": "Responsable del despeje en Huayhuay",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "crear_tarea",
+        "incidente": "E08-S07",
+        "prioridad": "media",
+        "responsable": "CON-01"
+      }
+    }
+  ]
 }

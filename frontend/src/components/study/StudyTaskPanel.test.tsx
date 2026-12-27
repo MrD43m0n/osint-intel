@@ -6,13 +6,13 @@ import { StudyTaskPanel } from "./StudyTaskPanel"
 import { studyService } from "../../services/study.service"
 import type { StudySessionTaskView, StudySessionView } from "../../services/study.service"
 import { useAuthStore } from "../../store/useAuthStore"
-import { useCopStore } from "../../store/useCopStore"
+import { recargarEn } from "../../services/studyExecution"
 
 vi.mock("../../services/study.service", () => ({
   studyService: { status: vi.fn(), mySession: vi.fn(), start: vi.fn(), startTask: vi.fn(), finishTask: vi.fn() },
 }))
+vi.mock("../../services/studyExecution", async (original) => ({ ...(await original<object>()), recargarEn: vi.fn() }))
 const mocked = vi.mocked(studyService)
-const fetchAll = vi.fn()
 
 function tarea(cambios: Partial<StudySessionTaskView> = {}): StudySessionTaskView {
   return {
@@ -37,7 +37,6 @@ beforeEach(() => {
   mocked.status.mockResolvedValue({ enabled: true, version: "1" })
   mocked.mySession.mockResolvedValue(sesion())
   useAuthStore.setState({ user: { id: 1, username: "op", email: "", role: "analyst" } as never })
-  useCopStore.setState({ fetchAll })
 })
 afterEach(() => vi.useRealTimers())
 
@@ -60,15 +59,14 @@ describe("StudyTaskPanel", () => {
     expect(mocked.mySession).not.toHaveBeenCalled()
   })
 
-  it("al iniciar el ejercicio recarga el COP para mostrar el escenario", async () => {
+  it("al iniciar el ejercicio recarga la aplicación en el COP, ya con el escenario", async () => {
     mocked.mySession.mockResolvedValue(sesion({ estado: "preparada", inicio: null }))
     mocked.start.mockResolvedValue(sesion())
     montar()
     expect(await screen.findByText("Tras lluvias intensas")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Iniciar ejercicio" }))
     expect(await screen.findByRole("button", { name: "Iniciar tarea" })).toBeInTheDocument()
-    expect(screen.getByLabelText("ruta")).toHaveTextContent("/cop")
-    expect(fetchAll).toHaveBeenCalledTimes(1)
+    expect(recargarEn).toHaveBeenCalledExactlyOnceWith("/cop")
   })
 
   it("la instrucción aparece al iniciar la tarea, con el módulo y el tiempo del servidor", async () => {
@@ -125,6 +123,6 @@ describe("StudyTaskPanel", () => {
     mocked.mySession.mockResolvedValue(null)
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
     expect(screen.queryByLabelText("Ejercicio del estudio")).toBeNull()
-    expect(fetchAll).toHaveBeenCalledTimes(1)
+    expect(recargarEn).toHaveBeenCalledExactlyOnceWith("/cop")
   })
 })

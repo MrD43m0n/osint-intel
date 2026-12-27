@@ -1,11 +1,280 @@
 {
   "codigo": "E15",
   "version": 1,
-  "titulo": "Pendiente de diseño (E15)",
-  "escenario": "",
+  "titulo": "Sismo y corte de vía: Tarapoto (datos ficticios)",
+  "escenario": "Un sismo provoca derrumbes en la carretera Fernando Belaunde Terry, cerca de Tarapoto. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
-  "tareas": [],
-  "semillas": [],
-  "registros_requeridos": [],
-  "informaciones_requeridas": []
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra como incidente el sismo cercano a Tarapoto. Regístralo una sola vez.",
+      "clave_respuesta": {
+        "origen": "E15-S01"
+      },
+      "modulo": "sismos",
+      "accion": "importar_fuente",
+      "guia": "Abre Sismos, ubica el evento en el mapa, ábrelo y pulsa «Importar a COP»."
+    },
+    {
+      "orden": 2,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra como incidente la interrupción de la vía por el derrumbe en Lamas. Regístralo una sola vez.",
+      "clave_respuesta": {
+        "origen": "E15-S03"
+      },
+      "modulo": "sutran",
+      "accion": "importar_fuente",
+      "guia": "Abre SUTRAN, ubica el evento en el mapa, ábrelo y pulsa «Importar a COP»."
+    },
+    {
+      "orden": 3,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Cambia a «Alto» la severidad del incidente «Colegio dañado en Morales», porque pone en riesgo a las viviendas vecinas.",
+      "clave_respuesta": {
+        "incidente": "E15-S06",
+        "severidad": "alto"
+      },
+      "modulo": "cop",
+      "accion": "cambiar_severidad",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y cambia su severidad en el detalle."
+    },
+    {
+      "orden": 4,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Descarta el incidente que resultó ser una broma telefónica.",
+      "clave_respuesta": {
+        "incidente": "E15-S07"
+      },
+      "modulo": "cop",
+      "accion": "descartar",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y pulsa «Descartar» en el detalle."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Cuál es la magnitud del sismo cercano a Moyobamba?",
+      "clave_respuesta": {
+        "correcta": 4.1
+      },
+      "modulo": "sismos",
+      "accion": "consulta",
+      "guia": "Busca el dato en Sismos y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Cuántas alertas de vías figuran como interrumpidas?",
+      "clave_respuesta": {
+        "correcta": 2
+      },
+      "modulo": "sutran",
+      "accion": "consulta",
+      "guia": "Busca el dato en SUTRAN y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E15-S01",
+      "fuente": "IGP (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Sismo de magnitud 5.6, profundidad 110 km. 28 km al noreste de Tarapoto, San Martín.",
+      "modulo": "sismos",
+      "datos": {
+        "magnitud": 5.6,
+        "profundidad": 110,
+        "referencia": "28 km al noreste de Tarapoto, San Martín",
+        "lat": -6.3,
+        "lng": -76.18,
+        "hace_min": 45,
+        "intensidad": "V Tarapoto"
+      }
+    },
+    {
+      "clave": "E15-S02",
+      "fuente": "IGP (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Sismo de magnitud 4.1, profundidad 35 km. 20 km al sur de Moyobamba, San Martín.",
+      "modulo": "sismos",
+      "datos": {
+        "magnitud": 4.1,
+        "profundidad": 35,
+        "referencia": "20 km al sur de Moyobamba, San Martín",
+        "lat": -6.21,
+        "lng": -76.97,
+        "hace_min": 20,
+        "intensidad": "III Moyobamba"
+      }
+    },
+    {
+      "clave": "E15-S03",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía interrumpido: Derrumbe, tramo Lamas. Carretera F. Belaunde Terry km 590, Lamas, Carretera Fernando Belaunde Terry PE-5N. Motivo: Fenómenos Naturales.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "interrumpido",
+        "motivo": "CLIMATOLOGICO",
+        "evento": "Derrumbe, tramo Lamas",
+        "afectacion": "Carretera F. Belaunde Terry km 590, Lamas",
+        "nombre_carretera": "Carretera Fernando Belaunde Terry PE-5N",
+        "lat": -6.41,
+        "lng": -76.58,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E15-S04",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía restringido: Puente con límite de peso, Juanjuí. Carretera F. Belaunde Terry km 750, Juanjuí, Carretera Fernando Belaunde Terry PE-5N. Motivo: Infraestructura.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "restringido",
+        "motivo": "INFRAESTRUCTURA",
+        "evento": "Puente con límite de peso, Juanjuí",
+        "afectacion": "Carretera F. Belaunde Terry km 750, Juanjuí",
+        "nombre_carretera": "Carretera Fernando Belaunde Terry PE-5N",
+        "lat": -7.18,
+        "lng": -76.73,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E15-S05",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía interrumpido: Caída de árboles, tramo Yurimaguas. Tarapoto-Yurimaguas km 60, Carretera PE-5NB. Motivo: Fenómenos Naturales.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "interrumpido",
+        "motivo": "CLIMATOLOGICO",
+        "evento": "Caída de árboles, tramo Yurimaguas",
+        "afectacion": "Tarapoto-Yurimaguas km 60",
+        "nombre_carretera": "Carretera PE-5NB",
+        "lat": -6.05,
+        "lng": -76.2,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E15-S06",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Colegio dañado en Morales. Techo caído; estaba vacío, pero hay viviendas pegadas. Severidad medio; riesgo 64. Morales.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "sismo",
+        "title": "Colegio dañado en Morales",
+        "description": "Techo caído; estaba vacío, pero hay viviendas pegadas.",
+        "severity": "medio",
+        "risk_score": 64,
+        "confidence": 0.7,
+        "region": "San Martín",
+        "province": "San Martín",
+        "district": "Morales",
+        "location_text": "Morales",
+        "lat": -6.479,
+        "lng": -76.383,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E15-S07",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Aviso de incendio en Bellavista. La comisaría informa que fue una broma telefónica. Severidad medio; riesgo 33. Bellavista.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "incendio",
+        "title": "Aviso de incendio en Bellavista",
+        "description": "La comisaría informa que fue una broma telefónica.",
+        "severity": "medio",
+        "risk_score": 33,
+        "confidence": 0.7,
+        "region": "San Martín",
+        "province": "Bellavista",
+        "district": "Bellavista",
+        "location_text": "Bellavista",
+        "lat": -7.05,
+        "lng": -76.58,
+        "hace_min": 45
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E15-R01",
+      "descripcion": "Incidente por el sismo de Tarapoto",
+      "fuente_origen": "E15-S01",
+      "criterio": {
+        "accion": "importar_fuente",
+        "origen": "E15-S01"
+      }
+    },
+    {
+      "clave": "E15-R02",
+      "descripcion": "Incidente por el derrumbe en Lamas",
+      "fuente_origen": "E15-S03",
+      "criterio": {
+        "accion": "importar_fuente",
+        "origen": "E15-S03"
+      }
+    },
+    {
+      "clave": "E15-R03",
+      "descripcion": "Severidad del colegio de Morales actualizada",
+      "fuente_origen": "E15-S06",
+      "criterio": {
+        "accion": "cambiar_severidad",
+        "incidente": "E15-S06",
+        "severidad": "alto"
+      }
+    },
+    {
+      "clave": "E15-R04",
+      "descripcion": "Aviso falso de Bellavista descartado",
+      "fuente_origen": "E15-S07",
+      "criterio": {
+        "accion": "descartar",
+        "incidente": "E15-S07"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E15-I01",
+      "descripcion": "Magnitud y epicentro del sismo",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "importar_fuente",
+        "origen": "E15-S01"
+      }
+    },
+    {
+      "clave": "E15-I02",
+      "descripcion": "Ubicación del corte de vía en Lamas",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "importar_fuente",
+        "origen": "E15-S03"
+      }
+    },
+    {
+      "clave": "E15-I03",
+      "descripcion": "Daños en el colegio de Morales",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "cambiar_severidad",
+        "incidente": "E15-S06",
+        "severidad": "alto"
+      }
+    }
+  ]
 }

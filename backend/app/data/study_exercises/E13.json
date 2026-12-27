@@ -1,11 +1,343 @@
 {
   "codigo": "E13",
   "version": 1,
-  "titulo": "Pendiente de diseño (E13)",
-  "escenario": "",
+  "titulo": "Incendio en almacén industrial: Chimbote (datos ficticios)",
+  "escenario": "Arde un almacén de harina de pescado en Chimbote y el humo llega a zonas habitadas. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
-  "tareas": [],
-  "semillas": [],
-  "registros_requeridos": [],
-  "informaciones_requeridas": []
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra como incidente el incendio en el almacén de harina de pescado. Regístralo una sola vez.",
+      "clave_respuesta": {
+        "origen": "E13-S01"
+      },
+      "modulo": "bomberos",
+      "accion": "importar_fuente",
+      "guia": "Abre Bomberos, ubica el evento en el mapa, ábrelo y pulsa «Importar a COP»."
+    },
+    {
+      "orden": 2,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Calcula y guarda el nivel de riesgo del incidente «Humo tóxico en barrio 27 de Octubre».",
+      "clave_respuesta": {
+        "incidente": "E13-S04"
+      },
+      "modulo": "riesgo",
+      "accion": "evaluar_riesgo",
+      "guia": "Abre Analítica de Riesgo, pestaña «Evaluar Riesgo», elige el incidente y pulsa «Evaluar»."
+    },
+    {
+      "orden": 3,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Crea una tarea de prioridad alta para enfriar el depósito de «Chispas en depósito de Coishco» y asígnala a la Cisterna de agua Chimbote (CIS-41).",
+      "clave_respuesta": {
+        "incidente": "E13-S05",
+        "prioridad": "alta",
+        "responsable": "CIS-41"
+      },
+      "modulo": "tareas",
+      "accion": "crear_tarea",
+      "guia": "Abre Tareas, pulsa «Nueva Tarea» y completa el título, el incidente, el responsable y la prioridad."
+    },
+    {
+      "orden": 4,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Marca como completada la tarea «Repartir mascarillas en 27 de Octubre», porque el reparto ya terminó.",
+      "clave_respuesta": {
+        "tarea": "E13-S08"
+      },
+      "modulo": "tareas",
+      "accion": "completar_tarea",
+      "guia": "Abre Tareas, ubica la tarea y pulsa «Completar»."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Qué emergencia de Bomberos figura como cerrada?",
+      "clave_respuesta": {
+        "correcta": "Choque de mototaxis",
+        "opciones": [
+          "Incendio en almacén de harina de pescado",
+          "Quema de basura en descampado",
+          "Choque de mototaxis"
+        ]
+      },
+      "modulo": "bomberos",
+      "accion": "consulta",
+      "guia": "Busca el dato en Bomberos y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Qué prioridad tiene la tarea «Informar a los vecinos por megáfono»?",
+      "clave_respuesta": {
+        "correcta": "Baja",
+        "opciones": [
+          "Alta",
+          "Media",
+          "Baja"
+        ]
+      },
+      "modulo": "tareas",
+      "accion": "consulta",
+      "guia": "Busca el dato en Tareas y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E13-S01",
+      "fuente": "Bomberos (simulado)",
+      "tipo": "reporte",
+      "contenido": "Incendio: Incendio en almacén de harina de pescado. Av. Los Pescadores cdra. 12, Chimbote. Estado: atendiendo. Unidades: 2.",
+      "modulo": "bomberos",
+      "datos": {
+        "tipo": "Incendio",
+        "detalle": "Incendio en almacén de harina de pescado",
+        "direccion": "Av. Los Pescadores cdra. 12",
+        "distrito": "Chimbote",
+        "lat": -9.1,
+        "lng": -78.57,
+        "estado": "ATENDIENDO",
+        "hace_min": 25,
+        "maquinas": [
+          "M-33",
+          "CIS-33"
+        ]
+      }
+    },
+    {
+      "clave": "E13-S02",
+      "fuente": "Bomberos (simulado)",
+      "tipo": "reporte",
+      "contenido": "Incendio: Quema de basura en descampado. Prolongación Pardo, Nuevo Chimbote. Estado: atendiendo. Unidades: 1.",
+      "modulo": "bomberos",
+      "datos": {
+        "tipo": "Incendio",
+        "detalle": "Quema de basura en descampado",
+        "direccion": "Prolongación Pardo",
+        "distrito": "Nuevo Chimbote",
+        "lat": -9.135,
+        "lng": -78.52,
+        "estado": "ATENDIENDO",
+        "hace_min": 25,
+        "maquinas": [
+          "M-34"
+        ]
+      }
+    },
+    {
+      "clave": "E13-S03",
+      "fuente": "Bomberos (simulado)",
+      "tipo": "reporte",
+      "contenido": "Accidente Vehicular: Choque de mototaxis. Jr. Tumbes cdra. 2, Chimbote. Estado: cerrado. Unidades: 1.",
+      "modulo": "bomberos",
+      "datos": {
+        "tipo": "Accidente Vehicular",
+        "detalle": "Choque de mototaxis",
+        "direccion": "Jr. Tumbes cdra. 2",
+        "distrito": "Chimbote",
+        "lat": -9.07,
+        "lng": -78.59,
+        "estado": "CERRADO",
+        "hace_min": 25,
+        "maquinas": [
+          "AMB-33"
+        ]
+      }
+    },
+    {
+      "clave": "E13-S04",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Humo tóxico en barrio 27 de Octubre. Vecinos con dificultad para respirar. Severidad alto; riesgo 78. 27 de Octubre.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "incendio",
+        "title": "Humo tóxico en barrio 27 de Octubre",
+        "description": "Vecinos con dificultad para respirar.",
+        "severity": "alto",
+        "risk_score": 78,
+        "confidence": 0.7,
+        "region": "Áncash",
+        "province": "Santa",
+        "district": "Chimbote",
+        "location_text": "27 de Octubre",
+        "lat": -9.085,
+        "lng": -78.578,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E13-S05",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Chispas en depósito de Coishco. Riesgo de propagación a un depósito vecino. Severidad medio; riesgo 52. Coishco.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "incendio",
+        "title": "Chispas en depósito de Coishco",
+        "description": "Riesgo de propagación a un depósito vecino.",
+        "severity": "medio",
+        "risk_score": 52,
+        "confidence": 0.7,
+        "region": "Áncash",
+        "province": "Santa",
+        "district": "Coishco",
+        "location_text": "Coishco",
+        "lat": -9.023,
+        "lng": -78.615,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E13-S06",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Cisterna de agua Chimbote (CIS-41): disponible. Equipo: agua, manguera.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "vehiculo",
+        "name": "Cisterna de agua Chimbote",
+        "call_sign": "CIS-41",
+        "region": "Áncash",
+        "lat": -9.075,
+        "lng": -78.59,
+        "status": "disponible",
+        "equipment": [
+          "agua",
+          "manguera"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E13-S07",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Equipo médico La Caleta (MED-41): disponible. Equipo: oxígeno, mascarillas.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "equipo_medico",
+        "name": "Equipo médico La Caleta",
+        "call_sign": "MED-41",
+        "region": "Áncash",
+        "lat": -9.07,
+        "lng": -78.593,
+        "status": "disponible",
+        "equipment": [
+          "oxígeno",
+          "mascarillas"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E13-S08",
+      "fuente": "Agenda operativa (simulada)",
+      "tipo": "nota",
+      "contenido": "Tarea pendiente, prioridad alta: Repartir mascarillas en 27 de Octubre. El reparto ya terminó: 300 mascarillas. Asignada a: MED-41.",
+      "modulo": "tareas",
+      "datos": {
+        "incidente": "E13-S04",
+        "title": "Repartir mascarillas en 27 de Octubre",
+        "priority": "alta",
+        "description": "El reparto ya terminó: 300 mascarillas.",
+        "assigned_to": "MED-41"
+      }
+    },
+    {
+      "clave": "E13-S09",
+      "fuente": "Agenda operativa (simulada)",
+      "tipo": "nota",
+      "contenido": "Tarea pendiente, prioridad baja: Informar a los vecinos por megáfono. Pedir que cierren puertas y ventanas. Asignada a: nadie.",
+      "modulo": "tareas",
+      "datos": {
+        "incidente": "E13-S04",
+        "title": "Informar a los vecinos por megáfono",
+        "priority": "baja",
+        "description": "Pedir que cierren puertas y ventanas.",
+        "assigned_to": null
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E13-R01",
+      "descripcion": "Incidente por el incendio del almacén",
+      "fuente_origen": "E13-S01",
+      "criterio": {
+        "accion": "importar_fuente",
+        "origen": "E13-S01"
+      }
+    },
+    {
+      "clave": "E13-R02",
+      "descripcion": "Riesgo del humo tóxico evaluado",
+      "fuente_origen": "E13-S04",
+      "criterio": {
+        "accion": "evaluar_riesgo",
+        "incidente": "E13-S04"
+      }
+    },
+    {
+      "clave": "E13-R03",
+      "descripcion": "Tarea de enfriamiento en Coishco",
+      "fuente_origen": "E13-S05",
+      "criterio": {
+        "accion": "crear_tarea",
+        "incidente": "E13-S05",
+        "prioridad": "alta",
+        "responsable": "CIS-41"
+      }
+    },
+    {
+      "clave": "E13-R04",
+      "descripcion": "Reparto de mascarillas completado",
+      "fuente_origen": "E13-S08",
+      "criterio": {
+        "accion": "completar_tarea",
+        "tarea": "E13-S08"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E13-I01",
+      "descripcion": "Ubicación del almacén en llamas",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "importar_fuente",
+        "origen": "E13-S01"
+      }
+    },
+    {
+      "clave": "E13-I02",
+      "descripcion": "Nivel de riesgo del humo tóxico",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "evaluar_riesgo",
+        "incidente": "E13-S04"
+      }
+    },
+    {
+      "clave": "E13-I03",
+      "descripcion": "Responsable del enfriamiento en Coishco",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "crear_tarea",
+        "incidente": "E13-S05",
+        "prioridad": "alta",
+        "responsable": "CIS-41"
+      }
+    }
+  ]
 }

@@ -1,11 +1,274 @@
 {
   "codigo": "E17",
   "version": 1,
-  "titulo": "Pendiente de diseño (E17)",
-  "escenario": "",
+  "titulo": "Protesta y cierre de vías: Juliaca (datos ficticios)",
+  "escenario": "Una protesta cierra accesos a Juliaca y afecta el paso hacia Puno y la frontera. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
-  "tareas": [],
-  "semillas": [],
-  "registros_requeridos": [],
-  "informaciones_requeridas": []
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra como incidente el cierre de la vía en la salida de Juliaca a Puno. Regístralo una sola vez.",
+      "clave_respuesta": {
+        "origen": "E17-S01"
+      },
+      "modulo": "sutran",
+      "accion": "importar_fuente",
+      "guia": "Abre SUTRAN, ubica el evento en el mapa, ábrelo y pulsa «Importar a COP»."
+    },
+    {
+      "orden": 2,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Confirma el incidente «Concentración cerca del aeropuerto», verificado por la policía.",
+      "clave_respuesta": {
+        "incidente": "E17-S04"
+      },
+      "modulo": "cop",
+      "accion": "confirmar",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y pulsa «Confirmar» en el detalle."
+    },
+    {
+      "orden": 3,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Calcula y guarda el nivel de riesgo del incidente «Ambulancia retenida en Caracoto».",
+      "clave_respuesta": {
+        "incidente": "E17-S05"
+      },
+      "modulo": "riesgo",
+      "accion": "evaluar_riesgo",
+      "guia": "Abre Analítica de Riesgo, pestaña «Evaluar Riesgo», elige el incidente y pulsa «Evaluar»."
+    },
+    {
+      "orden": 4,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Cambia a «Bajo» la severidad del incidente «Marcha en la plaza de Lampa», porque la marcha ya se retira.",
+      "clave_respuesta": {
+        "incidente": "E17-S06",
+        "severidad": "bajo"
+      },
+      "modulo": "cop",
+      "accion": "cambiar_severidad",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y cambia su severidad en el detalle."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿En qué lugar hay granizo en la calzada?",
+      "clave_respuesta": {
+        "correcta": "Ayaviri",
+        "opciones": [
+          "Juliaca",
+          "Ilave",
+          "Ayaviri"
+        ]
+      },
+      "modulo": "sutran",
+      "accion": "consulta",
+      "guia": "Busca el dato en SUTRAN y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Cuántas personas hay en la concentración cerca del aeropuerto?",
+      "clave_respuesta": {
+        "correcta": 400
+      },
+      "modulo": "cop",
+      "accion": "consulta",
+      "guia": "Busca el dato en Puesto de Comando (COP) y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E17-S01",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía interrumpido: Cierre por protesta, salida a Puno. Juliaca-Puno km 5, Juliaca, Carretera PE-3S. Motivo: Humano.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "interrumpido",
+        "motivo": "HUMANO",
+        "evento": "Cierre por protesta, salida a Puno",
+        "afectacion": "Juliaca-Puno km 5, Juliaca",
+        "nombre_carretera": "Carretera PE-3S",
+        "lat": -15.54,
+        "lng": -70.11,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E17-S02",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía interrumpido: Cierre por protesta, Ilave. Puno-Desaguadero km 50, Ilave, Carretera PE-3S. Motivo: Humano.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "interrumpido",
+        "motivo": "HUMANO",
+        "evento": "Cierre por protesta, Ilave",
+        "afectacion": "Puno-Desaguadero km 50, Ilave",
+        "nombre_carretera": "Carretera PE-3S",
+        "lat": -16.083,
+        "lng": -69.64,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E17-S03",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía restringido: Granizo en la calzada, Ayaviri. Juliaca-Cusco km 90, Ayaviri, Carretera PE-3S. Motivo: Fenómenos Naturales.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "restringido",
+        "motivo": "CLIMATOLOGICO",
+        "evento": "Granizo en la calzada, Ayaviri",
+        "afectacion": "Juliaca-Cusco km 90, Ayaviri",
+        "nombre_carretera": "Carretera PE-3S",
+        "lat": -14.88,
+        "lng": -70.59,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E17-S04",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Concentración cerca del aeropuerto. Unas 400 personas; la policía lo verificó en el lugar. Severidad alto; riesgo 80. Aeropuerto de Juliaca.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "protesta",
+        "title": "Concentración cerca del aeropuerto",
+        "description": "Unas 400 personas; la policía lo verificó en el lugar.",
+        "severity": "alto",
+        "risk_score": 80,
+        "confidence": 0.7,
+        "region": "Puno",
+        "province": "San Román",
+        "district": "Juliaca",
+        "location_text": "Aeropuerto de Juliaca",
+        "lat": -15.467,
+        "lng": -70.158,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E17-S05",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Ambulancia retenida en Caracoto. Traslada a una paciente gestante. Severidad alto; riesgo 84. Caracoto.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "bloqueo_vial",
+        "title": "Ambulancia retenida en Caracoto",
+        "description": "Traslada a una paciente gestante.",
+        "severity": "alto",
+        "risk_score": 84,
+        "confidence": 0.7,
+        "region": "Puno",
+        "province": "San Román",
+        "district": "Caracoto",
+        "location_text": "Caracoto",
+        "lat": -15.62,
+        "lng": -70.07,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E17-S06",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Marcha en la plaza de Lampa. Marcha pacífica que ya se retira. Severidad medio; riesgo 35. Plaza de Lampa.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "protesta",
+        "title": "Marcha en la plaza de Lampa",
+        "description": "Marcha pacífica que ya se retira.",
+        "severity": "medio",
+        "risk_score": 35,
+        "confidence": 0.7,
+        "region": "Puno",
+        "province": "Lampa",
+        "district": "Lampa",
+        "location_text": "Plaza de Lampa",
+        "lat": -15.364,
+        "lng": -70.367,
+        "hace_min": 45
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E17-R01",
+      "descripcion": "Incidente por el cierre Juliaca-Puno",
+      "fuente_origen": "E17-S01",
+      "criterio": {
+        "accion": "importar_fuente",
+        "origen": "E17-S01"
+      }
+    },
+    {
+      "clave": "E17-R02",
+      "descripcion": "Concentración en el aeropuerto confirmada",
+      "fuente_origen": "E17-S04",
+      "criterio": {
+        "accion": "confirmar",
+        "incidente": "E17-S04"
+      }
+    },
+    {
+      "clave": "E17-R03",
+      "descripcion": "Riesgo de la ambulancia evaluado",
+      "fuente_origen": "E17-S05",
+      "criterio": {
+        "accion": "evaluar_riesgo",
+        "incidente": "E17-S05"
+      }
+    },
+    {
+      "clave": "E17-R04",
+      "descripcion": "Severidad de la marcha de Lampa actualizada",
+      "fuente_origen": "E17-S06",
+      "criterio": {
+        "accion": "cambiar_severidad",
+        "incidente": "E17-S06",
+        "severidad": "bajo"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E17-I01",
+      "descripcion": "Ubicación del cierre Juliaca-Puno",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "importar_fuente",
+        "origen": "E17-S01"
+      }
+    },
+    {
+      "clave": "E17-I02",
+      "descripcion": "Verificación de la concentración",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "confirmar",
+        "incidente": "E17-S04"
+      }
+    },
+    {
+      "clave": "E17-I03",
+      "descripcion": "Nivel de riesgo de la ambulancia",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "evaluar_riesgo",
+        "incidente": "E17-S05"
+      }
+    }
+  ]
 }

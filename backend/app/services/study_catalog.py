@@ -20,6 +20,7 @@ from app.core.auth import log_audit
 from app.models.study_catalog import (
     StudyTemplate, StudyTemplateInfo, StudyTemplateRecord, StudyTemplateSeed, StudyTemplateTask,
 )
+from app.models.study_sessions import StudySession
 from app.schemas.study_catalog import ExerciseSpec, contenido_canonico, contenido_de_spec, faltantes
 from app.utils.time_utils import utcnow
 
@@ -93,6 +94,14 @@ def load_spec(db: Session, spec: ExerciseSpec) -> str:
 
     if template_contenido(existente) == contenido and existente.estado == spec.estado:
         return "sin cambios"
+    if db.query(StudySession).filter(StudySession.template_id == existente.id).count():
+        raise CatalogError(
+            f"{spec.codigo} v{spec.version} tiene sesiones y no puede modificarse. Si son de demostración, "
+            "bórralas con purge_study_demo y vuelve a cargar."
+        )
+    # Las partes anteriores se borran primero: sus claves son únicas y las nuevas repiten el mismo código.
+    existente.tareas, existente.semillas, existente.registros, existente.informaciones = [], [], [], []
+    db.flush()
     _aplicar_contenido(existente, contenido)
     existente.estado = spec.estado
     db.flush()

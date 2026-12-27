@@ -22,7 +22,9 @@ from app.schemas.study_sessions import ManualCaptureIn, ParticipantIn, SessionIn
 from app.services.study_actions import disponibilidad, evaluar_accion, evaluar_registros, evaluar_respuesta
 from app.services.study_errors import StudyError
 from app.services.study_evaluation import evaluar_integracion, evaluar_tarea
-from app.services.study_scenario import cargar_escenario, es_integrada, guardar_evidencia, retirar_escenario
+from app.services.study_scenario import (
+    cargar_escenario, es_integrada, guardar_evidencia, olvidar_kpis, retirar_escenario,
+)
 from app.utils.time_utils import utcnow
 
 
@@ -161,6 +163,7 @@ def start_session(db: Session, s: StudySession) -> StudySession:
     s.estado = "en_curso"
     s.inicio = utcnow()
     db.commit()
+    olvidar_kpis()
     return s
 
 
@@ -259,6 +262,7 @@ def close_session(db: Session, s: StudySession) -> StudySession:
     s.fin = utcnow()
     s.estado = "cerrada"
     db.commit()
+    olvidar_kpis()
     return s
 
 
@@ -325,6 +329,7 @@ def void_session(db: Session, s: StudySession, motivo: str) -> StudySession:
     s.estado = "anulada"
     s.notas = ((s.notas + "\n") if s.notas else "") + f"ANULADA: {motivo}"
     db.commit()
+    olvidar_kpis()
     return s
 
 

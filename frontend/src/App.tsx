@@ -25,6 +25,7 @@ const AuditPage = lazy(() => import("./components/pages/AuditPage").then((m) => 
 const ProfilePage = lazy(() => import("./components/pages/ProfilePage").then((m) => ({ default: m.ProfilePage })))
 const StudyCapturePage = lazy(() => import("./pages/StudyCapturePage").then((m) => ({ default: m.StudyCapturePage })))
 const StudyExecutionPage = lazy(() => import("./pages/StudyExecutionPage").then((m) => ({ default: m.StudyExecutionPage })))
+const StudyExercisesPage = lazy(() => import("./pages/StudyExercisesPage").then((m) => ({ default: m.StudyExercisesPage })))
 const StudyIndicatorsPage = lazy(() => import("./pages/StudyIndicatorsPage").then((m) => ({ default: m.StudyIndicatorsPage })))
 
 function PageLoader() {
@@ -60,6 +61,7 @@ export default function App() {
                   <Route path="/profile" element={<ProfilePage />} />
                   <Route path="/estudio-captura" element={<StudyCapturePage />} />
                   <Route path="/estudio-ejecutar" element={<StudyExecutionPage />} />
+                  <Route path="/estudio-ejercicios" element={<StudyExercisesPage />} />
                   <Route path="/indicadores" element={<StudyIndicatorsPage />} />
                   <Route path="*" element={<Navigate to={`/${DEFAULT_PAGE}`} replace />} />
                 </Routes>

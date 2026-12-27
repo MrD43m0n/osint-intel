@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { ResourcesPage } from "./ResourcesPage"
 import { useResourceStore } from "../store/useResourceStore"
 import { useCopStore } from "../store/useCopStore"
+import { c2Service } from "../services/c2.service"
 
 const initialResourceState = {
   resources: [],
@@ -56,11 +57,14 @@ describe("ResourcesPage", () => {
     expect(fetchResourcesSpy).toHaveBeenCalledTimes(1)
   })
 
-  it("al montar carga los incidentes para poder asignar sin haber abierto el COP", () => {
-    const fetchIncidents = vi.fn().mockResolvedValue(undefined)
-    useCopStore.setState({ fetchIncidents } as never)
+  it("ofrece todos los incidentes activos al asignar, sin haber abierto el COP ni usar sus filtros", async () => {
+    vi.spyOn(c2Service, "listIncidents").mockResolvedValue({ incidents: sampleIncidents, total: 2, page: 1, page_size: 50 } as never)
+    useResourceStore.setState({ resources: sampleResources as never, fetchResources: vi.fn() })
     render(<ResourcesPage />)
-    expect(fetchIncidents).toHaveBeenCalledTimes(1)
+    await userEvent.click(screen.getAllByRole("button", { name: /Asignar a Incidente/ })[0])
+    expect(await screen.findByRole("option", { name: /Incendio en Miraflores/ })).toBeInTheDocument()
+    expect(screen.queryByRole("option", { name: /Incidente cerrado/ })).toBeNull()
+    expect(c2Service.listIncidents).toHaveBeenCalledWith()
   })
 
   it("muestra el mensaje de 'sin recursos' cuando la lista está vacía", () => {

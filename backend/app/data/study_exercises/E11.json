@@ -1,11 +1,268 @@
 {
   "codigo": "E11",
   "version": 1,
-  "titulo": "Pendiente de diseño (E11)",
-  "escenario": "",
+  "titulo": "Bloqueo de la Panamericana Sur: Chala (datos ficticios)",
+  "escenario": "Un grupo bloquea la Panamericana Sur en Chala y se acumulan buses y camiones. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
-  "tareas": [],
-  "semillas": [],
-  "registros_requeridos": [],
-  "informaciones_requeridas": []
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra como incidente el bloqueo de la vía en Chala. Regístralo una sola vez.",
+      "clave_respuesta": {
+        "origen": "E11-S01"
+      },
+      "modulo": "sutran",
+      "accion": "importar_fuente",
+      "guia": "Abre SUTRAN, ubica el evento en el mapa, ábrelo y pulsa «Importar a COP»."
+    },
+    {
+      "orden": 2,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Calcula y guarda el nivel de riesgo del incidente «Enfrentamiento en Atico».",
+      "clave_respuesta": {
+        "incidente": "E11-S06"
+      },
+      "modulo": "riesgo",
+      "accion": "evaluar_riesgo",
+      "guia": "Abre Analítica de Riesgo, pestaña «Evaluar Riesgo», elige el incidente y pulsa «Evaluar»."
+    },
+    {
+      "orden": 3,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Calcula y guarda el nivel de riesgo del incidente «Buses detenidos en Yauca».",
+      "clave_respuesta": {
+        "incidente": "E11-S05"
+      },
+      "modulo": "riesgo",
+      "accion": "evaluar_riesgo",
+      "guia": "Abre Analítica de Riesgo, pestaña «Evaluar Riesgo», elige el incidente y pulsa «Evaluar»."
+    },
+    {
+      "orden": 4,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Elabora el reporte de situación de todos los incidentes activos.",
+      "clave_respuesta": {
+        "alcance": "general"
+      },
+      "modulo": "sitrep",
+      "accion": "generar_sitrep",
+      "guia": "Abre SITREP, elige el alcance «General» y pulsa el botón de generar."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Cuántas alertas de vías hay en total, contando todos los estados?",
+      "clave_respuesta": {
+        "correcta": 4
+      },
+      "modulo": "sutran",
+      "accion": "consulta",
+      "guia": "Busca el dato en SUTRAN y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿En qué tramo hay un camión averiado?",
+      "clave_respuesta": {
+        "correcta": "Ocoña",
+        "opciones": [
+          "Lomas",
+          "Ocoña",
+          "Camaná",
+          "Chala"
+        ]
+      },
+      "modulo": "sutran",
+      "accion": "consulta",
+      "guia": "Busca el dato en SUTRAN y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E11-S01",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía interrumpido: Bloqueo con piedras, tramo Chala. Panamericana Sur km 620, Chala, Panamericana Sur PE-1S. Motivo: Humano.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "interrumpido",
+        "motivo": "HUMANO",
+        "evento": "Bloqueo con piedras, tramo Chala",
+        "afectacion": "Panamericana Sur km 620, Chala",
+        "nombre_carretera": "Panamericana Sur PE-1S",
+        "lat": -15.866,
+        "lng": -74.247,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E11-S02",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía restringido: Arena en la calzada, tramo Lomas. Panamericana Sur km 530, Lomas, Panamericana Sur PE-1S. Motivo: Fenómenos Naturales.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "restringido",
+        "motivo": "CLIMATOLOGICO",
+        "evento": "Arena en la calzada, tramo Lomas",
+        "afectacion": "Panamericana Sur km 530, Lomas",
+        "nombre_carretera": "Panamericana Sur PE-1S",
+        "lat": -15.55,
+        "lng": -74.83,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E11-S03",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía restringido: Camión averiado, tramo Ocoña. Panamericana Sur km 780, Ocoña, Panamericana Sur PE-1S. Motivo: Accidentes.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "restringido",
+        "motivo": "ACCIDENTES",
+        "evento": "Camión averiado, tramo Ocoña",
+        "afectacion": "Panamericana Sur km 780, Ocoña",
+        "nombre_carretera": "Panamericana Sur PE-1S",
+        "lat": -16.43,
+        "lng": -73.11,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E11-S04",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía normal: Obras concluidas, tramo Camaná. Panamericana Sur km 830, Camaná, Panamericana Sur PE-1S. Motivo: Infraestructura.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "normal",
+        "motivo": "INFRAESTRUCTURA",
+        "evento": "Obras concluidas, tramo Camaná",
+        "afectacion": "Panamericana Sur km 830, Camaná",
+        "nombre_carretera": "Panamericana Sur PE-1S",
+        "lat": -16.62,
+        "lng": -72.71,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E11-S05",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Buses detenidos en Yauca. Quince buses con pasajeros sin agua. Severidad medio; riesgo 60. Yauca.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "bloqueo_vial",
+        "title": "Buses detenidos en Yauca",
+        "description": "Quince buses con pasajeros sin agua.",
+        "severity": "medio",
+        "risk_score": 60,
+        "confidence": 0.7,
+        "region": "Arequipa",
+        "province": "Caravelí",
+        "district": "Yauca",
+        "location_text": "Yauca",
+        "lat": -15.66,
+        "lng": -74.53,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E11-S06",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Enfrentamiento en Atico. Lanzamiento de piedras; tres heridos. Severidad alto; riesgo 75. Atico.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "violencia",
+        "title": "Enfrentamiento en Atico",
+        "description": "Lanzamiento de piedras; tres heridos.",
+        "severity": "alto",
+        "risk_score": 75,
+        "confidence": 0.7,
+        "region": "Arequipa",
+        "province": "Caravelí",
+        "district": "Atico",
+        "location_text": "Atico",
+        "lat": -16.23,
+        "lng": -73.61,
+        "hace_min": 45
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E11-R01",
+      "descripcion": "Incidente por el bloqueo en Chala",
+      "fuente_origen": "E11-S01",
+      "criterio": {
+        "accion": "importar_fuente",
+        "origen": "E11-S01"
+      }
+    },
+    {
+      "clave": "E11-R02",
+      "descripcion": "Riesgo del enfrentamiento evaluado",
+      "fuente_origen": "E11-S06",
+      "criterio": {
+        "accion": "evaluar_riesgo",
+        "incidente": "E11-S06"
+      }
+    },
+    {
+      "clave": "E11-R03",
+      "descripcion": "Riesgo de los buses evaluado",
+      "fuente_origen": "E11-S05",
+      "criterio": {
+        "accion": "evaluar_riesgo",
+        "incidente": "E11-S05"
+      }
+    },
+    {
+      "clave": "E11-R04",
+      "descripcion": "Reporte de situación del corredor sur",
+      "fuente_origen": "SITREP",
+      "criterio": {
+        "accion": "generar_sitrep",
+        "alcance": "general"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E11-I01",
+      "descripcion": "Ubicación del bloqueo en Chala",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "importar_fuente",
+        "origen": "E11-S01"
+      }
+    },
+    {
+      "clave": "E11-I02",
+      "descripcion": "Nivel de riesgo del enfrentamiento",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "evaluar_riesgo",
+        "incidente": "E11-S06"
+      }
+    },
+    {
+      "clave": "E11-I03",
+      "descripcion": "Reporte de situación del corredor sur",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "generar_sitrep",
+        "alcance": "general"
+      }
+    }
+  ]
 }

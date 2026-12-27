@@ -1,11 +1,351 @@
 {
   "codigo": "E03",
   "version": 1,
-  "titulo": "Pendiente de diseño (E03)",
-  "escenario": "",
+  "titulo": "Incendio en galería comercial: Cercado de Lima (datos ficticios)",
+  "escenario": "Un incendio consume una galería de Mesa Redonda mientras hay otras emergencias en el centro de Lima. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
-  "tareas": [],
-  "semillas": [],
-  "registros_requeridos": [],
-  "informaciones_requeridas": []
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra como incidente el incendio en la galería comercial de Mesa Redonda. Regístralo una sola vez.",
+      "clave_respuesta": {
+        "origen": "E03-S01"
+      },
+      "modulo": "bomberos",
+      "accion": "importar_fuente",
+      "guia": "Abre Bomberos, ubica el evento en el mapa, ábrelo y pulsa «Importar a COP»."
+    },
+    {
+      "orden": 2,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Confirma el incidente «Humo denso en Barrios Altos», verificado por serenazgo.",
+      "clave_respuesta": {
+        "incidente": "E03-S04"
+      },
+      "modulo": "cop",
+      "accion": "confirmar",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y pulsa «Confirmar» en el detalle."
+    },
+    {
+      "orden": 3,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Asigna a «Humo denso en Barrios Altos» el equipo médico que está disponible.",
+      "clave_respuesta": {
+        "recurso": "E03-S07",
+        "incidente": "E03-S04"
+      },
+      "modulo": "recursos",
+      "accion": "asignar_recurso",
+      "guia": "Abre Recursos, ubica la unidad, pulsa «Asignar a Incidente», elige el incidente y pulsa «Asignar». Una unidad asignada ya no se puede cambiar."
+    },
+    {
+      "orden": 4,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Descarta el incidente que resultó ser una falsa alarma.",
+      "clave_respuesta": {
+        "incidente": "E03-S05"
+      },
+      "modulo": "cop",
+      "accion": "descartar",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y pulsa «Descartar» en el detalle."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Cuántas emergencias de Bomberos siguen en atención? No cuentes las cerradas.",
+      "clave_respuesta": {
+        "correcta": 2
+      },
+      "modulo": "bomberos",
+      "accion": "consulta",
+      "guia": "Busca el dato en Bomberos y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Qué unidad está fuera de servicio?",
+      "clave_respuesta": {
+        "correcta": "Equipo médico Rímac",
+        "opciones": [
+          "Equipo médico Centro",
+          "Equipo médico Rímac",
+          "Patrulla Abancay"
+        ]
+      },
+      "modulo": "recursos",
+      "accion": "consulta",
+      "guia": "Busca el dato en Recursos y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E03-S01",
+      "fuente": "Bomberos (simulado)",
+      "tipo": "reporte",
+      "contenido": "Incendio: Incendio en galería comercial de Mesa Redonda. Jr. Cusco cdra. 7, Lima. Estado: atendiendo. Unidades: 3.",
+      "modulo": "bomberos",
+      "datos": {
+        "tipo": "Incendio",
+        "detalle": "Incendio en galería comercial de Mesa Redonda",
+        "direccion": "Jr. Cusco cdra. 7",
+        "distrito": "Lima",
+        "lat": -12.0508,
+        "lng": -77.026,
+        "estado": "ATENDIENDO",
+        "hace_min": 25,
+        "maquinas": [
+          "M-4",
+          "RES-4",
+          "CIS-10"
+        ]
+      }
+    },
+    {
+      "clave": "E03-S02",
+      "fuente": "Bomberos (simulado)",
+      "tipo": "reporte",
+      "contenido": "Emergencia Médica: Persona desmayada en la vía pública. Av. Brasil cdra. 5, Breña. Estado: atendiendo. Unidades: 1.",
+      "modulo": "bomberos",
+      "datos": {
+        "tipo": "Emergencia Médica",
+        "detalle": "Persona desmayada en la vía pública",
+        "direccion": "Av. Brasil cdra. 5",
+        "distrito": "Breña",
+        "lat": -12.059,
+        "lng": -77.05,
+        "estado": "ATENDIENDO",
+        "hace_min": 25,
+        "maquinas": [
+          "AMB-22"
+        ]
+      }
+    },
+    {
+      "clave": "E03-S03",
+      "fuente": "Bomberos (simulado)",
+      "tipo": "reporte",
+      "contenido": "Incendio: Amago de incendio en vivienda. Jr. Trujillo cdra. 3, Rímac. Estado: cerrado. Unidades: 1.",
+      "modulo": "bomberos",
+      "datos": {
+        "tipo": "Incendio",
+        "detalle": "Amago de incendio en vivienda",
+        "direccion": "Jr. Trujillo cdra. 3",
+        "distrito": "Rímac",
+        "lat": -12.03,
+        "lng": -77.03,
+        "estado": "CERRADO",
+        "hace_min": 25,
+        "maquinas": [
+          "M-21"
+        ]
+      }
+    },
+    {
+      "clave": "E03-S04",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Humo denso en Barrios Altos. Vecinos y serenazgo confirman humo que viene del depósito contiguo a la galería. Severidad alto; riesgo 74. Barrios Altos.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "incendio",
+        "title": "Humo denso en Barrios Altos",
+        "description": "Vecinos y serenazgo confirman humo que viene del depósito contiguo a la galería.",
+        "severity": "alto",
+        "risk_score": 74,
+        "confidence": 0.7,
+        "region": "Lima",
+        "province": "Lima",
+        "district": "Lima",
+        "location_text": "Barrios Altos",
+        "lat": -12.047,
+        "lng": -77.013,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E03-S05",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Alarma de humo en La Victoria. La unidad en el lugar informa que fue una falsa alarma: no hay fuego. Severidad bajo; riesgo 18. Gamarra.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "incendio",
+        "title": "Alarma de humo en La Victoria",
+        "description": "La unidad en el lugar informa que fue una falsa alarma: no hay fuego.",
+        "severity": "bajo",
+        "risk_score": 18,
+        "confidence": 0.7,
+        "region": "Lima",
+        "province": "Lima",
+        "district": "La Victoria",
+        "location_text": "Gamarra",
+        "lat": -12.068,
+        "lng": -77.014,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E03-S06",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Choque en la avenida Tacna. Un carril cerrado, sin heridos. Severidad bajo; riesgo 22. Av. Tacna.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "accidente_transito",
+        "title": "Choque en la avenida Tacna",
+        "description": "Un carril cerrado, sin heridos.",
+        "severity": "bajo",
+        "risk_score": 22,
+        "confidence": 0.7,
+        "region": "Lima",
+        "province": "Lima",
+        "district": "Lima",
+        "location_text": "Av. Tacna",
+        "lat": -12.04,
+        "lng": -77.038,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E03-S07",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Equipo médico Centro (MED-01): disponible. Equipo: oxígeno, camillas.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "equipo_medico",
+        "name": "Equipo médico Centro",
+        "call_sign": "MED-01",
+        "region": "Lima",
+        "lat": -12.05,
+        "lng": -77.04,
+        "status": "disponible",
+        "equipment": [
+          "oxígeno",
+          "camillas"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E03-S08",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Equipo médico Rímac (MED-02): fuera servicio. Equipo: camillas.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "equipo_medico",
+        "name": "Equipo médico Rímac",
+        "call_sign": "MED-02",
+        "region": "Lima",
+        "lat": -12.025,
+        "lng": -77.03,
+        "status": "fuera_servicio",
+        "equipment": [
+          "camillas"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E03-S09",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Patrulla Abancay (PAT-11): disponible. Equipo: radio, conos.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "patrulla",
+        "name": "Patrulla Abancay",
+        "call_sign": "PAT-11",
+        "region": "Lima",
+        "lat": -12.053,
+        "lng": -77.03,
+        "status": "disponible",
+        "equipment": [
+          "radio",
+          "conos"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E03-R01",
+      "descripcion": "Incidente por el incendio de Mesa Redonda",
+      "fuente_origen": "E03-S01",
+      "criterio": {
+        "accion": "importar_fuente",
+        "origen": "E03-S01"
+      }
+    },
+    {
+      "clave": "E03-R02",
+      "descripcion": "Humo en Barrios Altos confirmado",
+      "fuente_origen": "E03-S04",
+      "criterio": {
+        "accion": "confirmar",
+        "incidente": "E03-S04"
+      }
+    },
+    {
+      "clave": "E03-R03",
+      "descripcion": "Equipo médico asignado a Barrios Altos",
+      "fuente_origen": "E03-S07",
+      "criterio": {
+        "accion": "asignar_recurso",
+        "recurso": "E03-S07",
+        "incidente": "E03-S04"
+      }
+    },
+    {
+      "clave": "E03-R04",
+      "descripcion": "Falsa alarma de La Victoria descartada",
+      "fuente_origen": "E03-S05",
+      "criterio": {
+        "accion": "descartar",
+        "incidente": "E03-S05"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E03-I01",
+      "descripcion": "Ubicación del incendio de Mesa Redonda",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "importar_fuente",
+        "origen": "E03-S01"
+      }
+    },
+    {
+      "clave": "E03-I02",
+      "descripcion": "Verificación del humo en Barrios Altos",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "confirmar",
+        "incidente": "E03-S04"
+      }
+    },
+    {
+      "clave": "E03-I03",
+      "descripcion": "Equipo médico asignado",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "asignar_recurso",
+        "recurso": "E03-S07",
+        "incidente": "E03-S04"
+      }
+    }
+  ]
 }

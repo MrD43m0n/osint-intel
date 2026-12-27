@@ -2,26 +2,26 @@
   "codigo": "E01",
   "version": 3,
   "titulo": "Huaico en la Carretera Central: Chosica y Chaclacayo (datos ficticios)",
-  "escenario": "Tras lluvias intensas, un huaico interrumpe la Carretera Central en Chosica y un puesto de salud de Chaclacayo queda sin energía. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
+  "escenario": "Tras lluvias intensas, los huaicos afectan Chosica, interrumpen la Carretera Central en Ricardo Palma y un puesto de salud de Chaclacayo queda sin energía. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
   "tareas": [
     {
       "orden": 1,
       "tipo": "registro",
       "perfil": "operador",
-      "instruccion": "Registra como incidente la interrupción de la Carretera Central por el huaico en el tramo Chosica. Regístralo una sola vez.",
+      "instruccion": "Registra como incidente la interrupción de la Carretera Central por el huaico en el tramo Ricardo Palma. Regístralo una sola vez.",
       "clave_respuesta": {
         "origen": "E01-S01"
       },
       "modulo": "sutran",
       "accion": "importar_fuente",
-      "guia": "Abre SUTRAN, ubica el evento en el mapa, ábrelo y pulsa el botón para enviarlo al COP."
+      "guia": "Abre SUTRAN, ubica el evento en el mapa, ábrelo y pulsa «Importar a COP»."
     },
     {
       "orden": 2,
       "tipo": "registro",
       "perfil": "operador",
-      "instruccion": "Registra un incidente nuevo por el corte de energía del puesto de salud de Chaclacayo. Tipo: corte_energia. Severidad: alta. Región: Lima. Usa las coordenadas que indica la fuente.",
+      "instruccion": "Registra un incidente nuevo por el corte de energía del puesto de salud de Chaclacayo. Tipo: corte_energia. Severidad: Alto. Región: Lima. Usa las coordenadas que indica la fuente.",
       "clave_respuesta": {
         "tipo_incidente": "corte_energia",
         "severidad": "alto",
@@ -40,14 +40,14 @@
       "orden": 3,
       "tipo": "actualizacion",
       "perfil": "operador",
-      "instruccion": "Actualiza a crítica la severidad del incidente «Huaico en la quebrada Pedregal», porque el flujo alcanzó viviendas.",
+      "instruccion": "Cambia a «Crítico» la severidad del incidente «Huaico en la quebrada Pedregal», porque el flujo alcanzó viviendas.",
       "clave_respuesta": {
         "incidente": "E01-S06",
         "severidad": "critico"
       },
       "modulo": "cop",
       "accion": "cambiar_severidad",
-      "guia": "En el COP, abre el incidente desde el mapa y cambia su severidad en el detalle."
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y cambia su severidad en el detalle."
     },
     {
       "orden": 4,
@@ -78,7 +78,7 @@
       "orden": 6,
       "tipo": "consulta",
       "perfil": "operador",
-      "instruccion": "De los incidentes que estaban en el COP al empezar, ¿cuál tiene el puntaje de riesgo más alto?",
+      "instruccion": "De los incidentes ya reportados al empezar el ejercicio, ¿cuál tiene el puntaje de riesgo más alto?",
       "clave_respuesta": {
         "correcta": "Huaico en la quebrada Pedregal",
         "opciones": [
@@ -97,29 +97,12 @@
       "clave": "E01-S01",
       "fuente": "SUTRAN (simulado)",
       "tipo": "dato_abierto",
-      "contenido": "Vía interrumpido: Huaico sobre la calzada, tramo Chosica. Carretera Central km 34, Chosica, Carretera Central PE-22.",
+      "contenido": "Vía interrumpido: Huaico sobre la calzada, tramo Ricardo Palma. Carretera Central km 38, Ricardo Palma, Carretera Central PE-22. Motivo: Fenómenos Naturales.",
       "modulo": "sutran",
       "datos": {
         "tipo_estado": "interrumpido",
         "motivo": "CLIMATOLOGICO",
-        "evento": "Huaico sobre la calzada, tramo Chosica",
-        "afectacion": "Carretera Central km 34, Chosica",
-        "nombre_carretera": "Carretera Central PE-22",
-        "lat": -11.9361,
-        "lng": -76.6972,
-        "hace_min": 30
-      }
-    },
-    {
-      "clave": "E01-S02",
-      "fuente": "SUTRAN (simulado)",
-      "tipo": "dato_abierto",
-      "contenido": "Vía restringido: Lodo en un carril, tramo Ricardo Palma. Carretera Central km 38, Ricardo Palma, Carretera Central PE-22.",
-      "modulo": "sutran",
-      "datos": {
-        "tipo_estado": "restringido",
-        "motivo": "CLIMATOLOGICO",
-        "evento": "Lodo en un carril, tramo Ricardo Palma",
+        "evento": "Huaico sobre la calzada, tramo Ricardo Palma",
         "afectacion": "Carretera Central km 38, Ricardo Palma",
         "nombre_carretera": "Carretera Central PE-22",
         "lat": -11.923,
@@ -128,19 +111,36 @@
       }
     },
     {
+      "clave": "E01-S02",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía restringido: Lodo en un carril, tramo Cocachacra. Carretera Central km 52, Cocachacra, Carretera Central PE-22. Motivo: Fenómenos Naturales.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "restringido",
+        "motivo": "CLIMATOLOGICO",
+        "evento": "Lodo en un carril, tramo Cocachacra",
+        "afectacion": "Carretera Central km 52, Cocachacra",
+        "nombre_carretera": "Carretera Central PE-22",
+        "lat": -11.911,
+        "lng": -76.54,
+        "hace_min": 30
+      }
+    },
+    {
       "clave": "E01-S03",
       "fuente": "SUTRAN (simulado)",
       "tipo": "dato_abierto",
-      "contenido": "Vía interrumpido: Caída de rocas, tramo Corcona. Carretera Central km 48, Corcona, Carretera Central PE-22.",
+      "contenido": "Vía interrumpido: Caída de rocas, tramo Matucana. Carretera Central km 75, Matucana, Carretera Central PE-22. Motivo: Fenómenos Naturales.",
       "modulo": "sutran",
       "datos": {
         "tipo_estado": "interrumpido",
         "motivo": "CLIMATOLOGICO",
-        "evento": "Caída de rocas, tramo Corcona",
-        "afectacion": "Carretera Central km 48, Corcona",
+        "evento": "Caída de rocas, tramo Matucana",
+        "afectacion": "Carretera Central km 75, Matucana",
         "nombre_carretera": "Carretera Central PE-22",
-        "lat": -11.905,
-        "lng": -76.583,
+        "lat": -11.845,
+        "lng": -76.386,
         "hace_min": 30
       }
     },
@@ -247,7 +247,7 @@
       "clave": "E01-S09",
       "fuente": "Parte de unidades (simulado)",
       "tipo": "reporte",
-      "contenido": "Brigada de rescate Chosica (RES-01): disponible. Equipo: cuerdas, camillas, motobomba. 8 personas",
+      "contenido": "Brigada de rescate Chosica (RES-01): disponible. Equipo: cuerdas, camillas, motobomba.",
       "modulo": "recursos",
       "datos": {
         "unit_type": "brigada",
@@ -262,7 +262,7 @@
           "camillas",
           "motobomba"
         ],
-        "capacity": "8 personas",
+        "capacity": "",
         "eta_minutes": null
       }
     },
@@ -270,7 +270,7 @@
       "clave": "E01-S10",
       "fuente": "Parte de unidades (simulado)",
       "tipo": "reporte",
-      "contenido": "Brigada de rescate Ate (RES-02): fuera servicio. Equipo: cuerdas. 6 personas",
+      "contenido": "Brigada de rescate Ate (RES-02): fuera servicio. Equipo: cuerdas.",
       "modulo": "recursos",
       "datos": {
         "unit_type": "brigada",
@@ -283,7 +283,7 @@
         "equipment": [
           "cuerdas"
         ],
-        "capacity": "6 personas",
+        "capacity": "",
         "eta_minutes": null
       }
     },
@@ -312,7 +312,7 @@
   "registros_requeridos": [
     {
       "clave": "E01-R01",
-      "descripcion": "Incidente por la interrupción de la Carretera Central en Chosica",
+      "descripcion": "Incidente por la interrupción de la Carretera Central en Ricardo Palma",
       "fuente_origen": "E01-S01",
       "criterio": {
         "accion": "importar_fuente",
@@ -359,7 +359,7 @@
   "informaciones_requeridas": [
     {
       "clave": "E01-I01",
-      "descripcion": "Ubicación del cierre de la Carretera Central en Chosica",
+      "descripcion": "Ubicación del cierre de la Carretera Central en Ricardo Palma",
       "plazo_min": 10,
       "evidencia": {
         "accion": "importar_fuente",

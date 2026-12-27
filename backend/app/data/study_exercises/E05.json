@@ -1,11 +1,354 @@
 {
   "codigo": "E05",
   "version": 1,
-  "titulo": "Pendiente de diseño (E05)",
-  "escenario": "",
+  "titulo": "Bloqueo de la Panamericana Sur: Atocongo (datos ficticios)",
+  "escenario": "Un camión volcado bloquea la Panamericana Sur a la altura de Atocongo en hora punta. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
-  "tareas": [],
-  "semillas": [],
-  "registros_requeridos": [],
-  "informaciones_requeridas": []
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra como incidente el bloqueo por el camión volcado en Atocongo. Regístralo una sola vez.",
+      "clave_respuesta": {
+        "origen": "E05-S01"
+      },
+      "modulo": "sutran",
+      "accion": "importar_fuente",
+      "guia": "Abre SUTRAN, ubica el evento en el mapa, ábrelo y pulsa «Importar a COP»."
+    },
+    {
+      "orden": 2,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Calcula y guarda el nivel de riesgo del incidente «Derrame de combustible en Benavides».",
+      "clave_respuesta": {
+        "incidente": "E05-S04"
+      },
+      "modulo": "riesgo",
+      "accion": "evaluar_riesgo",
+      "guia": "Abre Analítica de Riesgo, pestaña «Evaluar Riesgo», elige el incidente y pulsa «Evaluar»."
+    },
+    {
+      "orden": 3,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Crea una tarea de prioridad alta para retirar los vehículos del «Derrame de combustible en Benavides» y asígnala a la Grúa pesada Surco (GRU-02).",
+      "clave_respuesta": {
+        "incidente": "E05-S04",
+        "prioridad": "alta",
+        "responsable": "GRU-02"
+      },
+      "modulo": "tareas",
+      "accion": "crear_tarea",
+      "guia": "Abre Tareas, pulsa «Nueva Tarea» y completa el título, el incidente, el responsable y la prioridad."
+    },
+    {
+      "orden": 4,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Marca como completada la tarea «Coordinar transbordo de pasajeros», porque la empresa informó que ya terminó.",
+      "clave_respuesta": {
+        "tarea": "E05-S09"
+      },
+      "modulo": "tareas",
+      "accion": "completar_tarea",
+      "guia": "Abre Tareas, ubica la tarea y pulsa «Completar»."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Cuál es el motivo de la restricción en Lurín?",
+      "clave_respuesta": {
+        "correcta": "Infraestructura",
+        "opciones": [
+          "Accidentes",
+          "Infraestructura",
+          "Humano",
+          "Fenómenos Naturales"
+        ]
+      },
+      "modulo": "sutran",
+      "accion": "consulta",
+      "guia": "Busca el dato en SUTRAN y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Qué prioridad tiene la tarea «Cercar el derrame de combustible»?",
+      "clave_respuesta": {
+        "correcta": "Alta",
+        "opciones": [
+          "Alta",
+          "Media",
+          "Baja"
+        ]
+      },
+      "modulo": "tareas",
+      "accion": "consulta",
+      "guia": "Busca el dato en Tareas y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E05-S01",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía interrumpido: Camión volcado, puente Atocongo. Panamericana Sur km 11, San Juan de Miraflores, Panamericana Sur PE-1S. Motivo: Accidentes.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "interrumpido",
+        "motivo": "ACCIDENTES",
+        "evento": "Camión volcado, puente Atocongo",
+        "afectacion": "Panamericana Sur km 11, San Juan de Miraflores",
+        "nombre_carretera": "Panamericana Sur PE-1S",
+        "lat": -12.148,
+        "lng": -76.982,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E05-S02",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía restringido: Obras en el carril derecho, Lurín. Panamericana Sur km 35, Lurín, Panamericana Sur PE-1S. Motivo: Infraestructura.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "restringido",
+        "motivo": "INFRAESTRUCTURA",
+        "evento": "Obras en el carril derecho, Lurín",
+        "afectacion": "Panamericana Sur km 35, Lurín",
+        "nombre_carretera": "Panamericana Sur PE-1S",
+        "lat": -12.28,
+        "lng": -76.87,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E05-S03",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía restringido: Desvío por evento deportivo, Punta Hermosa. Panamericana Sur km 44, Punta Hermosa, Panamericana Sur PE-1S. Motivo: Humano.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "restringido",
+        "motivo": "HUMANO",
+        "evento": "Desvío por evento deportivo, Punta Hermosa",
+        "afectacion": "Panamericana Sur km 44, Punta Hermosa",
+        "nombre_carretera": "Panamericana Sur PE-1S",
+        "lat": -12.335,
+        "lng": -76.82,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E05-S04",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Derrame de combustible en Benavides. Combustible en dos carriles, cerca de un grifo. Severidad alto; riesgo 70. Puente Benavides.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "materiales_peligrosos",
+        "title": "Derrame de combustible en Benavides",
+        "description": "Combustible en dos carriles, cerca de un grifo.",
+        "severity": "alto",
+        "risk_score": 70,
+        "confidence": 0.7,
+        "region": "Lima",
+        "province": "Lima",
+        "district": "Santiago de Surco",
+        "location_text": "Puente Benavides",
+        "lat": -12.127,
+        "lng": -76.975,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E05-S05",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Bus averiado en Villa El Salvador. Pasajeros esperando transbordo. Severidad bajo; riesgo 30. Panamericana Sur km 19.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "accidente_transito",
+        "title": "Bus averiado en Villa El Salvador",
+        "description": "Pasajeros esperando transbordo.",
+        "severity": "bajo",
+        "risk_score": 30,
+        "confidence": 0.7,
+        "region": "Lima",
+        "province": "Lima",
+        "district": "Villa El Salvador",
+        "location_text": "Panamericana Sur km 19",
+        "lat": -12.213,
+        "lng": -76.92,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E05-S06",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Patrulla Sur (PAT-21): disponible. Equipo: conos, radio.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "patrulla",
+        "name": "Patrulla Sur",
+        "call_sign": "PAT-21",
+        "region": "Lima",
+        "lat": -12.16,
+        "lng": -76.97,
+        "status": "disponible",
+        "equipment": [
+          "conos",
+          "radio"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E05-S07",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Grúa pesada Surco (GRU-02): disponible. Equipo: grúa.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "vehiculo",
+        "name": "Grúa pesada Surco",
+        "call_sign": "GRU-02",
+        "region": "Lima",
+        "lat": -12.13,
+        "lng": -76.99,
+        "status": "disponible",
+        "equipment": [
+          "grúa"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E05-S08",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Patrulla Lurín (PAT-22): fuera servicio. Equipo: radio.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "patrulla",
+        "name": "Patrulla Lurín",
+        "call_sign": "PAT-22",
+        "region": "Lima",
+        "lat": -12.27,
+        "lng": -76.87,
+        "status": "fuera_servicio",
+        "equipment": [
+          "radio"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E05-S09",
+      "fuente": "Agenda operativa (simulada)",
+      "tipo": "nota",
+      "contenido": "Tarea pendiente, prioridad media: Coordinar transbordo de pasajeros. El transbordo ya terminó según la empresa. Asignada a: PAT-21.",
+      "modulo": "tareas",
+      "datos": {
+        "incidente": "E05-S05",
+        "title": "Coordinar transbordo de pasajeros",
+        "priority": "media",
+        "description": "El transbordo ya terminó según la empresa.",
+        "assigned_to": "PAT-21"
+      }
+    },
+    {
+      "clave": "E05-S10",
+      "fuente": "Agenda operativa (simulada)",
+      "tipo": "nota",
+      "contenido": "Tarea pendiente, prioridad alta: Cercar el derrame de combustible. Aislar 50 metros. Asignada a: PAT-21.",
+      "modulo": "tareas",
+      "datos": {
+        "incidente": "E05-S04",
+        "title": "Cercar el derrame de combustible",
+        "priority": "alta",
+        "description": "Aislar 50 metros.",
+        "assigned_to": "PAT-21"
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E05-R01",
+      "descripcion": "Incidente por el bloqueo en Atocongo",
+      "fuente_origen": "E05-S01",
+      "criterio": {
+        "accion": "importar_fuente",
+        "origen": "E05-S01"
+      }
+    },
+    {
+      "clave": "E05-R02",
+      "descripcion": "Riesgo del derrame evaluado",
+      "fuente_origen": "E05-S04",
+      "criterio": {
+        "accion": "evaluar_riesgo",
+        "incidente": "E05-S04"
+      }
+    },
+    {
+      "clave": "E05-R03",
+      "descripcion": "Tarea de retiro de vehículos en Benavides",
+      "fuente_origen": "E05-S04",
+      "criterio": {
+        "accion": "crear_tarea",
+        "incidente": "E05-S04",
+        "prioridad": "alta",
+        "responsable": "GRU-02"
+      }
+    },
+    {
+      "clave": "E05-R04",
+      "descripcion": "Transbordo completado",
+      "fuente_origen": "E05-S09",
+      "criterio": {
+        "accion": "completar_tarea",
+        "tarea": "E05-S09"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E05-I01",
+      "descripcion": "Ubicación del bloqueo en Atocongo",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "importar_fuente",
+        "origen": "E05-S01"
+      }
+    },
+    {
+      "clave": "E05-I02",
+      "descripcion": "Nivel de riesgo del derrame",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "evaluar_riesgo",
+        "incidente": "E05-S04"
+      }
+    },
+    {
+      "clave": "E05-I03",
+      "descripcion": "Responsable del retiro de vehículos",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "crear_tarea",
+        "incidente": "E05-S04",
+        "prioridad": "alta",
+        "responsable": "GRU-02"
+      }
+    }
+  ]
 }

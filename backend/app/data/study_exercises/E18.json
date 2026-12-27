@@ -1,11 +1,354 @@
 {
   "codigo": "E18",
   "version": 1,
-  "titulo": "Pendiente de diseño (E18)",
-  "escenario": "",
+  "titulo": "Incendio en el parque industrial: Villa El Salvador (datos ficticios)",
+  "escenario": "Un taller de muebles arde en el parque industrial de Villa El Salvador. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
-  "tareas": [],
-  "semillas": [],
-  "registros_requeridos": [],
-  "informaciones_requeridas": []
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra como incidente el incendio en el taller de muebles. Regístralo una sola vez.",
+      "clave_respuesta": {
+        "origen": "E18-S01"
+      },
+      "modulo": "bomberos",
+      "accion": "importar_fuente",
+      "guia": "Abre Bomberos, ubica el evento en el mapa, ábrelo y pulsa «Importar a COP»."
+    },
+    {
+      "orden": 2,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Asigna a «Solventes en almacén vecino» la unidad que tiene trajes químicos.",
+      "clave_respuesta": {
+        "recurso": "E18-S06",
+        "incidente": "E18-S04"
+      },
+      "modulo": "recursos",
+      "accion": "asignar_recurso",
+      "guia": "Abre Recursos, ubica la unidad, pulsa «Asignar a Incidente», elige el incidente y pulsa «Asignar». Una unidad asignada ya no se puede cambiar."
+    },
+    {
+      "orden": 3,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Asigna a «Evacuación de colegio en el sector 2» la patrulla disponible.",
+      "clave_respuesta": {
+        "recurso": "E18-S07",
+        "incidente": "E18-S05"
+      },
+      "modulo": "recursos",
+      "accion": "asignar_recurso",
+      "guia": "Abre Recursos, ubica la unidad, pulsa «Asignar a Incidente», elige el incidente y pulsa «Asignar». Una unidad asignada ya no se puede cambiar."
+    },
+    {
+      "orden": 4,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Elabora el reporte de situación de todos los incidentes activos.",
+      "clave_respuesta": {
+        "alcance": "general"
+      },
+      "modulo": "sitrep",
+      "accion": "generar_sitrep",
+      "guia": "Abre SITREP, elige el alcance «General» y pulsa el botón de generar."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Cuántas unidades de Bomberos atienden el incendio del taller de muebles?",
+      "clave_respuesta": {
+        "correcta": 4
+      },
+      "modulo": "bomberos",
+      "accion": "consulta",
+      "guia": "Busca el dato en Bomberos y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Qué unidad está fuera de servicio?",
+      "clave_respuesta": {
+        "correcta": "Brigada de rescate Lurín",
+        "opciones": [
+          "Brigada de materiales peligrosos",
+          "Patrulla Villa",
+          "Brigada de rescate Lurín",
+          "Cisterna de agua Villa"
+        ]
+      },
+      "modulo": "recursos",
+      "accion": "consulta",
+      "guia": "Busca el dato en Recursos y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E18-S01",
+      "fuente": "Bomberos (simulado)",
+      "tipo": "reporte",
+      "contenido": "Incendio: Incendio en taller de muebles. Av. El Sol, parque industrial, Villa El Salvador. Estado: atendiendo. Unidades: 4.",
+      "modulo": "bomberos",
+      "datos": {
+        "tipo": "Incendio",
+        "detalle": "Incendio en taller de muebles",
+        "direccion": "Av. El Sol, parque industrial",
+        "distrito": "Villa El Salvador",
+        "lat": -12.198,
+        "lng": -76.945,
+        "estado": "ATENDIENDO",
+        "hace_min": 25,
+        "maquinas": [
+          "M-105",
+          "M-106",
+          "CIS-105",
+          "ESC-1"
+        ]
+      }
+    },
+    {
+      "clave": "E18-S02",
+      "fuente": "Bomberos (simulado)",
+      "tipo": "reporte",
+      "contenido": "Incendio: Incendio en vivienda de madera. Asentamiento Virgen de Lourdes, Villa María del Triunfo. Estado: atendiendo. Unidades: 1.",
+      "modulo": "bomberos",
+      "datos": {
+        "tipo": "Incendio",
+        "detalle": "Incendio en vivienda de madera",
+        "direccion": "Asentamiento Virgen de Lourdes",
+        "distrito": "Villa María del Triunfo",
+        "lat": -12.15,
+        "lng": -76.93,
+        "estado": "ATENDIENDO",
+        "hace_min": 25,
+        "maquinas": [
+          "M-106"
+        ]
+      }
+    },
+    {
+      "clave": "E18-S03",
+      "fuente": "Bomberos (simulado)",
+      "tipo": "reporte",
+      "contenido": "Emergencia Médica: Adulto mayor con dolor en el pecho. Av. Huaylas cdra. 10, Chorrillos. Estado: cerrado. Unidades: 1.",
+      "modulo": "bomberos",
+      "datos": {
+        "tipo": "Emergencia Médica",
+        "detalle": "Adulto mayor con dolor en el pecho",
+        "direccion": "Av. Huaylas cdra. 10",
+        "distrito": "Chorrillos",
+        "lat": -12.18,
+        "lng": -77.01,
+        "estado": "CERRADO",
+        "hace_min": 25,
+        "maquinas": [
+          "AMB-6"
+        ]
+      }
+    },
+    {
+      "clave": "E18-S04",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Solventes en almacén vecino. Tambores de solvente junto al taller en llamas. Severidad alto; riesgo 87. Parque industrial, manzana B.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "materiales_peligrosos",
+        "title": "Solventes en almacén vecino",
+        "description": "Tambores de solvente junto al taller en llamas.",
+        "severity": "alto",
+        "risk_score": 87,
+        "confidence": 0.7,
+        "region": "Lima",
+        "province": "Lima",
+        "district": "Villa El Salvador",
+        "location_text": "Parque industrial, manzana B",
+        "lat": -12.215,
+        "lng": -76.955,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E18-S05",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Evacuación de colegio en el sector 2. Quinientos alumnos en la vía pública. Severidad alto; riesgo 72. Sector 2.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "rescate",
+        "title": "Evacuación de colegio en el sector 2",
+        "description": "Quinientos alumnos en la vía pública.",
+        "severity": "alto",
+        "risk_score": 72,
+        "confidence": 0.7,
+        "region": "Lima",
+        "province": "Lima",
+        "district": "Villa El Salvador",
+        "location_text": "Sector 2",
+        "lat": -12.225,
+        "lng": -76.925,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E18-S06",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Brigada de materiales peligrosos (MAT-01): disponible. Equipo: trajes químicos, espuma.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "brigada",
+        "name": "Brigada de materiales peligrosos",
+        "call_sign": "MAT-01",
+        "region": "Lima",
+        "lat": -12.19,
+        "lng": -76.96,
+        "status": "disponible",
+        "equipment": [
+          "trajes químicos",
+          "espuma"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E18-S07",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Patrulla Villa (PAT-71): disponible. Equipo: radio, conos.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "patrulla",
+        "name": "Patrulla Villa",
+        "call_sign": "PAT-71",
+        "region": "Lima",
+        "lat": -12.21,
+        "lng": -76.94,
+        "status": "disponible",
+        "equipment": [
+          "radio",
+          "conos"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E18-S08",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Brigada de rescate Lurín (RES-71): fuera servicio. Equipo: cuerdas.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "brigada",
+        "name": "Brigada de rescate Lurín",
+        "call_sign": "RES-71",
+        "region": "Lima",
+        "lat": -12.27,
+        "lng": -76.87,
+        "status": "fuera_servicio",
+        "equipment": [
+          "cuerdas"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E18-S09",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Cisterna de agua Villa (CIS-71): disponible. Equipo: agua.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "vehiculo",
+        "name": "Cisterna de agua Villa",
+        "call_sign": "CIS-71",
+        "region": "Lima",
+        "lat": -12.213,
+        "lng": -76.936,
+        "status": "disponible",
+        "equipment": [
+          "agua"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E18-R01",
+      "descripcion": "Incidente por el incendio del taller",
+      "fuente_origen": "E18-S01",
+      "criterio": {
+        "accion": "importar_fuente",
+        "origen": "E18-S01"
+      }
+    },
+    {
+      "clave": "E18-R02",
+      "descripcion": "Brigada especializada asignada a los solventes",
+      "fuente_origen": "E18-S06",
+      "criterio": {
+        "accion": "asignar_recurso",
+        "recurso": "E18-S06",
+        "incidente": "E18-S04"
+      }
+    },
+    {
+      "clave": "E18-R03",
+      "descripcion": "Patrulla asignada al colegio",
+      "fuente_origen": "E18-S07",
+      "criterio": {
+        "accion": "asignar_recurso",
+        "recurso": "E18-S07",
+        "incidente": "E18-S05"
+      }
+    },
+    {
+      "clave": "E18-R04",
+      "descripcion": "Reporte de situación del parque industrial",
+      "fuente_origen": "SITREP",
+      "criterio": {
+        "accion": "generar_sitrep",
+        "alcance": "general"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E18-I01",
+      "descripcion": "Ubicación del taller en llamas",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "importar_fuente",
+        "origen": "E18-S01"
+      }
+    },
+    {
+      "clave": "E18-I02",
+      "descripcion": "Brigada asignada a los solventes",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "asignar_recurso",
+        "recurso": "E18-S06",
+        "incidente": "E18-S04"
+      }
+    },
+    {
+      "clave": "E18-I03",
+      "descripcion": "Reporte de situación del parque industrial",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "generar_sitrep",
+        "alcance": "general"
+      }
+    }
+  ]
 }

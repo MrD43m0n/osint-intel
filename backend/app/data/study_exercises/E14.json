@@ -1,11 +1,350 @@
 {
   "codigo": "E14",
   "version": 1,
-  "titulo": "Pendiente de diseño (E14)",
-  "escenario": "",
+  "titulo": "Alerta por la laguna Palcacocha: Huaraz (datos ficticios)",
+  "escenario": "El nivel de la laguna Palcacocha sube y Huaraz se prepara para una posible evacuación. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
   "estado": "borrador",
-  "tareas": [],
-  "semillas": [],
-  "registros_requeridos": [],
-  "informaciones_requeridas": []
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Cambia a «Crítico» la severidad del incidente «Nivel alto en laguna Palcacocha», por la avalancha de hielo.",
+      "clave_respuesta": {
+        "incidente": "E14-S01",
+        "severidad": "critico"
+      },
+      "modulo": "cop",
+      "accion": "cambiar_severidad",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y cambia su severidad en el detalle."
+    },
+    {
+      "orden": 2,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Asigna a «Nivel alto en laguna Palcacocha» el dron disponible.",
+      "clave_respuesta": {
+        "recurso": "E14-S06",
+        "incidente": "E14-S01"
+      },
+      "modulo": "recursos",
+      "accion": "asignar_recurso",
+      "guia": "Abre Recursos, ubica la unidad, pulsa «Asignar a Incidente», elige el incidente y pulsa «Asignar». Una unidad asignada ya no se puede cambiar."
+    },
+    {
+      "orden": 3,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Confirma el incidente «Lodo en el río Quillcay», verificado por el vigía.",
+      "clave_respuesta": {
+        "incidente": "E14-S02"
+      },
+      "modulo": "cop",
+      "accion": "confirmar",
+      "guia": "En el COP, abre el incidente desde el mapa (puedes filtrarlo con «Buscar incidentes» y «Actualizar») y pulsa «Confirmar» en el detalle."
+    },
+    {
+      "orden": 4,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Elabora el reporte de situación solo de los incidentes críticos y altos.",
+      "clave_respuesta": {
+        "alcance": "criticos"
+      },
+      "modulo": "sitrep",
+      "accion": "generar_sitrep",
+      "guia": "Abre SITREP, elige el alcance «Críticos» y pulsa el botón de generar."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Cuántos metros subió el nivel de la laguna Palcacocha?",
+      "clave_respuesta": {
+        "correcta": 3
+      },
+      "modulo": "cop",
+      "accion": "consulta",
+      "guia": "Busca el dato en Puesto de Comando (COP) y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Qué unidad tiene megáfonos?",
+      "clave_respuesta": {
+        "correcta": "Brigada de evacuación Huaraz",
+        "opciones": [
+          "Dron de altura Huaraz",
+          "Dron Carhuaz",
+          "Brigada de evacuación Huaraz",
+          "Patrulla Independencia"
+        ]
+      },
+      "modulo": "recursos",
+      "accion": "consulta",
+      "guia": "Busca el dato en Recursos y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E14-S01",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Nivel alto en laguna Palcacocha. El nivel subió 3 metros por una avalancha de hielo. Severidad alto; riesgo 91. Laguna Palcacocha.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "inundacion",
+        "title": "Nivel alto en laguna Palcacocha",
+        "description": "El nivel subió 3 metros por una avalancha de hielo.",
+        "severity": "alto",
+        "risk_score": 91,
+        "confidence": 0.7,
+        "region": "Áncash",
+        "province": "Huaraz",
+        "district": "Independencia",
+        "location_text": "Laguna Palcacocha",
+        "lat": -9.397,
+        "lng": -77.38,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E14-S02",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Lodo en el río Quillcay. El vigía de Nueva Florida lo verificó. Severidad alto; riesgo 69. Río Quillcay.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "huaico",
+        "title": "Lodo en el río Quillcay",
+        "description": "El vigía de Nueva Florida lo verificó.",
+        "severity": "alto",
+        "risk_score": 69,
+        "confidence": 0.7,
+        "region": "Áncash",
+        "province": "Huaraz",
+        "district": "Huaraz",
+        "location_text": "Río Quillcay",
+        "lat": -9.525,
+        "lng": -77.52,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E14-S03",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Derrumbe menor en Recuay. Paso alternado. Severidad bajo; riesgo 27. Recuay.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "bloqueo_vial",
+        "title": "Derrumbe menor en Recuay",
+        "description": "Paso alternado.",
+        "severity": "bajo",
+        "risk_score": 27,
+        "confidence": 0.7,
+        "region": "Áncash",
+        "province": "Recuay",
+        "district": "Recuay",
+        "location_text": "Recuay",
+        "lat": -9.72,
+        "lng": -77.456,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E14-S04",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Excursionistas en Carhuaz. Dos personas ubicadas, sin lesiones. Severidad medio; riesgo 38. Carhuaz.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "rescate",
+        "title": "Excursionistas en Carhuaz",
+        "description": "Dos personas ubicadas, sin lesiones.",
+        "severity": "medio",
+        "risk_score": 38,
+        "confidence": 0.7,
+        "region": "Áncash",
+        "province": "Carhuaz",
+        "district": "Carhuaz",
+        "location_text": "Carhuaz",
+        "lat": -9.28,
+        "lng": -77.645,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E14-S05",
+      "fuente": "Activos críticos",
+      "tipo": "dato_abierto",
+      "contenido": "Hospital de Huaraz (hospital).",
+      "modulo": "activos",
+      "datos": {
+        "asset_type": "hospital",
+        "name": "Hospital de Huaraz",
+        "region": "Áncash",
+        "lat": -9.53,
+        "lng": -77.53
+      }
+    },
+    {
+      "clave": "E14-S06",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Dron de altura Huaraz (DRO-21): disponible. Equipo: cámara, GPS.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "dron",
+        "name": "Dron de altura Huaraz",
+        "call_sign": "DRO-21",
+        "region": "Áncash",
+        "lat": -9.52,
+        "lng": -77.53,
+        "status": "disponible",
+        "equipment": [
+          "cámara",
+          "GPS"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E14-S07",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Dron Carhuaz (DRO-22): fuera servicio. Equipo: cámara.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "dron",
+        "name": "Dron Carhuaz",
+        "call_sign": "DRO-22",
+        "region": "Áncash",
+        "lat": -9.28,
+        "lng": -77.64,
+        "status": "fuera_servicio",
+        "equipment": [
+          "cámara"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E14-S08",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Brigada de evacuación Huaraz (EVA-01): disponible. Equipo: megáfonos, camillas.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "brigada",
+        "name": "Brigada de evacuación Huaraz",
+        "call_sign": "EVA-01",
+        "region": "Áncash",
+        "lat": -9.528,
+        "lng": -77.528,
+        "status": "disponible",
+        "equipment": [
+          "megáfonos",
+          "camillas"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E14-S09",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Patrulla Independencia (PAT-51): disponible. Equipo: radio.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "patrulla",
+        "name": "Patrulla Independencia",
+        "call_sign": "PAT-51",
+        "region": "Áncash",
+        "lat": -9.51,
+        "lng": -77.53,
+        "status": "disponible",
+        "equipment": [
+          "radio"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E14-R01",
+      "descripcion": "Severidad de Palcacocha actualizada",
+      "fuente_origen": "E14-S01",
+      "criterio": {
+        "accion": "cambiar_severidad",
+        "incidente": "E14-S01",
+        "severidad": "critico"
+      }
+    },
+    {
+      "clave": "E14-R02",
+      "descripcion": "Dron asignado a Palcacocha",
+      "fuente_origen": "E14-S06",
+      "criterio": {
+        "accion": "asignar_recurso",
+        "recurso": "E14-S06",
+        "incidente": "E14-S01"
+      }
+    },
+    {
+      "clave": "E14-R03",
+      "descripcion": "Lodo en el Quillcay confirmado",
+      "fuente_origen": "E14-S02",
+      "criterio": {
+        "accion": "confirmar",
+        "incidente": "E14-S02"
+      }
+    },
+    {
+      "clave": "E14-R04",
+      "descripcion": "Reporte de los incidentes críticos y altos",
+      "fuente_origen": "SITREP",
+      "criterio": {
+        "accion": "generar_sitrep",
+        "alcance": "criticos"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E14-I01",
+      "descripcion": "Nivel de la laguna Palcacocha",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "cambiar_severidad",
+        "incidente": "E14-S01",
+        "severidad": "critico"
+      }
+    },
+    {
+      "clave": "E14-I02",
+      "descripcion": "Unidad de observación asignada a la laguna",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "asignar_recurso",
+        "recurso": "E14-S06",
+        "incidente": "E14-S01"
+      }
+    },
+    {
+      "clave": "E14-I03",
+      "descripcion": "Reporte para decidir la evacuación",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "generar_sitrep",
+        "alcance": "criticos"
+      }
+    }
+  ]
 }

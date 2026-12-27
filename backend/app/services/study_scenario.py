@@ -15,6 +15,7 @@ from datetime import timedelta, timezone
 
 from sqlalchemy.orm import Session
 
+from app.core.cached import _get_client
 from app.models.cop import CriticalAsset, Incident, OperationalTask, OwnUnit
 from app.models.sitrep import SituationReport
 from app.models.study_catalog import StudyTemplate
@@ -115,6 +116,16 @@ def guardar_evidencia(db: Session, s: StudySession) -> None:
          "session_task_id": e.session_task_id, "creado_en": e.creado_en.isoformat()} for e in eventos]}
 
 
+def olvidar_kpis() -> None:
+    """Descarta los KPI del COP guardados en caché (30 s): son de antes de cargar o retirar el escenario."""
+    try:
+        cliente = _get_client()
+        for clave in cliente.scan_iter(match="cache:app.routes.cop:get_kpis:*"):
+            cliente.delete(clave)
+    except Exception:
+        pass   # sin Redis no hay caché que descartar; en el peor caso se corrige sola en 30 s
+
+
 def retirar_escenario(db: Session, s: StudySession) -> None:
     """Borra solo los objetos de esta sesión, por ID. No confirma la transacción."""
     objetos = _objetos_de_sesion(db, s)
@@ -177,8 +188,9 @@ def _cnat(s, x) -> dict:
 
 
 def _noticia(s, x) -> dict:
+    # La página de Noticias solo muestra el título: el texto completo va ahí para que el operador pueda leerlo.
     d, (utc, _) = x.datos, _momento(s, x)
-    return {"id": x.clave, "titulo": d["titulo"], "fuente": x.fuente, "descripcion": d["descripcion"],
+    return {"id": x.clave, "titulo": f"{d['titulo']}. {d['descripcion']}", "fuente": x.fuente, "descripcion": d["descripcion"],
             "publicado": utc.isoformat(), "enlace": "", "valor": d.get("valor", 50),
             "etiquetas": d.get("etiquetas", [])}
 
@@ -199,7 +211,8 @@ def respuesta_fuente(s: StudySession, ruta: str, params: dict) -> dict | None:
     if ruta == "/sutran/alertas":
         items = [_alerta(s, x) for x in de("sutran")]
         grupos = {k: [i for i in items if i["tipo_estado"] == k] for k in ("normal", "restringido", "interrumpido")}
-        return {**grupos, "fecha_hora_actualizacion": _ahora_lima(), "numeros": {}, "total_alertas": len(items)}
+        return {**grupos, "fecha_hora_actualizacion": _ahora_lima(), "numeros": {f"num_alertas_{k}": len(v) for k, v in grupos.items()},
+                "total_alertas": len(items)}
     if ruta == "/sismos/reportes":
         return {"reportes": [_sismo(s, x) for x in de("sismos")]}
     if ruta == "/sismos/ultimo":

@@ -2,11 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { ChevronDown, ChevronUp } from "lucide-react"
 import { useAuthStore } from "../../store/useAuthStore"
-import { useCopStore } from "../../store/useCopStore"
 import { studyService } from "../../services/study.service"
 import type { StudySessionTaskView, StudySessionView } from "../../services/study.service"
 import {
-  MODULOS, desfaseServidorMs, formatoHMS, formatoMS, mensajeError, segundosDesde,
+  MODULOS, desfaseServidorMs, formatoHMS, formatoMS, mensajeError, recargarEn, segundosDesde,
 } from "../../services/studyExecution"
 
 const SONDEO_MS = 10_000
@@ -27,9 +26,6 @@ export function StudyTaskPanel() {
   const estadoPrevio = useRef<string | null>(null)
   // Cada acción invalida los sondeos que ya estaban en camino: su respuesta sería más vieja.
   const turno = useRef(0)
-  // `navigate` cambia en cada pantalla; con la referencia, el sondeo no se reinicia al moverse entre módulos.
-  const irA = useRef(navigate)
-  useEffect(() => { irA.current = navigate }, [navigate])
 
   const aplicar = useCallback((s: StudySessionView | null) => {
     const antes = estadoPrevio.current
@@ -40,10 +36,9 @@ export function StudyTaskPanel() {
     const empieza = antes === "preparada" && s?.estado === "en_curso"
     const termina = antes === "en_curso" && s?.estado !== "en_curso"
     if (empieza || termina) {
-      // El escenario acaba de entrar o salir de los módulos: se recarga lo que ya estaba en pantalla.
-      irA.current("/cop")
-      useCopStore.getState().setSelectedIncident(null)
-      useCopStore.getState().fetchAll()
+      // El escenario acaba de entrar o salir de los módulos. Las pantallas y capas guardan lo que ya
+      // descargaron, así que se recarga la página para no mezclar datos reales con los del ejercicio.
+      recargarEn("/cop")
     }
   }, [])
 
@@ -103,7 +98,7 @@ export function StudyTaskPanel() {
 
   return (
     <aside aria-label="Ejercicio del estudio"
-      className="fixed bottom-4 right-4 z-[10001] w-80 max-w-[calc(100vw-2rem)] bg-bg-secondary border border-purple-500/60 rounded-xl shadow-2xl text-sm text-text-primary">
+      className="fixed bottom-4 left-4 z-[10001] w-80 max-w-[calc(100vw-2rem)] bg-bg-secondary border border-purple-500/60 rounded-xl shadow-2xl text-sm text-text-primary">
       <button type="button" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}
         className="w-full flex items-center justify-between gap-2 px-3 py-2">
         <span className="font-semibold">{sesion.codigo} · {encabezado}{sesion.demo ? " · DEMO" : ""}</span>
