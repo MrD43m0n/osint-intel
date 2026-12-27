@@ -16,6 +16,7 @@ from app.models.user import User
 from app.schemas.study_sessions import (
     FinishTaskIn, ManualCaptureIn, OverrideRegistroIn, OverrideTareaIn, ParticipantIn, SessionIn, VoidIn,
 )
+from app.services.study_results import recalcular_y_auditar
 from app.services.study_sessions import (
     StudyError, bloquear_sesion, close_session, create_participant, create_session, finish_task, load_session,
     manual_capture, override_registro, override_tarea, registrar_informacion, resumen_participante,
@@ -120,6 +121,7 @@ def end_session(session_id: int, db: Session = Depends(get_db), user: User = Dep
     except StudyError as exc:
         raise _http(exc)
     log_audit(db, user, "study.session.close", f"study/sessions/{session_id}", f"cerrada por {user.username}")
+    recalcular_y_auditar(db, user, s)
     return session_dict(_sesion_o_404(db, session_id), observador=True, detalle=True)
 
 
@@ -132,6 +134,7 @@ def cancel_session(session_id: int, data: VoidIn, db: Session = Depends(get_db),
     except StudyError as exc:
         raise _http(exc)
     log_audit(db, user, "study.session.void", f"study/sessions/{session_id}", data.motivo)
+    recalcular_y_auditar(db, user, s)
     return session_dict(_sesion_o_404(db, session_id), observador=True, detalle=True)
 
 
@@ -204,6 +207,7 @@ def correct_task(session_id: int, tarea_id: int, data: OverrideTareaIn, db: Sess
         anterior, nuevo = override_tarea(db, s, tarea_id, data.correcta_final, data.motivo)
     except StudyError as exc:
         raise _http(exc)
+    recalcular_y_auditar(db, user, s)
     log_audit(db, user, "study.evaluacion.override", f"study/sessions/{session_id}/tasks/{tarea_id}",
               f"correcta_final {anterior} -> {nuevo}. Motivo: {data.motivo.strip()}")
     return _vista(db, session_id, user)
@@ -218,6 +222,7 @@ def correct_record(session_id: int, registro_id: int, data: OverrideRegistroIn, 
         anterior, nuevo = override_registro(db, s, registro_id, data.integrado_final, data.motivo)
     except StudyError as exc:
         raise _http(exc)
+    recalcular_y_auditar(db, user, s)
     log_audit(db, user, "study.evaluacion.override", f"study/sessions/{session_id}/records/{registro_id}",
               f"integrado_final {anterior} -> {nuevo}. Motivo: {data.motivo.strip()}")
     return _vista(db, session_id, user)

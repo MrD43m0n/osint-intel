@@ -44,9 +44,11 @@ export function Sidebar() {
 
   // Ejecutar ejercicios: personal de análisis y observador.
   const puedeEjecutarEstudio = studyEnabled && (user?.role === "analyst" || isAdmin)
-  const studyNavItems = puedeEjecutarEstudio
-    ? [{ icon: CheckSquare, label: "Ejecutar ejercicio", id: "estudio-ejecutar" }]
-    : []
+  // Indicadores: lectura para cualquier usuario cuando el módulo está activo.
+  const studyNavItems = [
+    ...(puedeEjecutarEstudio ? [{ icon: CheckSquare, label: "Ejecutar ejercicio", id: "estudio-ejecutar" }] : []),
+    ...(studyEnabled ? [{ icon: BarChart3, label: "Indicadores del estudio", id: "indicadores" }] : []),
+  ]
 
   const adminItems = studyEnabled
     ? [...adminNavItems, { icon: CheckSquare, label: "Captura de fichas", id: "estudio-captura" }]

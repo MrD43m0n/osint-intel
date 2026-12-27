@@ -34,5 +34,7 @@ def register_study_routes(app: FastAPI, enabled: bool) -> None:
     from app.routes.study_sessions import router as sessions_router
 
     app.include_router(catalog_router)
+    from app.routes.study_results import router as results_router
+
     app.include_router(sessions_router)
-    # Etapa siguiente: resultados y cálculo de indicadores.
+    app.include_router(results_router)

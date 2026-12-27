@@ -23,3 +23,4 @@ from .study_catalog import (  # noqa: F401
 from .study_sessions import (  # noqa: F401
     StudyParticipant, StudySession, StudySessionTask, StudySessionRecord, StudySessionInfo,
 )
+from .study_results import StudyResult  # noqa: F401

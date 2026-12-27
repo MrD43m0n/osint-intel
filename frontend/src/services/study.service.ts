@@ -136,6 +136,17 @@ export interface ManualCapturePayload {
 }
 
 export const studyService = {
+  resultsExercises: () => api.get<{ items: StudyResultadoEjercicio[] }>("/study/results/exercises"),
+
+  resultsSummary: () => api.get<StudyResumen>("/study/results/summary"),
+
+  resultsProgress: () => api.get<StudyProgreso>("/study/results/progress"),
+
+  resultsSession: (id: number) => api.get<StudyResultadoSesion>(`/study/results/sessions/${id}`),
+
+  downloadCsv: (formato: "ancho" | "largo" | "tareas") =>
+    api.downloadFile(`/study/export/${formato}.csv`, `estudio_${formato}.csv`),
+
   status: () => api.get<StudyStatus>("/study/status"),
 
   templates: () => api.get<StudyTemplateSummary[]>("/study/templates"),
@@ -177,4 +188,59 @@ export const studyService = {
 
   participantSummary: (codigo: string, fase: "pretest" | "postest" = "postest") =>
     api.get<StudyParticipantSummary>(`/study/participants/${codigo}/resumen?fase=${fase}`),
+}
+
+/** Valores oficiales de un ejercicio en una fase (cálculo agregado). Los NULL son «—». */
+export interface StudyResultadoEjercicio {
+  template_id: number
+  ejercicio: string
+  version: number
+  fase: "pretest" | "postest"
+  registro_min: number | null
+  integracion_pct: number | null
+  consulta_min: number | null
+  disponibilidad_pct: number | null
+  n_sesiones: number
+  n_tareas_registro_correctas: number
+  n_consultas_correctas: number
+  n_tareas_incorrectas: number
+  n_tareas_incompletas: number
+  n_registros_requeridos: number
+  n_registros_integrados: number
+  n_informaciones: number
+  n_informaciones_a_tiempo: number
+  demo: boolean
+  calculado_en: string | null
+}
+
+export interface StudyResumenIndicador {
+  pretest: number | null
+  postest: number | null
+  variacion_pct: number | null
+}
+
+export interface StudyResumen {
+  registro_min: StudyResumenIndicador
+  integracion_pct: StudyResumenIndicador
+  consulta_min: StudyResumenIndicador
+  disponibilidad_pct: StudyResumenIndicador
+  n_ejercicios: { pretest: number; postest: number }
+  pares_completos: number
+  demo: boolean
+}
+
+export interface StudyProgreso {
+  previstas: number
+  realizadas: number
+  participantes: string[]
+  ejercicios: {
+    ejercicio: string
+    version: number
+    celdas: Record<"pretest" | "postest", Record<string, string>>
+  }[]
+}
+
+export interface StudyResultadoSesion {
+  sesion: StudySessionView
+  indicadores: Record<"registro_min" | "integracion_pct" | "consulta_min" | "disponibilidad_pct", number | null>
 }
