@@ -1,5 +1,27 @@
 import { describe, expect, it } from "vitest"
-import { isCriticalAlert } from "./layerFeatures"
+import { describeLayerItem, isCriticalAlert } from "./layerFeatures"
+
+describe("describeLayerItem", () => {
+  it("SUTRAN: muestra evento, estado, afectación y carretera", () => {
+    const d = describeLayerItem("vias_sutran", {
+      evento: "DERRUMBE", tipo_estado: "interrumpido", afectacion: "KM 10", nombre_carretera: "PE-3S", fuente: "PROVIAS",
+    })
+    expect(d.title).toBe("DERRUMBE")
+    expect(d.rows).toContainEqual(["Estado", "interrumpido"])
+    expect(d.rows).toContainEqual(["Carretera", "PE-3S"])
+    expect(d.rows).toContainEqual(["Afectación", "KM 10"])
+  })
+
+  it("omite campos vacíos", () => {
+    const d = describeLayerItem("sismos_igp", { magnitud: 7.1, referencia: "", profundidad: null })
+    expect(d.title).toBe("Sismo M7.1")
+    expect(d.rows.map(([label]) => label)).toEqual([])
+  })
+
+  it("capas sin descripción propia usan name", () => {
+    expect(describeLayerItem("capa_manual", { name: "Puente X" })).toEqual({ title: "Puente X", rows: [] })
+  })
+})
 
 describe("isCriticalAlert", () => {
   it("sismos: solo magnitud 7 o mayor", () => {

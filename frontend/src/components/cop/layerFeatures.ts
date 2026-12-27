@@ -66,8 +66,68 @@ export function isCriticalAlert(layerId: string, item: Record<string, unknown>):
 
 // Una capa de líneas o polígonos puede recibir puntos (p. ej. SUTRAN devuelve alertas con
 // latitud/longitud): esos se dibujan como círculos en vez de descartarse (PR-15).
-export function splitShapesAndPoints(features: LayerGeoFeature[], minVertices: number) {
+export function splitShapesAndPoints<T extends LayerGeoFeature>(features: T[], minVertices: number) {
   const shapes = features.filter((f) => Array.isArray(f.coordinates) && f.coordinates.length >= minVertices)
   const points = features.filter((f) => !shapes.includes(f) && f.lat != null && f.lng != null)
   return { shapes, points }
+}
+
+// Detalle legible de un elemento para el popup del COP. Cada fuente usa sus propios nombres de campo.
+export function describeLayerItem(layerId: string, item: Record<string, unknown>): { title?: string; rows: [string, string][] } {
+  const v = (k: string): string | undefined => {
+    const x = item[k]
+    return x === undefined || x === null || x === "" ? undefined : String(x)
+  }
+  const pick = (pairs: [string, string | undefined][]): [string, string][] =>
+    pairs.filter((p): p is [string, string] => p[1] !== undefined)
+
+  switch (layerId) {
+    case "vias_sutran":
+      return {
+        title: v("evento") || v("motivo") || v("nombre_carretera"),
+        rows: pick([
+          ["Estado", v("estado") || v("tipo_estado")],
+          ["Motivo", v("motivo")],
+          ["Afectación", v("afectacion")],
+          ["Carretera", v("nombre_carretera")],
+          ["Fuente", v("fuente")],
+          ["Actualizado", v("fecha_actualizacion")],
+        ]),
+      }
+    case "sismos_igp":
+      return {
+        title: v("magnitud") ? `Sismo M${v("magnitud")}` : "Sismo",
+        rows: pick([
+          ["Referencia", v("referencia")],
+          ["Profundidad (km)", v("profundidad")],
+          ["Intensidad", v("intensidad")],
+          ["Fecha", v("fecha_local")],
+          ["Código", v("codigo")],
+        ]),
+      }
+    case "indeci_emergencias":
+      return {
+        title: v("tipo") || "Emergencia",
+        rows: pick([
+          ["Evaluación", v("evaluacion")],
+          ["Magnitud", v("magnitud")],
+          ["Referencia", v("referencia")],
+          ["Fecha", v("fecha")],
+          ["Fuente", v("fuente")],
+        ]),
+      }
+    case "bomberos":
+      return {
+        title: v("tipo") || "Incidente de bomberos",
+        rows: pick([
+          ["Detalle", v("detalle")],
+          ["Estado", v("estado")],
+          ["Dirección", v("direccion")],
+          ["Distrito", v("distrito")],
+          ["Fecha", v("fecha")],
+        ]),
+      }
+    default:
+      return { title: v("name") || v("title"), rows: [] }
+  }
 }

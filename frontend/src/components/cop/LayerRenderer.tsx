@@ -4,20 +4,68 @@ import { createHeatLayer } from "./heatLayer"
 import { createDivIcon } from "./layerIcon"
 import type { CopOperationalLayer, LayerStyleConfig } from "../../types/cop"
 import { layerDataService, type LayerGeoFeature } from "../../services/layerData.service"
-import { isCriticalAlert, splitShapesAndPoints, toLayerFeature, type RawLayerItem } from "./layerFeatures"
+import { c2Service } from "../../services/c2.service"
+import {
+  describeLayerItem,
+  isCriticalAlert,
+  splitShapesAndPoints,
+  toLayerFeature,
+  type RawLayerItem,
+} from "./layerFeatures"
 
-function MarkerRenderer({ features, style }: { features: LayerGeoFeature[]; style: LayerStyleConfig }) {
+// origin "analyst": elemento agregado por el analista (se puede borrar del COP).
+// origin "external": dato de la fuente externa (no se borra en la fuente; se puede ocultar del COP).
+type Feature = LayerGeoFeature & {
+  key: string
+  origin: "analyst" | "external"
+  rows: [string, string][]
+}
+
+interface RendererProps {
+  features: Feature[]
+  style: LayerStyleConfig
+  onRemove: (f: Feature) => void
+}
+
+function FeaturePopup({ f, onRemove }: { f: Feature; onRemove: (f: Feature) => void }) {
+  return (
+    <div className="text-text-primary min-w-[200px] max-w-[280px]">
+      {f.name && <p className="text-xs font-semibold">{f.name}</p>}
+      {f.description && <p className="text-[10px] text-text-secondary mt-0.5">{f.description}</p>}
+      {f.rows.length > 0 && (
+        <dl className="mt-2 space-y-0.5 text-[10px]">
+          {f.rows.map(([label, value]) => (
+            <div key={label} className="flex gap-1">
+              <dt className="font-medium text-text-secondary shrink-0">{label}:</dt>
+              <dd className="break-words">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <div className="flex items-center gap-2 mt-2">
+        <span className="text-[10px] text-text-secondary">
+          {f.origin === "analyst" ? "Agregado por analista" : "Fuente externa"}
+        </span>
+        <button
+          onClick={() => onRemove(f)}
+          className="ml-auto px-2 py-1 text-[10px] bg-red-600/20 text-red-400 rounded-lg hover:bg-red-600/30 transition-colors"
+        >
+          {f.origin === "analyst" ? "Eliminar del COP" : "Ocultar del COP"}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function MarkerRenderer({ features, style, onRemove }: RendererProps & { features: Feature[] }) {
   return (
     <>
-      {features.map((f, i) => {
+      {features.map((f) => {
         if (f.lat == null || f.lng == null) return null
         return (
-          <Marker key={f.id || i} position={[f.lat, f.lng]} icon={createDivIcon(style)}>
+          <Marker key={f.key} position={[f.lat, f.lng]} icon={createDivIcon(style)}>
             <Popup>
-              <div className="text-text-primary min-w-[160px]">
-                {f.name && <p className="text-xs font-semibold">{f.name}</p>}
-                {f.description && <p className="text-[10px] text-text-secondary mt-0.5">{f.description}</p>}
-              </div>
+              <FeaturePopup f={f} onRemove={onRemove} />
             </Popup>
           </Marker>
         )
@@ -26,14 +74,14 @@ function MarkerRenderer({ features, style }: { features: LayerGeoFeature[]; styl
   )
 }
 
-function CircleRenderer({ features, style }: { features: LayerGeoFeature[]; style: LayerStyleConfig }) {
+function CircleRenderer({ features, style, onRemove }: RendererProps) {
   return (
     <>
-      {features.map((f, i) => {
+      {features.map((f) => {
         if (f.lat == null || f.lng == null) return null
         return (
           <Circle
-            key={f.id || i}
+            key={f.key}
             center={[f.lat, f.lng]}
             radius={f.radius || style.radius || 1000}
             pathOptions={{
@@ -45,10 +93,7 @@ function CircleRenderer({ features, style }: { features: LayerGeoFeature[]; styl
             }}
           >
             <Popup>
-              <div className="text-text-primary min-w-[160px]">
-                {f.name && <p className="text-xs font-semibold">{f.name}</p>}
-                {f.description && <p className="text-[10px] text-text-secondary mt-0.5">{f.description}</p>}
-              </div>
+              <FeaturePopup f={f} onRemove={onRemove} />
             </Popup>
           </Circle>
         )
@@ -57,14 +102,14 @@ function CircleRenderer({ features, style }: { features: LayerGeoFeature[]; styl
   )
 }
 
-function CircleMarkerRenderer({ features, style }: { features: LayerGeoFeature[]; style: LayerStyleConfig }) {
+function CircleMarkerRenderer({ features, style, onRemove }: RendererProps) {
   return (
     <>
-      {features.map((f, i) => {
+      {features.map((f) => {
         if (f.lat == null || f.lng == null) return null
         return (
           <CircleMarker
-            key={f.id || i}
+            key={f.key}
             center={[f.lat, f.lng]}
             radius={style.radius || 8}
             pathOptions={{
@@ -75,10 +120,7 @@ function CircleMarkerRenderer({ features, style }: { features: LayerGeoFeature[]
             }}
           >
             <Popup>
-              <div className="text-text-primary min-w-[160px]">
-                {f.name && <p className="text-xs font-semibold">{f.name}</p>}
-                {f.description && <p className="text-[10px] text-text-secondary mt-0.5">{f.description}</p>}
-              </div>
+              <FeaturePopup f={f} onRemove={onRemove} />
             </Popup>
           </CircleMarker>
         )
@@ -87,14 +129,14 @@ function CircleMarkerRenderer({ features, style }: { features: LayerGeoFeature[]
   )
 }
 
-function PolylineRenderer({ features, style }: { features: LayerGeoFeature[]; style: LayerStyleConfig }) {
+function PolylineRenderer({ features, style, onRemove }: RendererProps) {
   return (
     <>
-      {features.map((f, i) => {
+      {features.map((f) => {
         if (!f.coordinates || f.coordinates.length < 2) return null
         return (
           <Polyline
-            key={f.id || i}
+            key={f.key}
             positions={f.coordinates}
             pathOptions={{
               color: style.color || "#F97316",
@@ -104,10 +146,7 @@ function PolylineRenderer({ features, style }: { features: LayerGeoFeature[]; st
             }}
           >
             <Popup>
-              <div className="text-text-primary min-w-[160px]">
-                {f.name && <p className="text-xs font-semibold">{f.name}</p>}
-                {f.description && <p className="text-[10px] text-text-secondary mt-0.5">{f.description}</p>}
-              </div>
+              <FeaturePopup f={f} onRemove={onRemove} />
             </Popup>
           </Polyline>
         )
@@ -116,14 +155,14 @@ function PolylineRenderer({ features, style }: { features: LayerGeoFeature[]; st
   )
 }
 
-function PolygonRenderer({ features, style }: { features: LayerGeoFeature[]; style: LayerStyleConfig }) {
+function PolygonRenderer({ features, style, onRemove }: RendererProps) {
   return (
     <>
-      {features.map((f, i) => {
+      {features.map((f) => {
         if (!f.coordinates || f.coordinates.length < 3) return null
         return (
           <Polygon
-            key={f.id || i}
+            key={f.key}
             positions={f.coordinates}
             pathOptions={{
               color: style.color || "#3B82F6",
@@ -134,10 +173,7 @@ function PolygonRenderer({ features, style }: { features: LayerGeoFeature[]; sty
             }}
           >
             <Popup>
-              <div className="text-text-primary min-w-[160px]">
-                {f.name && <p className="text-xs font-semibold">{f.name}</p>}
-                {f.description && <p className="text-[10px] text-text-secondary mt-0.5">{f.description}</p>}
-              </div>
+              <FeaturePopup f={f} onRemove={onRemove} />
             </Popup>
           </Polygon>
         )
@@ -146,7 +182,7 @@ function PolygonRenderer({ features, style }: { features: LayerGeoFeature[]; sty
   )
 }
 
-function HeatmapRenderer({ features, style }: { features: LayerGeoFeature[]; style: LayerStyleConfig }) {
+function HeatmapRenderer({ features, style }: { features: Feature[]; style: LayerStyleConfig }) {
   const map = useMap()
 
   useEffect(() => {
@@ -180,7 +216,9 @@ interface Props {
 const INTERNAL_ENDPOINT = "/api/c2/layers"
 
 export function LayerRenderer({ layer }: Props) {
-  const [features, setFeatures] = useState<LayerGeoFeature[]>([])
+  const [features, setFeatures] = useState<Feature[]>([])
+  // Elementos externos ocultados por el analista en esta sesión (la fuente no se modifica).
+  const [hiddenKeys, setHiddenKeys] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     const internalEndpoint = `${INTERNAL_ENDPOINT}/${layer.id}/items`
@@ -191,41 +229,73 @@ export function LayerRenderer({ layer }: Props) {
       ? layerDataService.fetchData(layer.source_endpoint).then((data) =>
           data.filter((item) => isCriticalAlert(layer.id, item as Record<string, unknown>)))
       : Promise.resolve([] as LayerGeoFeature[])
+
     Promise.all([externalRequest, internalRequest]).then(([external, internal]) => {
-      setFeatures([...external, ...internal].map((item) => toLayerFeature(item as RawLayerItem)))
+      const toFeature = (item: LayerGeoFeature, origin: Feature["origin"], index: number): Feature => {
+        const raw = item as unknown as Record<string, unknown>
+        const base = toLayerFeature(item as RawLayerItem)
+        const described = describeLayerItem(layer.id, raw)
+        const id = raw.id ?? raw.idlistasismos ?? raw.codigo ?? index
+        return {
+          ...base,
+          name: base.name ?? described.title,
+          key: `${origin}:${layer.id}:${String(id)}`,
+          origin,
+          rows: described.rows,
+        }
+      }
+      setFeatures([
+        ...external.map((item, i) => toFeature(item, "external", i)),
+        ...internal.map((item, i) => toFeature(item, "analyst", i)),
+      ])
     })
   }, [layer.source_endpoint, layer.id])
 
+  const handleRemove = async (f: Feature) => {
+    if (f.origin === "analyst") {
+      if (!confirm("¿Eliminar este elemento del COP?")) return
+      try {
+        await c2Service.deleteLayerItem(layer.id, String(f.id))
+        setFeatures((prev) => prev.filter((x) => x.key !== f.key))
+      } catch {
+        alert("No se pudo eliminar el elemento. Revisa tu sesión o permisos.")
+      }
+    } else {
+      setHiddenKeys((prev) => new Set(prev).add(f.key))
+    }
+  }
+
+  const visible = useMemo(() => features.filter((f) => !hiddenKeys.has(f.key)), [features, hiddenKeys])
   const style = useMemo(() => layer.style_config || {}, [layer.style_config])
 
-  if (features.length === 0) return null
+  if (visible.length === 0) return null
 
   switch (layer.render_type) {
     case "marker":
-      return <MarkerRenderer features={features} style={style} />
+      return <MarkerRenderer features={visible} style={style} onRemove={handleRemove} />
     case "circle":
-      return <CircleRenderer features={features} style={style} />
+      return <CircleRenderer features={visible} style={style} onRemove={handleRemove} />
     case "circle_marker":
-      return <CircleMarkerRenderer features={features} style={style} />
+      return <CircleMarkerRenderer features={visible} style={style} onRemove={handleRemove} />
     case "polyline": {
-      const { shapes, points } = splitShapesAndPoints(features, 2)
+      const { shapes, points } = splitShapesAndPoints(visible, 2)
       return (
         <>
-          <PolylineRenderer features={shapes} style={style} />
-          <CircleMarkerRenderer features={points} style={style} />
+          <PolylineRenderer features={shapes} style={style} onRemove={handleRemove} />
+          <CircleMarkerRenderer features={points} style={style} onRemove={handleRemove} />
         </>
       )
     }
     case "polygon": {
-      const { shapes, points } = splitShapesAndPoints(features, 3)
+      const { shapes, points } = splitShapesAndPoints(visible, 3)
       return (
         <>
-          <PolygonRenderer features={shapes} style={style} />
-          <CircleMarkerRenderer features={points} style={style} />
+          <PolygonRenderer features={shapes} style={style} onRemove={handleRemove} />
+          <CircleMarkerRenderer features={points} style={style} onRemove={handleRemove} />
         </>
       )
     }
     case "heatmap":
-      return <HeatmapRenderer features={features} style={style} />
+      return <HeatmapRenderer features={visible} style={style} />
   }
 }
