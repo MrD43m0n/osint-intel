@@ -16,10 +16,24 @@ os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
 import pytest
 from unittest.mock import MagicMock
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
 from app.models.user import User
+
+
+def exigir_base_de_prueba(url: str) -> None:
+    """Las pruebas de integración terminan con drop_all: solo se admite una base de prueba.
+
+    El nombre debe llevar «test» como palabra (osint_db_test, osint_test_db, osint_estudio_test).
+    """
+    nombre = make_url(url).database or ""
+    if "test" not in nombre.lower().split("_"):
+        raise RuntimeError(
+            f"Base '{nombre}' rechazada: las pruebas borran todas las tablas. "
+            "Usa una base cuyo nombre incluya 'test', por ejemplo osint_db_test."
+        )
 
 
 @pytest.fixture
@@ -88,6 +102,7 @@ def auth_client(client, override_auth, override_db):
 def integration_engine():
     """Create a test database engine for integration tests."""
     db_url = os.environ.get("DATABASE_URL", "postgresql://osint:osint@localhost:5433/osint_db_test")
+    exigir_base_de_prueba(db_url)
     engine = create_engine(db_url, echo=False)
     yield engine
     engine.dispose()

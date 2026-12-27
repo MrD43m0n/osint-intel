@@ -47,6 +47,11 @@ class StudyTemplateTask(Base):
     perfil = Column(String(20), nullable=False)        # operador | oficial
     instruccion = Column(Text, nullable=False)
     clave_respuesta = Column(JSON, nullable=False)
+    # Ejercicios hechos en la plataforma: módulo donde se resuelve, acción que se evalúa y guía de uso.
+    # En las versiones antiguas (evaluadas por IDs declarados a mano) quedan en NULL.
+    modulo = Column(String(20), nullable=True)
+    accion = Column(String(30), nullable=True)
+    guia = Column(Text, nullable=True)
 
     plantilla = relationship("StudyTemplate", back_populates="tareas")
 
@@ -63,6 +68,9 @@ class StudyTemplateSeed(Base):
     fuente = Column(String(120), nullable=False)
     tipo = Column(String(20), nullable=False)          # reporte | nota | dato_abierto
     contenido = Column(Text, nullable=False)
+    # Módulo de la plataforma que muestra la semilla y los datos con que se carga.
+    modulo = Column(String(20), nullable=True)
+    datos = Column(JSON, nullable=True)
 
     plantilla = relationship("StudyTemplate", back_populates="semillas")
 
@@ -94,5 +102,6 @@ class StudyTemplateInfo(Base):
     clave = Column(String(20), nullable=False)
     descripcion = Column(String(300), nullable=False)
     plazo_min = Column(Float, nullable=False)
+    evidencia = Column(JSON, nullable=True)  # acción que demuestra que la información está disponible
 
     plantilla = relationship("StudyTemplate", back_populates="informaciones")

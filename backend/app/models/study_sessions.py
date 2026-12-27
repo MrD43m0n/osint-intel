@@ -26,6 +26,8 @@ class StudyParticipant(Base):
     perfil = Column(String(12), nullable=False)          # operador | oficial
     grado = Column(String(40), nullable=True)
     activo = Column(Boolean, nullable=False, default=True)
+    # Usuario de la plataforma con el que ejecuta el postest: permite atribuirle sus acciones.
+    usuario_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, unique=True)
     creado_en = Column(DateTime, default=utcnow)
 
 
@@ -38,6 +40,11 @@ class StudySession(Base):
             "template_id", "version", "fase", "participante_codigo",
             unique=True,
             postgresql_where=text("estado <> 'anulada'"),
+        ),
+        # Los módulos muestran los mismos datos a todos: solo un postest en curso por instalación.
+        Index(
+            "uq_study_session_en_curso", "modo_captura", unique=True,
+            postgresql_where=text("estado = 'en_curso' AND modo_captura = 'sistema'"),
         ),
     )
 
@@ -55,6 +62,9 @@ class StudySession(Base):
     demo = Column(Boolean, nullable=False, default=False)
     region = Column(String(20), nullable=True)                                    # región ficticia propia de la sesión
     notas = Column(Text, nullable=True)
+    escenario_ids = Column(JSON, nullable=True)   # clave de semilla -> {tabla, id} cargados en los módulos
+    evidencia = Column(JSON, nullable=True)       # copia de las acciones y objetos, guardada al cerrar
+    captura_fallida = Column(Boolean, nullable=False, default=False)
     creado_en = Column(DateTime, default=utcnow)
 
     plantilla = relationship("StudyTemplate")
@@ -119,6 +129,25 @@ class StudySessionInfo(Base):
     minuto_disponible = Column(Numeric(12, 4), nullable=True)
     a_tiempo = Column(Boolean, nullable=True)
     confirmado_por = Column(String(120), nullable=True)
+    motivo_correccion = Column(Text, nullable=True)
 
     sesion = relationship("StudySession", back_populates="infos")
     info_plantilla = relationship("StudyTemplateInfo")
+
+
+class StudyPlatformEvent(Base):
+    """Acción del participante en un módulo de la plataforma durante su sesión de postest."""
+    __tablename__ = "study_platform_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("study_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    # Tarea que estaba en curso al guardar la acción (NULL si ninguna lo estaba).
+    session_task_id = Column(Integer, ForeignKey("study_session_tasks.id", ondelete="CASCADE"), nullable=True)
+    usuario = Column(String(120), nullable=False)
+    accion = Column(String(30), nullable=False)
+    metodo = Column(String(10), nullable=False)
+    ruta = Column(String(300), nullable=False)
+    parametros = Column(JSON, nullable=False, default=dict)
+    objeto_id = Column(String(64), nullable=True)
+    codigo_http = Column(Integer, nullable=False)
+    creado_en = Column(DateTime, nullable=False, default=utcnow)

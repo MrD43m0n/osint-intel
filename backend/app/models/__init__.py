@@ -21,6 +21,6 @@ from .study_catalog import (  # noqa: F401
     StudyTemplate, StudyTemplateTask, StudyTemplateSeed, StudyTemplateRecord, StudyTemplateInfo,
 )
 from .study_sessions import (  # noqa: F401
-    StudyParticipant, StudySession, StudySessionTask, StudySessionRecord, StudySessionInfo,
+    StudyParticipant, StudyPlatformEvent, StudySession, StudySessionTask, StudySessionRecord, StudySessionInfo,
 )
 from .study_results import StudyResult  # noqa: F401
