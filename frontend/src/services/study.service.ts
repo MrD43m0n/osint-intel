@@ -58,6 +58,26 @@ export interface StudySessionInfoView {
   confirmado_por: string | null
 }
 
+export interface StudyContadores {
+  total_tareas: number
+  tarea_actual: number | null
+  en_curso: boolean
+  completadas: number
+  incompletas: number
+  correctas: number
+  incorrectas: number
+  informaciones_total: number
+  informaciones_verificadas: number
+}
+
+export interface StudyParticipantSummary {
+  participante_codigo: string
+  fase: "pretest" | "postest"
+  ejercicios_cerrados: number
+  ejercicios_total: number
+  tareas_finalizadas: number
+}
+
 export interface StudySessionView {
   id: number
   codigo: string
@@ -74,6 +94,9 @@ export interface StudySessionView {
   inicio: string | null
   fin: string | null
   notas?: string | null
+  /** Hora del servidor en el momento de la respuesta (solo en el detalle). */
+  ahora?: string
+  contadores?: StudyContadores
   tareas?: StudySessionTaskView[]
   registros?: StudySessionRecordView[]
   infos?: StudySessionInfoView[]
@@ -111,4 +134,24 @@ export const studyService = {
     api.post<StudySessionView>(`/study/sessions/${id}/manual`, data),
 
   close: (id: number) => api.post<StudySessionView>(`/study/sessions/${id}/close`),
+
+  listSessions: (fase?: "pretest" | "postest") =>
+    api.get<StudySessionView[]>(`/study/sessions${fase ? `?fase=${fase}` : ""}`),
+
+  start: (id: number) => api.post<StudySessionView>(`/study/sessions/${id}/start`),
+
+  startTask: (sesionId: number, tareaId: number) =>
+    api.post<StudySessionView>(`/study/sessions/${sesionId}/tasks/${tareaId}/start`),
+
+  finishTask: (sesionId: number, tareaId: number, data: { incompleta: boolean; motivo?: string; artefactos: string[] }) =>
+    api.post<StudySessionView>(`/study/sessions/${sesionId}/tasks/${tareaId}/finish`, data),
+
+  infoAvailable: (sesionId: number, infoId: number) =>
+    api.post<StudySessionView>(`/study/sessions/${sesionId}/infos/${infoId}/available`),
+
+  infoUnavailable: (sesionId: number, infoId: number) =>
+    api.post<StudySessionView>(`/study/sessions/${sesionId}/infos/${infoId}/no-disponible`),
+
+  participantSummary: (codigo: string, fase: "pretest" | "postest" = "postest") =>
+    api.get<StudyParticipantSummary>(`/study/participants/${codigo}/resumen?fase=${fase}`),
 }

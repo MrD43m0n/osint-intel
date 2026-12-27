@@ -32,6 +32,20 @@ class SessionIn(BaseModel):
         return self
 
 
+class FinishTaskIn(BaseModel):
+    """Fin de una tarea del postest. Una tarea incompleta exige motivo."""
+    incompleta: bool = False
+    motivo: Optional[str] = Field(None, max_length=500)
+    artefactos: list[str] = Field(default_factory=list, max_length=50,
+                                  description="IDs de los objetos creados o seleccionados en el sistema")
+
+    @model_validator(mode="after")
+    def _motivo_si_incompleta(self) -> "FinishTaskIn":
+        if self.incompleta and not (self.motivo and len(self.motivo.strip()) >= 5):
+            raise ValueError("una tarea incompleta exige un motivo de al menos 5 caracteres")
+        return self
+
+
 class VoidIn(BaseModel):
     motivo: str = Field(..., min_length=5, max_length=500)
 

@@ -1,0 +1,57 @@
+// Cálculos del modo ejercicio del postest. Lógica pura: sin React ni red.
+//
+// El servidor guarda todas las horas. El navegador solo muestra el tiempo transcurrido: para no
+// depender de su reloj, calcula el desfase con la hora del servidor (`ahora`) que llega en cada respuesta.
+
+/** Milisegundos de un texto ISO del backend (sin zona). Se recorta a milisegundos por compatibilidad. */
+export function aMs(iso: string): number {
+  return Date.parse(iso.slice(0, 23))
+}
+
+/** Desfase en ms entre el reloj del servidor y el del navegador (servidor − navegador). */
+export function desfaseServidorMs(ahoraServidorIso: string, relojClienteMs: number): number {
+  return aMs(ahoraServidorIso) - relojClienteMs
+}
+
+/** Segundos transcurridos desde `desdeIso` hasta `ahoraMs` (hora del servidor). Nunca negativos. */
+export function segundosDesde(desdeIso: string, ahoraMs: number): number {
+  return Math.max(0, Math.floor((ahoraMs - aMs(desdeIso)) / 1000))
+}
+
+/** Segundos que faltan para el plazo de una información. Negativos cuando ya venció. */
+export function segundosHastaPlazo(inicioIso: string, plazoMin: number, ahoraMs: number): number {
+  const vence = aMs(inicioIso) + plazoMin * 60_000
+  return Math.floor((vence - ahoraMs) / 1000)
+}
+
+/** hh:mm:ss para el cronómetro de la sesión. */
+export function formatoHMS(seg: number): string {
+  const s = Math.max(0, Math.floor(seg))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const r = s % 60
+  return [h, m, r].map((n) => String(n).padStart(2, "0")).join(":")
+}
+
+/** mm:ss para los contadores de tarea e información. Los minutos pueden pasar de 59. */
+export function formatoMS(seg: number): string {
+  const s = Math.max(0, Math.floor(seg))
+  const m = Math.floor(s / 60)
+  const r = s % 60
+  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`
+}
+
+/** Cuenta regresiva con signo: «quedan 03:12» o «vencido 00:45». */
+export function textoPlazo(segundosRestantes: number): string {
+  return segundosRestantes >= 0
+    ? `quedan ${formatoMS(segundosRestantes)}`
+    : `vencido ${formatoMS(-segundosRestantes)}`
+}
+
+/** Lista de IDs de artefactos a partir del texto que escribe el participante (separados por coma o espacio). */
+export function artefactosDesdeTexto(texto: string): string[] {
+  return texto
+    .split(/[,\s]+/)
+    .map((x) => x.trim())
+    .filter((x) => x.length > 0)
+}

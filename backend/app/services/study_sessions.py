@@ -10,6 +10,7 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import Optional
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.study_catalog import StudyTemplate
@@ -210,6 +211,126 @@ def load_session(db: Session, session_id: int) -> Optional[StudySession]:
     )
 
 
+def bloquear_sesion(db: Session, session_id: int) -> None:
+    """Bloquea la fila de la sesión hasta terminar la transacción. Evita dos tareas en curso a la vez."""
+    db.query(StudySession.id).filter(StudySession.id == session_id).with_for_update().first()
+
+
+def _fila_por_id(filas, fila_id: int, nombre: str):
+    for f in filas:
+        if f.id == fila_id:
+            return f
+    raise StudyError(f"no existe {nombre} {fila_id} en esta sesión", 404)
+
+
+def _exigir_en_curso(s: StudySession) -> None:
+    if s.modo_captura != "sistema":
+        raise StudyError("solo las sesiones en modo sistema usan el cronómetro por tarea")
+    if s.estado != "en_curso":
+        raise StudyError("la sesión no está en curso: iníciela antes")
+
+
+def start_task(db: Session, s: StudySession, tarea_id: int) -> StudySessionTask:
+    """Inicia el cronómetro de una tarea. La hora la guarda el servidor. Solo una tarea en curso a la vez."""
+    _exigir_en_curso(s)
+    t = _fila_por_id(s.tareas, tarea_id, "la tarea")
+    if t.estado == "en_curso":
+        raise StudyError("la tarea ya está en curso")
+    if t.estado in ("completada", "incompleta"):
+        raise StudyError("la tarea ya fue finalizada")
+    otra = next((x for x in s.tareas if x.estado == "en_curso"), None)
+    if otra is not None:
+        raise StudyError(f"ya hay una tarea en curso (orden {otra.tarea_plantilla.orden}): finalícela primero")
+    t.estado = "en_curso"
+    t.inicio = utcnow()
+    db.commit()
+    return t
+
+
+def finish_task(db: Session, s: StudySession, tarea_id: int, incompleta: bool,
+                motivo: Optional[str], artefactos: list[str]) -> StudySessionTask:
+    """Finaliza la tarea en curso: guarda la hora de fin y la duración. Una incompleta exige motivo."""
+    _exigir_en_curso(s)
+    t = _fila_por_id(s.tareas, tarea_id, "la tarea")
+    if t.estado != "en_curso":
+        raise StudyError("la tarea no está en curso")
+    if incompleta and not (motivo and len(motivo.strip()) >= 5):
+        raise StudyError("una tarea incompleta exige un motivo")
+    fin = utcnow()
+    t.fin = fin
+    t.duracion_seg = int(round((fin - t.inicio).total_seconds()))
+    t.estado = "incompleta" if incompleta else "completada"
+    t.artefactos = list(artefactos)
+    if incompleta:
+        t.detalle_evaluacion = {"origen": "incompleta", "motivo": motivo.strip()}
+    db.commit()
+    return t
+
+
+def registrar_informacion(db: Session, s: StudySession, info_id: int, username: str,
+                          disponible: bool) -> StudySessionInfo:
+    """El oficial marca si la información estuvo disponible. El minuto lo calcula el servidor desde el inicio."""
+    _exigir_en_curso(s)
+    i = _fila_por_id(s.infos, info_id, "la información")
+    if i.a_tiempo is not None:
+        raise StudyError("esta información ya tiene resultado")
+    ahora = utcnow()
+    if disponible:
+        minuto = (Decimal(str((ahora - s.inicio).total_seconds())) / Decimal(60)).quantize(Decimal("0.0001"))
+        plazo = Decimal(str(i.info_plantilla.plazo_min))
+        i.disponible_en = ahora
+        i.minuto_disponible = minuto
+        i.a_tiempo = minuto <= plazo
+    else:
+        i.disponible_en = None
+        i.minuto_disponible = None
+        i.a_tiempo = False
+    i.confirmado_por = username
+    db.commit()
+    return i
+
+
+def contadores(s: StudySession) -> dict:
+    """Cifras de la cabecera y de la lista de verificación de una sesión."""
+    tareas = sorted(s.tareas, key=lambda f: f.tarea_plantilla.orden)
+    en_curso = next((f for f in tareas if f.estado == "en_curso"), None)
+    pendiente = next((f for f in tareas if f.estado == "pendiente"), None)
+    actual = en_curso or pendiente
+    finalizadas = [f for f in tareas if f.estado in ("completada", "incompleta")]
+    return {
+        "total_tareas": len(tareas),
+        "tarea_actual": actual.tarea_plantilla.orden if actual else None,
+        "en_curso": en_curso is not None,
+        "completadas": sum(1 for f in tareas if f.estado == "completada"),
+        "incompletas": sum(1 for f in tareas if f.estado == "incompleta"),
+        "correctas": sum(1 for f in finalizadas if f.correcta_final is True),
+        "incorrectas": sum(1 for f in finalizadas if f.correcta_final is False),
+        "informaciones_total": len(s.infos),
+        "informaciones_verificadas": sum(1 for i in s.infos if i.a_tiempo is not None),
+    }
+
+
+def resumen_participante(db: Session, codigo: str, fase: str) -> dict:
+    """Acumulado del participante en una fase: ejercicios cerrados y tareas finalizadas."""
+    ejercicios = (
+        db.query(StudySession.template_id)
+        .filter(StudySession.participante_codigo == codigo, StudySession.fase == fase,
+                StudySession.estado == "cerrada")
+        .distinct().count()
+    )
+    tareas = (
+        db.query(func.count(StudySessionTask.id))
+        .join(StudySession, StudySessionTask.session_id == StudySession.id)
+        .filter(StudySession.participante_codigo == codigo, StudySession.fase == fase,
+                StudySession.estado != "anulada",
+                StudySessionTask.estado.in_(["completada", "incompleta"]))
+        .scalar()
+    )
+    total = db.query(func.count(func.distinct(StudyTemplate.codigo))).scalar()
+    return {"participante_codigo": codigo, "fase": fase, "ejercicios_cerrados": ejercicios,
+            "ejercicios_total": total, "tareas_finalizadas": tareas}
+
+
 def session_dict(s: StudySession, observador: bool, detalle: bool = False) -> dict:
     """Representación de la sesión. Claves, criterios y detalles de evaluación solo para el observador."""
     data = {
@@ -231,6 +352,9 @@ def session_dict(s: StudySession, observador: bool, detalle: bool = False) -> di
     if not detalle:
         return data
     data["notas"] = s.notas if observador else None
+    # Hora del servidor: el cronómetro del navegador se calcula desde aquí, no desde su reloj.
+    data["ahora"] = utcnow().isoformat()
+    data["contadores"] = contadores(s)
     data["tareas"] = [{
         "id": f.id, "orden": f.tarea_plantilla.orden, "tipo": f.tarea_plantilla.tipo,
         "perfil": f.tarea_plantilla.perfil, "instruccion": f.tarea_plantilla.instruccion,

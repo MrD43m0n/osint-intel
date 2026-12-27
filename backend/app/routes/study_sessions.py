@@ -4,7 +4,7 @@
 - Abrir, cargar fichas, cerrar y anular sesiones, y registrar participantes: solo `admin` (el observador).
 - Iniciar una sesión de postest: `analyst`, que es quien ejecuta el ejercicio.
 """
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -13,10 +13,11 @@ from app.core.auth import get_current_user, log_audit, require_role, require_wri
 from app.core.database import get_db
 from app.models.study_sessions import StudyParticipant, StudySession
 from app.models.user import User
-from app.schemas.study_sessions import ManualCaptureIn, ParticipantIn, SessionIn, VoidIn
+from app.schemas.study_sessions import FinishTaskIn, ManualCaptureIn, ParticipantIn, SessionIn, VoidIn
 from app.services.study_sessions import (
-    StudyError, close_session, create_participant, create_session, load_session, manual_capture,
-    session_dict, start_session, void_session,
+    StudyError, bloquear_sesion, close_session, create_participant, create_session, finish_task, load_session,
+    manual_capture, registrar_informacion, resumen_participante, session_dict, start_session, start_task,
+    void_session,
 )
 
 router = APIRouter(prefix="/study", tags=["Indicadores del estudio"],
@@ -130,3 +131,63 @@ def cancel_session(session_id: int, data: VoidIn, db: Session = Depends(get_db),
         raise _http(exc)
     log_audit(db, user, "study.session.void", f"study/sessions/{session_id}", data.motivo)
     return session_dict(_sesion_o_404(db, session_id), observador=True, detalle=True)
+
+
+def _vista(db: Session, session_id: int, user: User) -> dict:
+    return session_dict(_sesion_o_404(db, session_id), observador=user.role == "admin", detalle=True)
+
+
+@router.post("/sessions/{session_id}/tasks/{tarea_id}/start",
+             summary="Iniciar el cronómetro de una tarea (la hora la guarda el servidor)")
+def begin_task(session_id: int, tarea_id: int, db: Session = Depends(get_db),
+               user: User = Depends(get_current_user)):
+    bloquear_sesion(db, session_id)
+    try:
+        start_task(db, _sesion_o_404(db, session_id), tarea_id)
+    except StudyError as exc:
+        raise _http(exc)
+    return _vista(db, session_id, user)
+
+
+@router.post("/sessions/{session_id}/tasks/{tarea_id}/finish",
+             summary="Finalizar la tarea en curso; si es incompleta, con motivo")
+def end_task(session_id: int, tarea_id: int, data: FinishTaskIn, db: Session = Depends(get_db),
+             user: User = Depends(get_current_user)):
+    bloquear_sesion(db, session_id)
+    try:
+        finish_task(db, _sesion_o_404(db, session_id), tarea_id, data.incompleta, data.motivo, data.artefactos)
+    except StudyError as exc:
+        raise _http(exc)
+    return _vista(db, session_id, user)
+
+
+@router.post("/sessions/{session_id}/infos/{info_id}/available",
+             summary="El oficial marca la información como disponible en este momento")
+def info_available(session_id: int, info_id: int, db: Session = Depends(get_db),
+                   user: User = Depends(get_current_user)):
+    bloquear_sesion(db, session_id)
+    try:
+        registrar_informacion(db, _sesion_o_404(db, session_id), info_id, user.username, disponible=True)
+    except StudyError as exc:
+        raise _http(exc)
+    return _vista(db, session_id, user)
+
+
+@router.post("/sessions/{session_id}/infos/{info_id}/no-disponible",
+             summary="El oficial marca la información como no disponible durante el ejercicio")
+def info_unavailable(session_id: int, info_id: int, db: Session = Depends(get_db),
+                     user: User = Depends(get_current_user)):
+    bloquear_sesion(db, session_id)
+    try:
+        registrar_informacion(db, _sesion_o_404(db, session_id), info_id, user.username, disponible=False)
+    except StudyError as exc:
+        raise _http(exc)
+    return _vista(db, session_id, user)
+
+
+@router.get("/participants/{codigo}/resumen", summary="Acumulado del participante en una fase")
+def participant_summary(codigo: str, fase: Literal["pretest", "postest"] = "postest",
+                        db: Session = Depends(get_db)):
+    if db.query(StudyParticipant).filter(StudyParticipant.codigo == codigo).first() is None:
+        raise HTTPException(status_code=404, detail="Participante no encontrado")
+    return resumen_participante(db, codigo, fase)

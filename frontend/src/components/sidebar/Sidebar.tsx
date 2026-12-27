@@ -37,11 +37,16 @@ export function Sidebar() {
   const isAdmin = user?.role === "admin"
   const [studyEnabled, setStudyEnabled] = useState(false)
 
-  // Solo el administrador ve la captura del estudio, y solo si el servidor tiene el módulo activo.
+  // Estudio: solo se muestra si el servidor tiene el módulo activo. La captura es solo del administrador.
   useEffect(() => {
-    if (!isAdmin) return
     studyService.status().then((s) => setStudyEnabled(s.enabled)).catch(() => setStudyEnabled(false))
-  }, [isAdmin])
+  }, [])
+
+  // Ejecutar ejercicios: personal de análisis y observador.
+  const puedeEjecutarEstudio = studyEnabled && (user?.role === "analyst" || isAdmin)
+  const studyNavItems = puedeEjecutarEstudio
+    ? [{ icon: CheckSquare, label: "Ejecutar ejercicio", id: "estudio-ejecutar" }]
+    : []
 
   const adminItems = studyEnabled
     ? [...adminNavItems, { icon: CheckSquare, label: "Captura de fichas", id: "estudio-captura" }]
@@ -67,7 +72,7 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto" aria-label="Secciones">
-        {navItems.filter((item) => DATACRIM_ENABLED || item.id !== "mapadelito").map((item) => (
+        {[...navItems.filter((item) => DATACRIM_ENABLED || item.id !== "mapadelito"), ...studyNavItems].map((item) => (
           <button
             key={item.id}
             onClick={() => handleNav(item.id)}
