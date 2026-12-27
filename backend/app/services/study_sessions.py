@@ -17,17 +17,13 @@ from app.models.study_catalog import StudyTemplate
 from app.models.study_sessions import (
     StudyParticipant, StudySession, StudySessionInfo, StudySessionRecord, StudySessionTask,
 )
+from app.models.user import User
 from app.schemas.study_sessions import ManualCaptureIn, ParticipantIn, SessionIn
+from app.services.study_actions import disponibilidad, evaluar_accion, evaluar_registros, evaluar_respuesta
+from app.services.study_errors import StudyError
 from app.services.study_evaluation import evaluar_integracion, evaluar_tarea
+from app.services.study_scenario import cargar_escenario, es_integrada, guardar_evidencia, retirar_escenario
 from app.utils.time_utils import utcnow
-
-
-class StudyError(Exception):
-    """Operación rechazada por una regla del estudio. `status` es el código HTTP que corresponde."""
-
-    def __init__(self, mensaje: str, status: int = 409):
-        super().__init__(mensaje)
-        self.status = status
 
 
 def _naive(dt):
@@ -38,9 +34,60 @@ def create_participant(db: Session, data: ParticipantIn) -> StudyParticipant:
     if db.query(StudyParticipant).filter(StudyParticipant.codigo == data.codigo).first():
         raise StudyError(f"ya existe el participante {data.codigo}")
     p = StudyParticipant(codigo=data.codigo, perfil=data.perfil, grado=data.grado, activo=True)
+    if data.usuario:
+        p.usuario_id = _usuario_libre(db, data.usuario, data.codigo)
     db.add(p)
     db.commit()
     return p
+
+
+def _usuario_libre(db: Session, username: str, codigo: str) -> int:
+    u = db.query(User).filter(User.username == username).first()
+    if u is None or not u.is_active:
+        raise StudyError(f"no existe el usuario activo «{username}»", 404)
+    if u.role != "analyst":
+        # Un administrador vería las respuestas; un usuario de lectura no podría hacer las tareas.
+        raise StudyError(f"«{username}» debe tener rol analyst para ejecutar ejercicios", 422)
+    otro = db.query(StudyParticipant).filter(StudyParticipant.usuario_id == u.id,
+                                             StudyParticipant.codigo != codigo).first()
+    if otro is not None:
+        raise StudyError(f"«{username}» ya está vinculado a {otro.codigo}")
+    return u.id
+
+
+def vincular_usuario(db: Session, codigo: str, username: str) -> StudyParticipant:
+    p = db.query(StudyParticipant).filter(StudyParticipant.codigo == codigo).first()
+    if p is None:
+        raise StudyError(f"no existe el participante {codigo}", 404)
+    en_curso = db.query(StudySession).filter_by(participante_codigo=codigo, estado="en_curso",
+                                                modo_captura="sistema").first()
+    if en_curso is not None:
+        raise StudyError(f"{codigo} tiene una sesión en curso: ciérrela antes de cambiar su usuario")
+    p.usuario_id = _usuario_libre(db, username, codigo)
+    db.commit()
+    return p
+
+
+def exigir_ejecutor(db: Session, s: StudySession, user: User, admite_observador: bool = False) -> None:
+    """En un ejercicio de la plataforma solo actúa el participante; el observador puede iniciar la sesión."""
+    if not es_integrada(s.plantilla) or (admite_observador and user.role == "admin"):
+        return
+    p = db.query(StudyParticipant).filter_by(codigo=s.participante_codigo).one()
+    if p.usuario_id != user.id:
+        raise StudyError(f"solo {s.participante_codigo}, con su propio usuario, puede ejecutar esta sesión", 403)
+
+
+def sesion_de_usuario(db: Session, user: User) -> Optional[StudySession]:
+    """Sesión de postest que el usuario debe ejecutar ahora: la que está en curso o la primera preparada."""
+    p = db.query(StudyParticipant).filter(StudyParticipant.usuario_id == user.id).first()
+    if p is None:
+        return None
+    sesiones = (db.query(StudySession)
+                .filter(StudySession.participante_codigo == p.codigo, StudySession.modo_captura == "sistema",
+                        StudySession.estado.in_(["en_curso", "preparada"]))
+                .order_by(StudySession.estado, StudySession.id).all())
+    s = next((x for x in sesiones if es_integrada(x.plantilla)), None)
+    return load_session(db, s.id) if s else None
 
 
 def _participante(db: Session, codigo: str, perfil: str) -> StudyParticipant:
@@ -61,7 +108,9 @@ def create_session(db: Session, data: SessionIn, observador: str) -> StudySessio
     if not data.demo and t.estado != "congelado":
         raise StudyError("las sesiones reales exigen una plantilla congelada; las de demostración no")
 
-    _participante(db, data.participante_codigo, "operador")
+    participante = _participante(db, data.participante_codigo, "operador")
+    if data.modo_captura == "sistema" and es_integrada(t) and participante.usuario_id is None:
+        raise StudyError(f"vincula {participante.codigo} a su usuario de la plataforma antes de abrir el postest", 422)
     if data.oficial_codigo:
         _participante(db, data.oficial_codigo, "oficial")
 
@@ -102,6 +151,13 @@ def start_session(db: Session, s: StudySession) -> StudySession:
         raise StudyError("solo las sesiones en modo sistema se inician con el cronómetro")
     if s.estado != "preparada":
         raise StudyError("la sesión ya fue iniciada, cerrada o anulada")
+    otra = db.query(StudySession).filter(StudySession.estado == "en_curso",
+                                         StudySession.modo_captura == "sistema").first()
+    if otra is not None:
+        raise StudyError(f"ya hay un postest en curso (sesión {otra.id}, {otra.participante_codigo}): "
+                         "ciérrelo antes de iniciar otro")
+    if es_integrada(s.plantilla):
+        cargar_escenario(db, s)
     s.estado = "en_curso"
     s.inicio = utcnow()
     db.commit()
@@ -174,7 +230,10 @@ def close_session(db: Session, s: StudySession) -> StudySession:
     if s.estado != "en_curso":
         raise StudyError("solo se cierra una sesión en curso: inícala o cárgala antes")
 
+    integrada = s.modo_captura == "sistema" and es_integrada(s.plantilla)
     tareas = [f for f in s.tareas if f.estado not in ("completada", "incompleta")]
+    if integrada and not tareas:
+        _resolver_informaciones(db, s)
     infos = [f for f in s.infos if f.a_tiempo is None]
     if tareas or infos:
         raise StudyError(
@@ -183,7 +242,10 @@ def close_session(db: Session, s: StudySession) -> StudySession:
         )
     if s.modo_captura == "sistema":
         # F-02 se evalúa al cerrar. El observador puede cambiar el resultado después (override).
-        evaluar_integracion(db, s, hasta=utcnow())
+        if integrada:
+            evaluar_registros(db, s)
+        else:
+            evaluar_integracion(db, s, hasta=utcnow())
         for f in s.registros:
             if f.integrado_final is None:
                 f.integrado_final = f.integrado_auto
@@ -191,10 +253,29 @@ def close_session(db: Session, s: StudySession) -> StudySession:
     if registros:
         raise StudyError(f"faltan resultados para cerrar: {len(registros)} registros sin resultado")
 
+    if integrada:
+        guardar_evidencia(db, s)
+        retirar_escenario(db, s)
     s.fin = utcnow()
     s.estado = "cerrada"
     db.commit()
     return s
+
+
+def _resolver_informaciones(db: Session, s: StudySession) -> None:
+    """F-03 la determina el sistema: el minuto en que la información quedó guardada en la plataforma."""
+    horas = disponibilidad(db, s)
+    for i in s.infos:
+        if i.a_tiempo is not None:
+            continue
+        hora = horas[i.id]
+        i.disponible_en = hora
+        i.confirmado_por = "sistema"
+        if hora is None:
+            i.a_tiempo = False
+            continue
+        i.minuto_disponible = (Decimal(str((hora - s.inicio).total_seconds())) / Decimal(60)).quantize(Decimal("0.0001"))
+        i.a_tiempo = i.minuto_disponible <= Decimal(str(i.info_plantilla.plazo_min))
 
 
 def override_tarea(db: Session, s: StudySession, tarea_id: int, correcta: bool, motivo: str) -> tuple:
@@ -223,9 +304,24 @@ def override_registro(db: Session, s: StudySession, registro_id: int, integrado:
     return anterior, integrado
 
 
+def override_info(db: Session, s: StudySession, info_id: int, a_tiempo: bool, motivo: str) -> tuple:
+    """El observador cambia si una información estuvo a tiempo. Devuelve (anterior, nuevo)."""
+    if s.estado != "cerrada":
+        raise StudyError("F-03 se corrige después de cerrar la sesión")
+    i = _fila_por_id(s.infos, info_id, "la información")
+    anterior = i.a_tiempo
+    i.a_tiempo = a_tiempo
+    i.motivo_correccion = motivo.strip()
+    db.commit()
+    return anterior, a_tiempo
+
+
 def void_session(db: Session, s: StudySession, motivo: str) -> StudySession:
     if s.estado == "anulada":
         raise StudyError("la sesión ya está anulada")
+    if s.estado == "en_curso" and s.escenario_ids:
+        guardar_evidencia(db, s)
+        retirar_escenario(db, s)
     s.estado = "anulada"
     s.notas = ((s.notas + "\n") if s.notas else "") + f"ANULADA: {motivo}"
     db.commit()
@@ -283,7 +379,7 @@ def start_task(db: Session, s: StudySession, tarea_id: int) -> StudySessionTask:
 
 
 def finish_task(db: Session, s: StudySession, tarea_id: int, incompleta: bool,
-                motivo: Optional[str], artefactos: list[str]) -> StudySessionTask:
+                motivo: Optional[str], artefactos: list[str], respuesta: Optional[str] = None) -> StudySessionTask:
     """Finaliza la tarea en curso: guarda la hora de fin y la duración. Una incompleta exige motivo."""
     _exigir_en_curso(s)
     t = _fila_por_id(s.tareas, tarea_id, "la tarea")
@@ -292,6 +388,21 @@ def finish_task(db: Session, s: StudySession, tarea_id: int, incompleta: bool,
     if incompleta and not (motivo and len(motivo.strip()) >= 5):
         raise StudyError("una tarea incompleta exige un motivo")
     fin = utcnow()
+    accion = t.tarea_plantilla.accion
+    resultado = None
+    if accion and not incompleta:
+        if accion == "consulta":
+            if not (respuesta and respuesta.strip()):
+                raise StudyError("escribe o elige la respuesta antes de terminar", 422)
+            correcta, detalle = evaluar_respuesta(t.tarea_plantilla.clave_respuesta or {}, respuesta.strip())
+        else:
+            evaluada = evaluar_accion(db, s, t)
+            if evaluada is None:
+                raise StudyError("aún no hay ninguna acción guardada para esta tarea. "
+                                 "Hazla en el módulo indicado o márcala como incompleta")
+            # El tiempo termina cuando la plataforma guardó el resultado, no al pulsar «Terminé».
+            correcta, fin, detalle = evaluada
+        resultado = ("correcta" if correcta else "incorrecta", correcta, detalle)
     t.fin = fin
     t.duracion_seg = int(round((fin - t.inicio).total_seconds()))
     t.estado = "incompleta" if incompleta else "completada"
@@ -301,7 +412,7 @@ def finish_task(db: Session, s: StudySession, tarea_id: int, incompleta: bool,
         t.correcta_final = False
         t.detalle_evaluacion = {"origen": "incompleta", "motivo": motivo.strip()}
     else:
-        evaluacion, correcta, detalle = evaluar_tarea(
+        evaluacion, correcta, detalle = resultado or evaluar_tarea(
             db, t.tarea_plantilla.tipo, t.inicio, t.fin, t.tarea_plantilla.clave_respuesta or {}, t.artefactos)
         t.evaluacion_auto = evaluacion
         t.correcta_final = correcta
@@ -314,6 +425,8 @@ def registrar_informacion(db: Session, s: StudySession, info_id: int, username: 
                           disponible: bool) -> StudySessionInfo:
     """El oficial marca si la información estuvo disponible. El minuto lo calcula el servidor desde el inicio."""
     _exigir_en_curso(s)
+    if es_integrada(s.plantilla):
+        raise StudyError("en este ejercicio F-03 la determina el sistema al cerrar la sesión")
     i = _fila_por_id(s.infos, info_id, "la información")
     if i.a_tiempo is not None:
         raise StudyError("esta información ya tiene resultado")
@@ -388,6 +501,8 @@ def session_dict(s: StudySession, observador: bool, detalle: bool = False) -> di
         "modo_captura": s.modo_captura,
         "estado": s.estado,
         "demo": s.demo,
+        "titulo": s.plantilla.titulo,
+        "integrada": es_integrada(s.plantilla),
         "region": s.region,
         "inicio": s.inicio.isoformat() if s.inicio else None,
         "fin": s.fin.isoformat() if s.fin else None,
@@ -395,6 +510,11 @@ def session_dict(s: StudySession, observador: bool, detalle: bool = False) -> di
     if not detalle:
         return data
     data["notas"] = s.notas if observador else None
+    data["escenario"] = s.plantilla.escenario
+    data["captura_fallida"] = s.captura_fallida if observador else None
+    # En un ejercicio de la plataforma el participante no ve resultados ni la lista de semillas:
+    # la información está en los módulos y saber si acertó cambiaría su comportamiento.
+    reservado = data["integrada"] and not observador
     # Hora del servidor: el cronómetro del navegador se calcula desde aquí, no desde su reloj.
     data["ahora"] = utcnow().isoformat()
     data["contadores"] = contadores(s)
@@ -407,7 +527,11 @@ def session_dict(s: StudySession, observador: bool, detalle: bool = False) -> di
         "inicio": f.inicio.isoformat() if f.inicio else None,
         "fin": f.fin.isoformat() if f.fin else None,
         "duracion_seg": f.duracion_seg,
-        "correcta_final": f.correcta_final,
+        "correcta_final": None if reservado else f.correcta_final,
+        "modulo": f.tarea_plantilla.modulo, "guia": f.tarea_plantilla.guia,
+        "accion": f.tarea_plantilla.accion,
+        "opciones": (f.tarea_plantilla.clave_respuesta or {}).get("opciones")
+        if f.tarea_plantilla.accion == "consulta" else None,
         "evaluacion_auto": f.evaluacion_auto if observador else None,
         **({"detalle_evaluacion": f.detalle_evaluacion} if observador else {}),
         "motivo_correccion": f.motivo_correccion if observador else None,
@@ -427,5 +551,9 @@ def session_dict(s: StudySession, observador: bool, detalle: bool = False) -> di
         "minuto_disponible": float(f.minuto_disponible) if f.minuto_disponible is not None else None,
         "a_tiempo": f.a_tiempo,
         "confirmado_por": f.confirmado_por,
+        "motivo_correccion": f.motivo_correccion if observador else None,
     } for f in s.infos]
+    if reservado:
+        data |= {"semillas": [], "registros": [], "infos": []}
+        data["contadores"] |= {"correctas": None, "incorrectas": None}
     return data

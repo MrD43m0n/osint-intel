@@ -11,6 +11,11 @@ class ParticipantIn(BaseModel):
     codigo: str = Field(..., pattern=CODIGO_PARTICIPANTE, description="P01 a P10")
     perfil: Literal["operador", "oficial"]
     grado: Optional[str] = Field(None, max_length=40)
+    usuario: Optional[str] = Field(None, max_length=120, description="Usuario de la plataforma para el postest")
+
+
+class ParticipantUserIn(BaseModel):
+    usuario: str = Field(..., min_length=1, max_length=120)
 
 
 class SessionIn(BaseModel):
@@ -38,6 +43,7 @@ class FinishTaskIn(BaseModel):
     motivo: Optional[str] = Field(None, max_length=500)
     artefactos: list[str] = Field(default_factory=list, max_length=50,
                                   description="IDs de los objetos creados o seleccionados en el sistema")
+    respuesta: Optional[str] = Field(None, max_length=200, description="Respuesta de una consulta")
 
     @model_validator(mode="after")
     def _motivo_si_incompleta(self) -> "FinishTaskIn":
@@ -84,6 +90,12 @@ class ManualCaptureIn(BaseModel):
 class OverrideTareaIn(BaseModel):
     """Corrección del observador sobre la evaluación de una tarea. El motivo es obligatorio."""
     correcta_final: bool
+    motivo: str = Field(..., min_length=5, max_length=500)
+
+
+class OverrideInfoIn(BaseModel):
+    """Corrección del observador sobre una información de F-03. El motivo es obligatorio."""
+    a_tiempo: bool
     motivo: str = Field(..., min_length=5, max_length=500)
 
 

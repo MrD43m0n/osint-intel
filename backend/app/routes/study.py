@@ -38,3 +38,11 @@ def register_study_routes(app: FastAPI, enabled: bool) -> None:
 
     app.include_router(sessions_router)
     app.include_router(results_router)
+
+    # Capa más interna (append, no add_middleware): ve las respuestas sin comprimir y deja que las demás
+    # (CORS, límites, cabeceras) sigan aplicándose a lo que responde.
+    from starlette.middleware import Middleware
+
+    from app.services.study_capture import StudyMiddleware
+
+    app.user_middleware.append(Middleware(StudyMiddleware))

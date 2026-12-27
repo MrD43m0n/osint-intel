@@ -44,11 +44,14 @@ def template_contenido(t: StudyTemplate) -> dict:
         t.titulo,
         t.escenario,
         [{"orden": x.orden, "tipo": x.tipo, "perfil": x.perfil,
-          "instruccion": x.instruccion, "clave_respuesta": x.clave_respuesta} for x in t.tareas],
-        [{"clave": x.clave, "fuente": x.fuente, "tipo": x.tipo, "contenido": x.contenido} for x in t.semillas],
+          "instruccion": x.instruccion, "clave_respuesta": x.clave_respuesta,
+          "modulo": x.modulo, "accion": x.accion, "guia": x.guia} for x in t.tareas],
+        [{"clave": x.clave, "fuente": x.fuente, "tipo": x.tipo, "contenido": x.contenido,
+          "modulo": x.modulo, "datos": x.datos} for x in t.semillas],
         [{"clave": x.clave, "descripcion": x.descripcion, "fuente_origen": x.fuente_origen,
           "criterio": x.criterio} for x in t.registros],
-        [{"clave": x.clave, "descripcion": x.descripcion, "plazo_min": x.plazo_min} for x in t.informaciones],
+        [{"clave": x.clave, "descripcion": x.descripcion, "plazo_min": x.plazo_min,
+          "evidencia": x.evidencia} for x in t.informaciones],
     )
 
 

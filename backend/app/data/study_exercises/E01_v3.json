@@ -1,0 +1,396 @@
+{
+  "codigo": "E01",
+  "version": 3,
+  "titulo": "Huaico en la Carretera Central: Chosica y Chaclacayo (datos ficticios)",
+  "escenario": "Tras lluvias intensas, un huaico interrumpe la Carretera Central en Chosica y un puesto de salud de Chaclacayo queda sin energía. Los lugares son reales; los hechos, las fuentes y los reportes son ficticios.",
+  "estado": "borrador",
+  "tareas": [
+    {
+      "orden": 1,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra como incidente la interrupción de la Carretera Central por el huaico en el tramo Chosica. Regístralo una sola vez.",
+      "clave_respuesta": {
+        "origen": "E01-S01"
+      },
+      "modulo": "sutran",
+      "accion": "importar_fuente",
+      "guia": "Abre SUTRAN, ubica el evento en el mapa, ábrelo y pulsa el botón para enviarlo al COP."
+    },
+    {
+      "orden": 2,
+      "tipo": "registro",
+      "perfil": "operador",
+      "instruccion": "Registra un incidente nuevo por el corte de energía del puesto de salud de Chaclacayo. Tipo: corte_energia. Severidad: alta. Región: Lima. Usa las coordenadas que indica la fuente.",
+      "clave_respuesta": {
+        "tipo_incidente": "corte_energia",
+        "severidad": "alto",
+        "region": "Lima",
+        "_ubicacion": {
+          "lat": -11.976,
+          "lng": -76.77,
+          "km": 5
+        }
+      },
+      "modulo": "cop",
+      "accion": "crear_incidente",
+      "guia": "Lee la información en Noticias. Luego abre el Puesto de Comando (COP) y pulsa «Nuevo incidente»."
+    },
+    {
+      "orden": 3,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Actualiza a crítica la severidad del incidente «Huaico en la quebrada Pedregal», porque el flujo alcanzó viviendas.",
+      "clave_respuesta": {
+        "incidente": "E01-S06",
+        "severidad": "critico"
+      },
+      "modulo": "cop",
+      "accion": "cambiar_severidad",
+      "guia": "En el COP, abre el incidente desde el mapa y cambia su severidad en el detalle."
+    },
+    {
+      "orden": 4,
+      "tipo": "actualizacion",
+      "perfil": "operador",
+      "instruccion": "Asigna al huaico de la quebrada Pedregal la brigada de rescate que está disponible.",
+      "clave_respuesta": {
+        "recurso": "E01-S09",
+        "incidente": "E01-S06"
+      },
+      "modulo": "recursos",
+      "accion": "asignar_recurso",
+      "guia": "Abre Recursos, ubica la unidad, pulsa «Asignar a Incidente», elige el incidente y pulsa «Asignar». Una unidad asignada ya no se puede cambiar."
+    },
+    {
+      "orden": 5,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "¿Cuántas alertas de vías figuran como interrumpidas? No cuentes las restringidas.",
+      "clave_respuesta": {
+        "correcta": 2
+      },
+      "modulo": "sutran",
+      "accion": "consulta",
+      "guia": "Busca el dato en SUTRAN y responde en este panel."
+    },
+    {
+      "orden": 6,
+      "tipo": "consulta",
+      "perfil": "operador",
+      "instruccion": "De los incidentes que estaban en el COP al empezar, ¿cuál tiene el puntaje de riesgo más alto?",
+      "clave_respuesta": {
+        "correcta": "Huaico en la quebrada Pedregal",
+        "opciones": [
+          "Huaico en la quebrada Pedregal",
+          "Anegamiento en Ñaña",
+          "Choque leve en Santa Clara"
+        ]
+      },
+      "modulo": "cop",
+      "accion": "consulta",
+      "guia": "Busca el dato en Puesto de Comando (COP) y responde en este panel."
+    }
+  ],
+  "semillas": [
+    {
+      "clave": "E01-S01",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía interrumpido: Huaico sobre la calzada, tramo Chosica. Carretera Central km 34, Chosica, Carretera Central PE-22.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "interrumpido",
+        "motivo": "CLIMATOLOGICO",
+        "evento": "Huaico sobre la calzada, tramo Chosica",
+        "afectacion": "Carretera Central km 34, Chosica",
+        "nombre_carretera": "Carretera Central PE-22",
+        "lat": -11.9361,
+        "lng": -76.6972,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E01-S02",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía restringido: Lodo en un carril, tramo Ricardo Palma. Carretera Central km 38, Ricardo Palma, Carretera Central PE-22.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "restringido",
+        "motivo": "CLIMATOLOGICO",
+        "evento": "Lodo en un carril, tramo Ricardo Palma",
+        "afectacion": "Carretera Central km 38, Ricardo Palma",
+        "nombre_carretera": "Carretera Central PE-22",
+        "lat": -11.923,
+        "lng": -76.661,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E01-S03",
+      "fuente": "SUTRAN (simulado)",
+      "tipo": "dato_abierto",
+      "contenido": "Vía interrumpido: Caída de rocas, tramo Corcona. Carretera Central km 48, Corcona, Carretera Central PE-22.",
+      "modulo": "sutran",
+      "datos": {
+        "tipo_estado": "interrumpido",
+        "motivo": "CLIMATOLOGICO",
+        "evento": "Caída de rocas, tramo Corcona",
+        "afectacion": "Carretera Central km 48, Corcona",
+        "nombre_carretera": "Carretera Central PE-22",
+        "lat": -11.905,
+        "lng": -76.583,
+        "hace_min": 30
+      }
+    },
+    {
+      "clave": "E01-S04",
+      "fuente": "Radio Rímac (simulada)",
+      "tipo": "nota",
+      "contenido": "Puesto de salud de Chaclacayo se queda sin energía. El corte empezó hace una hora y el generador alcanza para dos horas. Coordenadas: -11.9760, -76.7700. Región Lima.",
+      "modulo": "noticias",
+      "datos": {
+        "titulo": "Puesto de salud de Chaclacayo se queda sin energía",
+        "descripcion": "El corte empezó hace una hora y el generador alcanza para dos horas. Coordenadas: -11.9760, -76.7700. Región Lima.",
+        "etiquetas": [
+          "energía",
+          "salud"
+        ],
+        "hace_min": 20,
+        "valor": 50
+      }
+    },
+    {
+      "clave": "E01-S05",
+      "fuente": "Diario del Este (simulado)",
+      "tipo": "nota",
+      "contenido": "Anuncian feria gastronómica en Chaclacayo. La feria será el próximo fin de semana. No hay afectación de servicios.",
+      "modulo": "noticias",
+      "datos": {
+        "titulo": "Anuncian feria gastronómica en Chaclacayo",
+        "descripcion": "La feria será el próximo fin de semana. No hay afectación de servicios.",
+        "etiquetas": [
+          "cultura"
+        ],
+        "hace_min": 20,
+        "valor": 10
+      }
+    },
+    {
+      "clave": "E01-S06",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Huaico en la quebrada Pedregal. El flujo alcanzó viviendas y sigue activo. Severidad medio; riesgo 72. Quebrada Pedregal, Chosica.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "huaico",
+        "title": "Huaico en la quebrada Pedregal",
+        "description": "El flujo alcanzó viviendas y sigue activo.",
+        "severity": "medio",
+        "risk_score": 72,
+        "confidence": 0.7,
+        "region": "Lima",
+        "province": "Lima",
+        "district": "Lurigancho",
+        "location_text": "Quebrada Pedregal, Chosica",
+        "lat": -11.942,
+        "lng": -76.701,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E01-S07",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Anegamiento en Ñaña. Agua acumulada en dos calles. Severidad bajo; riesgo 34. Ñaña.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "inundacion",
+        "title": "Anegamiento en Ñaña",
+        "description": "Agua acumulada en dos calles.",
+        "severity": "bajo",
+        "risk_score": 34,
+        "confidence": 0.7,
+        "region": "Lima",
+        "province": "Lima",
+        "district": "Lurigancho",
+        "location_text": "Ñaña",
+        "lat": -11.988,
+        "lng": -76.834,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E01-S08",
+      "fuente": "Central de emergencias (simulada)",
+      "tipo": "reporte",
+      "contenido": "Choque leve en Santa Clara. Sin heridos. Severidad bajo; riesgo 21. Santa Clara.",
+      "modulo": "cop",
+      "datos": {
+        "incident_type": "accidente_transito",
+        "title": "Choque leve en Santa Clara",
+        "description": "Sin heridos.",
+        "severity": "bajo",
+        "risk_score": 21,
+        "confidence": 0.7,
+        "region": "Lima",
+        "province": "Lima",
+        "district": "Ate",
+        "location_text": "Santa Clara",
+        "lat": -12.016,
+        "lng": -76.886,
+        "hace_min": 45
+      }
+    },
+    {
+      "clave": "E01-S09",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Brigada de rescate Chosica (RES-01): disponible. Equipo: cuerdas, camillas, motobomba. 8 personas",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "brigada",
+        "name": "Brigada de rescate Chosica",
+        "call_sign": "RES-01",
+        "region": "Lima",
+        "lat": -11.94,
+        "lng": -76.705,
+        "status": "disponible",
+        "equipment": [
+          "cuerdas",
+          "camillas",
+          "motobomba"
+        ],
+        "capacity": "8 personas",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E01-S10",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Brigada de rescate Ate (RES-02): fuera servicio. Equipo: cuerdas. 6 personas",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "brigada",
+        "name": "Brigada de rescate Ate",
+        "call_sign": "RES-02",
+        "region": "Lima",
+        "lat": -12.025,
+        "lng": -76.918,
+        "status": "fuera_servicio",
+        "equipment": [
+          "cuerdas"
+        ],
+        "capacity": "6 personas",
+        "eta_minutes": null
+      }
+    },
+    {
+      "clave": "E01-S11",
+      "fuente": "Parte de unidades (simulado)",
+      "tipo": "reporte",
+      "contenido": "Patrulla Chaclacayo (PAT-07): disponible. Equipo: radio.",
+      "modulo": "recursos",
+      "datos": {
+        "unit_type": "patrulla",
+        "name": "Patrulla Chaclacayo",
+        "call_sign": "PAT-07",
+        "region": "Lima",
+        "lat": -11.974,
+        "lng": -76.765,
+        "status": "disponible",
+        "equipment": [
+          "radio"
+        ],
+        "capacity": "",
+        "eta_minutes": null
+      }
+    }
+  ],
+  "registros_requeridos": [
+    {
+      "clave": "E01-R01",
+      "descripcion": "Incidente por la interrupción de la Carretera Central en Chosica",
+      "fuente_origen": "E01-S01",
+      "criterio": {
+        "accion": "importar_fuente",
+        "origen": "E01-S01"
+      }
+    },
+    {
+      "clave": "E01-R02",
+      "descripcion": "Incidente por el corte de energía del puesto de salud de Chaclacayo",
+      "fuente_origen": "Puesto de Comando (COP)",
+      "criterio": {
+        "accion": "crear_incidente",
+        "tipo_incidente": "corte_energia",
+        "severidad": "alto",
+        "region": "Lima",
+        "_ubicacion": {
+          "lat": -11.976,
+          "lng": -76.77,
+          "km": 5
+        }
+      }
+    },
+    {
+      "clave": "E01-R03",
+      "descripcion": "Severidad crítica en el huaico de la quebrada Pedregal",
+      "fuente_origen": "E01-S06",
+      "criterio": {
+        "accion": "cambiar_severidad",
+        "incidente": "E01-S06",
+        "severidad": "critico"
+      }
+    },
+    {
+      "clave": "E01-R04",
+      "descripcion": "Brigada de rescate asignada al huaico de la quebrada Pedregal",
+      "fuente_origen": "E01-S09",
+      "criterio": {
+        "accion": "asignar_recurso",
+        "recurso": "E01-S09",
+        "incidente": "E01-S06"
+      }
+    }
+  ],
+  "informaciones_requeridas": [
+    {
+      "clave": "E01-I01",
+      "descripcion": "Ubicación del cierre de la Carretera Central en Chosica",
+      "plazo_min": 10,
+      "evidencia": {
+        "accion": "importar_fuente",
+        "origen": "E01-S01"
+      }
+    },
+    {
+      "clave": "E01-I02",
+      "descripcion": "Situación del puesto de salud de Chaclacayo",
+      "plazo_min": 15,
+      "evidencia": {
+        "accion": "crear_incidente",
+        "tipo_incidente": "corte_energia",
+        "severidad": "alto",
+        "region": "Lima",
+        "_ubicacion": {
+          "lat": -11.976,
+          "lng": -76.77,
+          "km": 5
+        }
+      }
+    },
+    {
+      "clave": "E01-I03",
+      "descripcion": "Unidad de rescate asignada al huaico",
+      "plazo_min": 20,
+      "evidencia": {
+        "accion": "asignar_recurso",
+        "recurso": "E01-S09",
+        "incidente": "E01-S06"
+      }
+    }
+  ]
+}

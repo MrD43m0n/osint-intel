@@ -22,9 +22,9 @@ def _spec(doc: dict) -> ExerciseSpec:
 # ── archivos reales ──
 
 def test_veinte_ejercicios_mas_versiones_nuevas():
-    # E01..E20 en su versión 1, más la versión 2 de E01 y E02 (lugares reales, datos ficticios).
+    # E01..E20 en su versión 1, más las versiones posteriores de E01 y E02.
     nombres = sorted(p.stem for p in CATALOG.glob("E*.json"))
-    assert nombres == sorted([f"E{n:02d}" for n in range(1, 21)] + ["E01_v2", "E02_v2"])
+    assert nombres == sorted([f"E{n:02d}" for n in range(1, 21)] + ["E01_v2", "E01_v3", "E02_v2"])
 
 
 @pytest.mark.parametrize("codigo", [f"E{n:02d}" for n in range(1, 21)])
@@ -118,3 +118,31 @@ def test_faltantes_lista_cada_carencia():
         "falta el título", "falta el escenario", "no hay tareas",
         "no hay registros requeridos", "no hay información requerida",
     ]
+
+
+# ── ejercicios hechos en la plataforma ──
+
+@pytest.fixture
+def integrado():
+    return _load("E01_v3")
+
+
+def test_un_ejercicio_de_la_plataforma_valida(integrado):
+    assert _spec(integrado).tareas[0].accion == "importar_fuente"
+
+
+@pytest.mark.parametrize("cambio, mensaje", [
+    (lambda d: d["tareas"].pop(), "estructura"),
+    (lambda d: d["tareas"][0].update(accion=None, clave_respuesta={"x": 1}), "todas las tareas"),
+    (lambda d: d["tareas"][0].update(guia=None), "falta la guía"),
+    (lambda d: d["tareas"][0].update(accion="volar"), "acción desconocida"),
+    (lambda d: d["tareas"][0]["clave_respuesta"].update(origen="E01-S99"), "no existe en el escenario"),
+    (lambda d: d["tareas"][3]["clave_respuesta"].update(recurso="E01-S01"), "no existe en el escenario"),
+    (lambda d: d["tareas"][5]["clave_respuesta"].update(correcta="Otro"), "no está entre las opciones"),
+    (lambda d: d["semillas"][0]["datos"].pop("lat"), "faltan datos"),
+    (lambda d: d["informaciones_requeridas"][0].update(evidencia=None), "acción desconocida"),
+])
+def test_un_ejercicio_de_la_plataforma_mal_armado_se_rechaza(integrado, cambio, mensaje):
+    cambio(integrado)
+    with pytest.raises(ValidationError, match=mensaje):
+        _spec(integrado)

@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.models.study_catalog import StudyTemplate
 from app.models.user import User
 from app.services.study_catalog import CatalogError, freeze_template, new_version
+from app.services.study_scenario import es_integrada
 
 router = APIRouter(prefix="/study", tags=["Indicadores del estudio"],
                    dependencies=[Depends(require_write_role("analyst"))])
@@ -26,6 +27,7 @@ def _resumen(t: StudyTemplate) -> dict:
         "estado": t.estado,
         "revisado_por": t.revisado_por,
         "fecha_revision": t.fecha_revision.isoformat() if t.fecha_revision else None,
+        "integrada": es_integrada(t),
         "n_tareas": len(t.tareas),
         "n_semillas": len(t.semillas),
         "n_registros": len(t.registros),
@@ -40,15 +42,17 @@ def _detalle(t: StudyTemplate, observador: bool) -> dict:
         **_resumen(t),
         "escenario": t.escenario,
         "tareas": [{"id": x.id, "orden": x.orden, "tipo": x.tipo, "perfil": x.perfil,
-                    "instruccion": x.instruccion,
+                    "instruccion": x.instruccion, "modulo": x.modulo, "guia": x.guia,
                     **({"clave_respuesta": x.clave_respuesta} if observador else {})} for x in t.tareas],
         "semillas": [{"id": x.id, "clave": x.clave, "fuente": x.fuente, "tipo": x.tipo,
-                      "contenido": x.contenido} for x in t.semillas],
+                      "contenido": x.contenido, "modulo": x.modulo} for x in t.semillas],
         "registros_requeridos": [{"id": x.id, "clave": x.clave, "descripcion": x.descripcion,
                                   "fuente_origen": x.fuente_origen,
                                   **({"criterio": x.criterio} if observador else {})} for x in t.registros],
         "informaciones_requeridas": [{"id": x.id, "clave": x.clave, "descripcion": x.descripcion,
-                                      "plazo_min": x.plazo_min} for x in t.informaciones],
+                                      "plazo_min": x.plazo_min,
+                                      **({"evidencia": x.evidencia} if observador else {})}
+                                     for x in t.informaciones],
     }
 
 

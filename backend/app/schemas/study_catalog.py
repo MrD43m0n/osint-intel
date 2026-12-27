@@ -18,6 +18,59 @@ SEED_TYPES = ("reporte", "nota", "dato_abierto")
 FILE_STATES = ("borrador", "revisado")
 CODE_RE = re.compile(r"^E\d{2}$")
 
+# Ejercicios hechos en la plataforma: 6 tareas (4 de registro o actualización y 2 consultas),
+# 4 registros requeridos y 3 informaciones. La misma estructura en todos los hace comparables.
+ESTRUCTURA = {"registro_actualizacion": 4, "consulta": 2, "registros": 4, "informaciones": 3}
+
+MODULOS_ESCENARIO = {
+    # módulo: datos obligatorios de la semilla
+    "cop": {"incident_type", "title", "description", "severity", "region", "location_text", "lat", "lng"},
+    "recursos": {"name", "unit_type", "call_sign", "region"},
+    "tareas": {"title", "priority", "incidente"},
+    "activos": {"asset_type", "name", "lat", "lng", "region"},
+    "bomberos": {"direccion", "distrito", "lat", "lng", "tipo", "detalle", "estado"},
+    "sutran": {"tipo_estado", "motivo", "evento", "afectacion", "nombre_carretera", "lat", "lng"},
+    "sismos": {"magnitud", "profundidad", "referencia", "lat", "lng"},
+    "cnat": {"magnitud", "profundidad", "referencia", "evaluacion", "lat", "lng"},
+    "noticias": {"titulo", "descripcion"},
+}
+MODULOS_TAREA = (*MODULOS_ESCENARIO, "riesgo", "sitrep")
+
+# acción: (tipo de tarea, campos obligatorios, campos opcionales) de su clave de respuesta
+ACCIONES = {
+    "crear_incidente": ("registro", {"tipo_incidente", "severidad", "region"}, {"_ubicacion"}),
+    "importar_fuente": ("registro", {"origen"}, set()),
+    "crear_tarea": ("registro", {"incidente", "prioridad"}, {"responsable"}),
+    "generar_sitrep": ("registro", {"alcance"}, set()),
+    "cambiar_severidad": ("actualizacion", {"incidente", "severidad"}, set()),
+    "confirmar": ("actualizacion", {"incidente"}, set()),
+    "descartar": ("actualizacion", {"incidente"}, set()),
+    "cerrar": ("actualizacion", {"incidente"}, set()),
+    "evaluar_riesgo": ("actualizacion", {"incidente"}, set()),
+    "asignar_recurso": ("actualizacion", {"recurso", "incidente"}, set()),
+    "completar_tarea": ("actualizacion", {"tarea"}, set()),
+    "consulta": ("consulta", {"correcta"}, {"opciones"}),
+}
+# Campo de la clave que apunta a una semilla y módulos donde puede estar.
+REFERENCIAS = {"origen": ("bomberos", "sutran", "sismos", "cnat"), "recurso": ("recursos",),
+               "tarea": ("tareas",), "incidente": ("cop", "bomberos", "sutran", "sismos", "cnat")}
+
+
+def errores_clave(accion: str, clave: dict) -> list[str]:
+    """Problemas de una clave de respuesta (o criterio, o evidencia) para la acción indicada."""
+    if accion not in ACCIONES:
+        return [f"acción desconocida: {accion}"]
+    _, obligatorios, opcionales = ACCIONES[accion]
+    faltan, sobran = obligatorios - set(clave), set(clave) - obligatorios - opcionales
+    errores = []
+    if faltan:
+        errores.append(f"{accion}: faltan {sorted(faltan)}")
+    if sobran:
+        errores.append(f"{accion}: campos no evaluables {sorted(sobran)}")
+    if accion == "consulta" and "opciones" in clave and clave.get("correcta") not in clave["opciones"]:
+        errores.append("la respuesta correcta no está entre las opciones")
+    return errores
+
 
 class TaskSpec(BaseModel):
     orden: int = Field(..., ge=1)
@@ -26,9 +79,24 @@ class TaskSpec(BaseModel):
     instruccion: str = Field(..., min_length=5, max_length=1000)
     # Registro y actualización: campos esperados en el objeto. Consulta: {"claves": [claves de semillas]}.
     clave_respuesta: dict[str, Any]
+    # Ejercicio hecho en la plataforma: dónde se resuelve, qué acción se evalúa y cómo llegar (solo postest).
+    modulo: str | None = None
+    accion: str | None = None
+    guia: str | None = Field(None, max_length=1000)
 
     @model_validator(mode="after")
     def _check_answer(self) -> "TaskSpec":
+        if self.accion is not None:
+            errores = errores_clave(self.accion, self.clave_respuesta)
+            if self.accion in ACCIONES and ACCIONES[self.accion][0] != self.tipo:
+                errores.append(f"la acción {self.accion} no corresponde a una tarea de {self.tipo}")
+            if self.modulo not in MODULOS_TAREA:
+                errores.append(f"módulo desconocido: {self.modulo}")
+            if not self.guia:
+                errores.append("falta la guía de uso de la plataforma")
+            if errores:
+                raise ValueError("; ".join(errores))
+            return self
         if self.tipo == "consulta":
             claves = self.clave_respuesta.get("claves")
             if not isinstance(claves, list) or not claves or not all(isinstance(c, str) for c in claves):
@@ -48,6 +116,19 @@ class SeedSpec(BaseModel):
     fuente: str = Field(..., min_length=1, max_length=120)
     tipo: Literal["reporte", "nota", "dato_abierto"]
     contenido: str = Field(..., min_length=5, max_length=2000)
+    modulo: str | None = None
+    datos: dict[str, Any] | None = None
+
+    @model_validator(mode="after")
+    def _check_datos(self) -> "SeedSpec":
+        if self.modulo is None and self.datos is None:
+            return self
+        if self.modulo not in MODULOS_ESCENARIO:
+            raise ValueError(f"módulo de escenario desconocido: {self.modulo}")
+        faltan = MODULOS_ESCENARIO[self.modulo] - set(self.datos or {})
+        if faltan:
+            raise ValueError(f"{self.clave}: faltan datos para {self.modulo}: {sorted(faltan)}")
+        return self
 
 
 class RequiredRecordSpec(BaseModel):
@@ -70,6 +151,7 @@ class RequiredInfoSpec(BaseModel):
     descripcion: str = Field(..., min_length=5, max_length=300)
     # Minutos desde el inicio de la sesión en que la información debe estar disponible.
     plazo_min: float = Field(..., gt=0, le=1440)
+    evidencia: dict[str, Any] | None = None
 
 
 def faltantes(titulo: str, escenario: str, n_tareas: int, n_registros: int, n_infos: int) -> list[str]:
@@ -113,8 +195,13 @@ class ExerciseSpec(BaseModel):
         _prefijo(self.codigo, "R", [r.clave for r in self.registros_requeridos])
         _prefijo(self.codigo, "I", [i.clave for i in self.informaciones_requeridas])
 
+        if any(t.accion for t in self.tareas):
+            self._check_integrada()
+
         claves_semilla = {s.clave for s in self.semillas}
         for t in self.tareas:
+            if t.accion:
+                continue
             if t.tipo == "consulta":
                 desconocidas = [c for c in t.clave_respuesta["claves"] if c not in claves_semilla]
                 if desconocidas:
@@ -126,6 +213,37 @@ class ExerciseSpec(BaseModel):
             if errores:
                 raise ValueError("una plantilla revisada debe estar completa: " + "; ".join(errores))
         return self
+
+    def _check_integrada(self) -> None:
+        """Reglas de un ejercicio que se resuelve en los módulos de la plataforma."""
+        errores = []
+        if not all(t.accion for t in self.tareas):
+            errores.append("todas las tareas deben declarar acción")
+        consultas = sum(t.tipo == "consulta" for t in self.tareas)
+        obtenida = {"registro_actualizacion": len(self.tareas) - consultas, "consulta": consultas,
+                    "registros": len(self.registros_requeridos), "informaciones": len(self.informaciones_requeridas)}
+        if obtenida != ESTRUCTURA:
+            errores.append(f"estructura {obtenida}; se espera {ESTRUCTURA}")
+
+        modulos = {s.clave: s.modulo for s in self.semillas}
+        errores += [f"{c}: la semilla no indica módulo" for c, m in modulos.items() if m is None]
+        for s in self.semillas:
+            ref = (s.datos or {}).get("incidente")
+            if ref is not None and modulos.get(ref) != "cop":
+                errores.append(f"{s.clave}: el incidente {ref} no está en el COP")
+
+        claves = [(f"tarea {t.orden}", t.accion, t.clave_respuesta) for t in self.tareas if t.accion]
+        for clave, criterio in ([(r.clave, r.criterio) for r in self.registros_requeridos]
+                                + [(i.clave, i.evidencia or {}) for i in self.informaciones_requeridas]):
+            resto = {k: v for k, v in criterio.items() if k != "accion"}
+            errores += [f"{clave}: {e}" for e in errores_clave(criterio.get("accion", ""), resto)]
+            claves.append((clave, criterio.get("accion"), resto))
+        for nombre, _, clave in claves:
+            for campo, admitidos in REFERENCIAS.items():
+                if campo in clave and modulos.get(clave[campo]) not in admitidos:
+                    errores.append(f"{nombre}: {campo} {clave[campo]} no existe en el escenario")
+        if errores:
+            raise ValueError("; ".join(errores))
 
 
 def _unique(valores: list, nombre: str) -> None:

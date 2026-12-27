@@ -16,6 +16,7 @@ from app.models.study_results import StudyResult
 from app.models.study_sessions import StudyParticipant, StudySession
 from app.schemas.study_sessions import ParticipantIn, SessionIn
 from app.services.study_results import calcular_ejercicio, recalcular_y_auditar
+from app.services.study_scenario import es_integrada
 from app.services.study_sessions import (
     close_session, create_participant, create_session, finish_task, load_session, override_tarea,
     registrar_informacion, start_session, start_task,
@@ -36,13 +37,11 @@ def _sesiones_demo(db: Session) -> list[StudySession]:
 
 
 def sembrar_demo(db: Session) -> str:
-    # Usa la última versión congelada de E01 (la versión 2 tiene lugares reales y datos ficticios).
-    plantilla = (
-        db.query(StudyTemplate)
-        .filter_by(codigo="E01", estado="congelado")
-        .order_by(StudyTemplate.version.desc())
-        .first()
-    )
+    # Usa la última versión congelada de E01 anterior a los ejercicios de la plataforma: esos exigen
+    # un participante que trabaje en los módulos, y aquí solo se muestran datos en los indicadores.
+    plantilla = next((t for t in db.query(StudyTemplate)
+                      .filter_by(codigo="E01", estado="congelado")
+                      .order_by(StudyTemplate.version.desc()) if not es_integrada(t)), None)
     if plantilla is None:
         raise DemoError("E01 debe estar cargado y congelado: ejecuta load_study_exercises y congela la plantilla.")
     existente = next((s for s in _sesiones_demo(db) if s.estado != "anulada"), None)

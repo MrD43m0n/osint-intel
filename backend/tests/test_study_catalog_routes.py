@@ -38,7 +38,7 @@ def test_lectura_para_cualquier_rol(app_con_datos):
     app, _ = app_con_datos
     res = _cliente(app, "viewer").get("/study/templates")
     assert res.status_code == 200
-    assert len(res.json()) == 22
+    assert len(res.json()) == 23
     assert res.json()[0]["codigo"] == "E01"
 
 
@@ -83,21 +83,23 @@ def test_admin_congela_y_luego_crea_version(app_con_datos):
     app, db = app_con_datos
     cliente = _cliente(app, "admin")
 
-    # Sin versiones abiertas: se congela v1 y luego v2 de E01; de v2 sale la versión 3.
+    # Sin versiones abiertas: se congelan v1, v2 y v3 de E01; de v3 sale la versión 4.
     assert cliente.post(f"/study/templates/{_id(db, 'E01', 1)}/freeze").status_code == 200
-    congelada = cliente.post(f"/study/templates/{_id(db, 'E01', 2)}/freeze")
+    assert cliente.post(f"/study/templates/{_id(db, 'E01', 2)}/freeze").status_code == 200
+    congelada = cliente.post(f"/study/templates/{_id(db, 'E01', 3)}/freeze")
     assert congelada.status_code == 200
     assert congelada.json()["estado"] == "congelado"
     assert congelada.json()["revisado_por"] == "usuario_admin"
 
-    nueva = cliente.post(f"/study/templates/{_id(db, 'E01', 2)}/new-version")
+    nueva = cliente.post(f"/study/templates/{_id(db, 'E01', 3)}/new-version")
     assert nueva.status_code == 201
-    assert nueva.json()["version"] == 3
+    assert nueva.json()["version"] == 4
     assert nueva.json()["estado"] == "borrador"
 
 
 def test_admin_no_congela_plantilla_incompleta(app_con_datos):
     app, db = app_con_datos
+    db.query(StudyTemplate).filter_by(codigo="E03").update({"escenario": ""})
     res = _cliente(app, "admin").post(f"/study/templates/{_id(db, 'E03')}/freeze")
     assert res.status_code == 409
     assert "no se puede congelar" in res.json()["detail"]

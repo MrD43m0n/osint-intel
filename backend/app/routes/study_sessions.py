@@ -14,13 +14,15 @@ from app.core.database import get_db
 from app.models.study_sessions import StudyParticipant, StudySession
 from app.models.user import User
 from app.schemas.study_sessions import (
-    FinishTaskIn, ManualCaptureIn, OverrideRegistroIn, OverrideTareaIn, ParticipantIn, SessionIn, VoidIn,
+    FinishTaskIn, ManualCaptureIn, OverrideInfoIn, OverrideRegistroIn, OverrideTareaIn, ParticipantIn,
+    ParticipantUserIn, SessionIn, VoidIn,
 )
 from app.services.study_results import recalcular_y_auditar
 from app.services.study_sessions import (
-    StudyError, bloquear_sesion, close_session, create_participant, create_session, finish_task, load_session,
-    manual_capture, override_registro, override_tarea, registrar_informacion, resumen_participante,
-    session_dict, start_session, start_task, void_session,
+    StudyError, bloquear_sesion, close_session, create_participant, create_session, exigir_ejecutor, finish_task,
+    load_session, manual_capture, override_info, override_registro, override_tarea, registrar_informacion,
+    resumen_participante, sesion_de_usuario, session_dict, start_session, start_task, vincular_usuario,
+    void_session,
 )
 
 router = APIRouter(prefix="/study", tags=["Indicadores del estudio"],
@@ -29,6 +31,12 @@ router = APIRouter(prefix="/study", tags=["Indicadores del estudio"],
 
 def _http(exc: StudyError) -> HTTPException:
     return HTTPException(status_code=exc.status, detail=str(exc))
+
+
+def _participante_dict(db: Session, p: StudyParticipant) -> dict:
+    usuario = db.get(User, p.usuario_id) if p.usuario_id else None
+    return {"codigo": p.codigo, "perfil": p.perfil, "grado": p.grado, "activo": p.activo,
+            "usuario": usuario.username if usuario else None}
 
 
 def _sesion_o_404(db: Session, session_id: int) -> StudySession:
@@ -40,10 +48,7 @@ def _sesion_o_404(db: Session, session_id: int) -> StudySession:
 
 @router.get("/participants", summary="Listar los participantes del estudio")
 def list_participants(db: Session = Depends(get_db)):
-    return [
-        {"codigo": p.codigo, "perfil": p.perfil, "grado": p.grado, "activo": p.activo}
-        for p in db.query(StudyParticipant).order_by(StudyParticipant.codigo).all()
-    ]
+    return [_participante_dict(db, p) for p in db.query(StudyParticipant).order_by(StudyParticipant.codigo).all()]
 
 
 @router.post("/participants", status_code=201, summary="Registrar un participante (solo código, sin nombre)")
@@ -53,7 +58,24 @@ def add_participant(data: ParticipantIn, db: Session = Depends(get_db), user: Us
     except StudyError as exc:
         raise _http(exc)
     log_audit(db, user, "study.participant.create", f"study/participants/{p.codigo}", f"{p.codigo} ({p.perfil})")
-    return {"codigo": p.codigo, "perfil": p.perfil, "grado": p.grado, "activo": p.activo}
+    return _participante_dict(db, p)
+
+
+@router.put("/participants/{codigo}/usuario", summary="Vincular un participante a su usuario de la plataforma")
+def link_participant(codigo: str, data: ParticipantUserIn, db: Session = Depends(get_db),
+                     user: User = Depends(require_role("admin"))):
+    try:
+        p = vincular_usuario(db, codigo, data.usuario)
+    except StudyError as exc:
+        raise _http(exc)
+    log_audit(db, user, "study.participant.link", f"study/participants/{codigo}", f"{codigo} -> {data.usuario}")
+    return _participante_dict(db, p)
+
+
+@router.get("/my-session", summary="Sesión de postest que debe ejecutar el usuario actual, o null")
+def my_session(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    s = sesion_de_usuario(db, user)
+    return session_dict(s, observador=False, detalle=True) if s else None
 
 
 @router.get("/sessions", summary="Listar sesiones, con filtros por fase, participante y plantilla")
@@ -91,9 +113,10 @@ def get_session(session_id: int, db: Session = Depends(get_db), user: User = Dep
 
 
 @router.post("/sessions/{session_id}/start", summary="Iniciar el cronómetro de una sesión de postest")
-def begin_session(session_id: int, db: Session = Depends(get_db)):
+def begin_session(session_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     s = _sesion_o_404(db, session_id)
     try:
+        exigir_ejecutor(db, s, user, admite_observador=True)
         start_session(db, s)
     except StudyError as exc:
         raise _http(exc)
@@ -148,7 +171,9 @@ def begin_task(session_id: int, tarea_id: int, db: Session = Depends(get_db),
                user: User = Depends(get_current_user)):
     bloquear_sesion(db, session_id)
     try:
-        start_task(db, _sesion_o_404(db, session_id), tarea_id)
+        s = _sesion_o_404(db, session_id)
+        exigir_ejecutor(db, s, user)
+        start_task(db, s, tarea_id)
     except StudyError as exc:
         raise _http(exc)
     return _vista(db, session_id, user)
@@ -160,7 +185,9 @@ def end_task(session_id: int, tarea_id: int, data: FinishTaskIn, db: Session = D
              user: User = Depends(get_current_user)):
     bloquear_sesion(db, session_id)
     try:
-        finish_task(db, _sesion_o_404(db, session_id), tarea_id, data.incompleta, data.motivo, data.artefactos)
+        s = _sesion_o_404(db, session_id)
+        exigir_ejecutor(db, s, user)
+        finish_task(db, s, tarea_id, data.incompleta, data.motivo, data.artefactos, data.respuesta)
     except StudyError as exc:
         raise _http(exc)
     return _vista(db, session_id, user)
@@ -225,4 +252,19 @@ def correct_record(session_id: int, registro_id: int, data: OverrideRegistroIn, 
     recalcular_y_auditar(db, user, s)
     log_audit(db, user, "study.evaluacion.override", f"study/sessions/{session_id}/records/{registro_id}",
               f"integrado_final {anterior} -> {nuevo}. Motivo: {data.motivo.strip()}")
+    return _vista(db, session_id, user)
+
+
+@router.patch("/sessions/{session_id}/infos/{info_id}/override",
+              summary="Corregir una información de F-03 (solo observador, con motivo)")
+def correct_info(session_id: int, info_id: int, data: OverrideInfoIn, db: Session = Depends(get_db),
+                 user: User = Depends(require_role("admin"))):
+    s = _sesion_o_404(db, session_id)
+    try:
+        anterior, nuevo = override_info(db, s, info_id, data.a_tiempo, data.motivo)
+    except StudyError as exc:
+        raise _http(exc)
+    recalcular_y_auditar(db, user, s)
+    log_audit(db, user, "study.evaluacion.override", f"study/sessions/{session_id}/infos/{info_id}",
+              f"a_tiempo {anterior} -> {nuevo}. Motivo: {data.motivo.strip()}")
     return _vista(db, session_id, user)
