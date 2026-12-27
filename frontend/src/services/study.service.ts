@@ -1,0 +1,114 @@
+import { api } from "../utils/api"
+
+// Tipos de la API del módulo de estudio (/study). Ver backend/app/routes/study*.py.
+
+export interface StudyStatus {
+  enabled: boolean
+  version: string
+}
+
+export interface StudyTemplateSummary {
+  id: number
+  codigo: string
+  version: number
+  titulo: string
+  estado: "borrador" | "revisado" | "congelado"
+  n_tareas: number
+  n_registros: number
+  n_informaciones: number
+}
+
+export interface StudyParticipant {
+  codigo: string
+  perfil: "operador" | "oficial"
+  grado: string | null
+  activo: boolean
+}
+
+export interface StudySessionTaskView {
+  id: number
+  orden: number
+  tipo: string
+  perfil: string
+  instruccion: string
+  estado: string
+  inicio: string | null
+  fin: string | null
+  duracion_seg: number | null
+  correcta_final: boolean | null
+}
+
+export interface StudySessionRecordView {
+  id: number
+  clave: string
+  descripcion: string
+  fuente_origen: string
+  integrado_final: boolean | null
+  /** Solo el observador: criterio de integración. */
+  criterio?: Record<string, unknown>
+}
+
+export interface StudySessionInfoView {
+  id: number
+  clave: string
+  descripcion: string
+  plazo_min: number
+  minuto_disponible: number | null
+  a_tiempo: boolean | null
+  confirmado_por: string | null
+}
+
+export interface StudySessionView {
+  id: number
+  codigo: string
+  template_id: number
+  version: number
+  fase: "pretest" | "postest"
+  participante_codigo: string
+  oficial_codigo: string | null
+  observador: string | null
+  modo_captura: "manual" | "sistema"
+  estado: "preparada" | "en_curso" | "cerrada" | "anulada"
+  demo: boolean
+  region: string | null
+  inicio: string | null
+  fin: string | null
+  notas?: string | null
+  tareas?: StudySessionTaskView[]
+  registros?: StudySessionRecordView[]
+  infos?: StudySessionInfoView[]
+}
+
+export interface CreateStudySessionPayload {
+  template_id: number
+  fase: "pretest" | "postest"
+  participante_codigo: string
+  oficial_codigo?: string
+  modo_captura: "manual" | "sistema"
+  demo: boolean
+  notas?: string
+}
+
+export interface ManualCapturePayload {
+  tareas: { orden: number; inicio: string; fin: string; correcta: boolean }[]
+  registros: { clave: string; integrado: boolean }[]
+  informaciones: { clave: string; minuto_disponible: number | null }[]
+}
+
+export const studyService = {
+  status: () => api.get<StudyStatus>("/study/status"),
+
+  templates: () => api.get<StudyTemplateSummary[]>("/study/templates"),
+
+  participants: () => api.get<StudyParticipant[]>("/study/participants"),
+
+  createSession: (data: CreateStudySessionPayload) =>
+    api.post<StudySessionView>("/study/sessions", data),
+
+  getSession: (id: number) => api.get<StudySessionView>(`/study/sessions/${id}`),
+
+  loadManual: (id: number, data: ManualCapturePayload) =>
+    api.post<StudySessionView>(`/study/sessions/${id}/manual`, data),
+
+  close: (id: number) => api.post<StudySessionView>(`/study/sessions/${id}/close`),
+}

@@ -22,6 +22,7 @@ const ConfigPage = lazy(() => import("./components/pages/ConfigPage").then((m) =
 const UsersPage = lazy(() => import("./components/pages/UsersPage").then((m) => ({ default: m.UsersPage })))
 const AuditPage = lazy(() => import("./components/pages/AuditPage").then((m) => ({ default: m.AuditPage })))
 const ProfilePage = lazy(() => import("./components/pages/ProfilePage").then((m) => ({ default: m.ProfilePage })))
+const StudyCapturePage = lazy(() => import("./pages/StudyCapturePage").then((m) => ({ default: m.StudyCapturePage })))
 
 function PageLoader() {
   return <LoadingSpinner message="Cargando..." className="min-h-[50vh]" />
@@ -54,6 +55,7 @@ export default function App() {
                   <Route path="/users" element={<UsersPage />} />
                   <Route path="/audit" element={<AuditPage />} />
                   <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/estudio-captura" element={<StudyCapturePage />} />
                   <Route path="*" element={<Navigate to={`/${DEFAULT_PAGE}`} replace />} />
                 </Routes>
               </Suspense>

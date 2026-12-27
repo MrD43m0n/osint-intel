@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { useAuthStore } from "../../store/useAuthStore"
+import { studyService } from "../../services/study.service"
 import { DATACRIM_ENABLED, DEFAULT_PAGE } from "../../config/features"
 import { cn } from "../../utils/cn"
 import {
@@ -33,6 +35,17 @@ export function Sidebar() {
   const location = useLocation()
   const activePage = location.pathname.replace("/", "") || DEFAULT_PAGE
   const isAdmin = user?.role === "admin"
+  const [studyEnabled, setStudyEnabled] = useState(false)
+
+  // Solo el administrador ve la captura del estudio, y solo si el servidor tiene el módulo activo.
+  useEffect(() => {
+    if (!isAdmin) return
+    studyService.status().then((s) => setStudyEnabled(s.enabled)).catch(() => setStudyEnabled(false))
+  }, [isAdmin])
+
+  const adminItems = studyEnabled
+    ? [...adminNavItems, { icon: CheckSquare, label: "Captura de fichas", id: "estudio-captura" }]
+    : adminNavItems
 
   const handleNav = (id: string) => navigate(`/${id}`)
 
@@ -77,7 +90,7 @@ export function Sidebar() {
             <div className="pt-3 pb-1">
               <p className="text-[10px] text-text-secondary uppercase tracking-wider px-3">Administración</p>
             </div>
-            {adminNavItems.map((item) => (
+            {adminItems.map((item) => (
               <button
                 key={item.id}
                 onClick={() => handleNav(item.id)}
