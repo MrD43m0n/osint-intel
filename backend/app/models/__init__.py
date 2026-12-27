@@ -20,3 +20,6 @@ from .c2_graph import (  # noqa: F401
 from .study_catalog import (  # noqa: F401
     StudyTemplate, StudyTemplateTask, StudyTemplateSeed, StudyTemplateRecord, StudyTemplateInfo,
 )
+from .study_sessions import (  # noqa: F401
+    StudyParticipant, StudySession, StudySessionTask, StudySessionRecord, StudySessionInfo,
+)

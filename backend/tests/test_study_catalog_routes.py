@@ -53,6 +53,20 @@ def test_detalle_incluye_tareas_semillas_y_cotejos(app_con_datos):
     assert len(body["informaciones_requeridas"]) == 3
 
 
+def test_participante_no_ve_claves_ni_criterios(app_con_datos):
+    """Decisión 2: solo el observador ve las claves de respuesta y los criterios de integración."""
+    app, db = app_con_datos
+    tid = _id(db, "E01")
+
+    como_participante = _cliente(app, "viewer").get(f"/study/templates/{tid}").json()
+    assert all("clave_respuesta" not in t for t in como_participante["tareas"])
+    assert all("criterio" not in r for r in como_participante["registros_requeridos"])
+
+    como_observador = _cliente(app, "admin").get(f"/study/templates/{tid}").json()
+    assert all("clave_respuesta" in t for t in como_observador["tareas"])
+    assert all("criterio" in r for r in como_observador["registros_requeridos"])
+
+
 def test_plantilla_inexistente_da_404(app_con_datos):
     app, _ = app_con_datos
     assert _cliente(app, "admin").get("/study/templates/999999").status_code == 404

@@ -7,7 +7,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.auth import log_audit, require_role, require_write_role
+from app.core.auth import get_current_user, log_audit, require_role, require_write_role
 from app.core.database import get_db
 from app.models.study_catalog import StudyTemplate
 from app.models.user import User
@@ -33,16 +33,20 @@ def _resumen(t: StudyTemplate) -> dict:
     }
 
 
-def _detalle(t: StudyTemplate) -> dict:
+def _detalle(t: StudyTemplate, observador: bool) -> dict:
+    """Detalle de la plantilla. Las claves de respuesta y los criterios de integración solo los ve el observador
+    (admin): un participante que las viera podría responder sin hacer el ejercicio."""
     return {
         **_resumen(t),
         "escenario": t.escenario,
         "tareas": [{"id": x.id, "orden": x.orden, "tipo": x.tipo, "perfil": x.perfil,
-                    "instruccion": x.instruccion, "clave_respuesta": x.clave_respuesta} for x in t.tareas],
+                    "instruccion": x.instruccion,
+                    **({"clave_respuesta": x.clave_respuesta} if observador else {})} for x in t.tareas],
         "semillas": [{"id": x.id, "clave": x.clave, "fuente": x.fuente, "tipo": x.tipo,
                       "contenido": x.contenido} for x in t.semillas],
         "registros_requeridos": [{"id": x.id, "clave": x.clave, "descripcion": x.descripcion,
-                                  "fuente_origen": x.fuente_origen, "criterio": x.criterio} for x in t.registros],
+                                  "fuente_origen": x.fuente_origen,
+                                  **({"criterio": x.criterio} if observador else {})} for x in t.registros],
         "informaciones_requeridas": [{"id": x.id, "clave": x.clave, "descripcion": x.descripcion,
                                       "plazo_min": x.plazo_min} for x in t.informaciones],
     }
@@ -74,8 +78,8 @@ def list_templates(db: Session = Depends(get_db)):
 
 
 @router.get("/templates/{template_id}", summary="Detalle de una plantilla: tareas, semillas y cotejos")
-def get_template(template_id: int, db: Session = Depends(get_db)):
-    return _detalle(_cargar(db, template_id))
+def get_template(template_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return _detalle(_cargar(db, template_id), observador=user.role == "admin")
 
 
 @router.post(
@@ -90,7 +94,7 @@ def freeze(template_id: int, db: Session = Depends(get_db), user: User = Depends
         raise HTTPException(status_code=409, detail=str(exc))
     log_audit(db, user, "study.template.freeze", f"study/templates/{t.id}",
               f"{t.codigo} v{t.version} congelada por {user.username}")
-    return _detalle(_cargar(db, template_id))
+    return _detalle(_cargar(db, template_id), observador=True)
 
 
 @router.post(
@@ -106,4 +110,4 @@ def create_version(template_id: int, db: Session = Depends(get_db), user: User =
         raise HTTPException(status_code=409, detail=str(exc))
     log_audit(db, user, "study.template.new_version", f"study/templates/{nueva.id}",
               f"{nueva.codigo} v{nueva.version} creada desde v{source.version} por {user.username}")
-    return _detalle(_cargar(db, nueva.id))
+    return _detalle(_cargar(db, nueva.id), observador=True)
